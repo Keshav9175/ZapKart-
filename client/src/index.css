@@ -1,0 +1,124 @@
+/* =========================================================
+   index.css: global styles for the WHOLE app.
+   main.jsx imports this once, so every page gets it.
+   Components style themselves with Tailwind classes; this file
+   only holds the theme (colours, font) and a few shared effects.
+   ========================================================= */
+
+/* Load Tailwind: its reset ("preflight") + every utility class we use. Must stay first. */
+@import "tailwindcss";
+
+/* ---------- Design tokens ----------
+   Each --color-* line creates classes automatically:
+   --color-brand-600  ->  bg-brand-600, text-brand-600, border-brand-600 ... */
+@theme {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand "vegetable green", lightest (50) to darkest (900). 600 is the main green.
+     To change the brand colour of the whole app, change only these 10 lines. */
+  --color-brand-50: #f2f9ed;
+  --color-brand-100: #e1f2d5;
+  --color-brand-200: #c3e5ad;
+  --color-brand-300: #98d176;
+  --color-brand-400: #69b648;
+  --color-brand-500: #388e27;
+  --color-brand-600: #2c7a20;
+  --color-brand-700: #23651a;
+  --color-brand-800: #1b4f15; /* the dark "bottom edge" of 3D buttons */
+  --color-brand-900: #143c10;
+
+  /* Brand-tinted helpers. They are MIXED from the brand colours above,
+     so they change automatically when the brand scale changes. */
+  --color-brand-glow: color-mix(in oklab, var(--color-brand-600) 50%, transparent);  /* coloured glow under 3D buttons */
+  --color-brand-shade: color-mix(in oklab, var(--color-brand-900) 30%, transparent); /* soft tinted shadow under cards */
+  --color-brand-line: color-mix(in oklab, var(--color-brand-200) 45%, white);        /* light border on inputs, badges */
+
+  --color-cream: #f6f1e9; /* light beige page background */
+  --color-ink: #1d2319;   /* main text: near-black with a hint of green */
+  --color-muted: #5f6658; /* secondary text: units, hints, dates */
+
+  /* Status colours. Use opacity for soft backgrounds, e.g. bg-danger/10 */
+  --color-success: #17734a;
+  --color-warning: #8a5800;
+  --color-danger: #c2334d;
+
+  /* Small entrance animation used by pages and cards: animate-fade-up */
+  --animate-fade-up: fade-up 0.45s ease-out both;
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Toast slides up from the bottom: animate-toast-in */
+  --animate-toast-in: toast-in 0.3s ease-out both;
+  @keyframes toast-in {
+    from { opacity: 0; transform: translate(-50%, 16px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+  }
+}
+
+/* ---------- Page background ----------
+   Cream + three soft colour glows (leafy green, carrot peach, pale green).
+   Glass panels blur what is behind them, so these glows make the glass effect visible. */
+@layer base {
+  body {
+    min-height: 100vh;
+    color: var(--color-ink);
+    background-color: var(--color-cream);
+    background-image:
+      radial-gradient(40rem 40rem at 0% 0%, color-mix(in oklab, var(--color-brand-300) 40%, transparent), transparent 60%),
+      radial-gradient(36rem 36rem at 100% 30%, rgb(253 186 140 / 0.38), transparent 60%),
+      radial-gradient(44rem 44rem at 35% 100%, color-mix(in oklab, var(--color-brand-200) 45%, transparent), transparent 60%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+  }
+}
+
+/* ---------- Glass surface ----------
+   Semi-transparent white + blur of whatever is behind it.
+   Usage: className="glass rounded-3xl p-6" */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.58);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow:
+    0 14px 34px -20px var(--color-brand-shade),
+    inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
+/* ---------- 3D button ----------
+   A solid darker "edge" under the button makes it look raised.
+   Hover lifts it 1px; pressing moves it 4px down onto the edge, so it feels pushed.
+   Each button variant sets --edge (edge colour) and --glow (soft shadow colour). */
+@utility btn-3d {
+  box-shadow:
+    0 4px 0 var(--edge),
+    0 12px 20px -10px var(--glow),
+    inset 0 1px 0 rgb(255 255 255 / 0.4);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    filter 120ms ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+    box-shadow:
+      0 5px 0 var(--edge),
+      0 16px 24px -10px var(--glow),
+      inset 0 1px 0 rgb(255 255 255 / 0.4);
+  }
+
+  &:active {
+    transform: translateY(4px);
+    box-shadow:
+      0 0 0 var(--edge),
+      0 4px 10px -6px var(--glow),
+      inset 0 1px 0 rgb(255 255 255 / 0.4);
+  }
+}

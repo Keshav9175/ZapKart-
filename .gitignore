@@ -1,0 +1,26 @@
+# Dependencies (reinstall with "npm install")
+node_modules/
+
+# Secrets: never commit real env files. The example file is safe to share.
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+dist-ssr/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local tool folders (not part of the app)
+.claude/
+.rune/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
