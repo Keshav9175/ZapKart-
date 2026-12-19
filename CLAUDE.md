@@ -14,7 +14,17 @@ Use simple English, short explanations, practical examples, and real-world analo
 
 ---
 
-## Coding style (latest instruction from the user — overrides sections 1, 3, 6, 14, 24, 25 and the older teaching-style rules below)
+## ZapKart (NestJS + React + MySQL/MongoDB) — newest instruction, overrides everything below
+
+User instruction (2026-12-19, later the same day, replaces their earlier "you do it all" request), word for word: "im not getting lets do how we doing before you will tell i will do" … "from now".
+
+- Claude explains and the user types the code. Don't edit ZapKart code files yourself unless the user asks for that in the message.
+- Small steps: one or two files per step, with something visible to check (a log line, or a URL in the browser) as early as possible.
+- Explain in very simple English with real-world comparisons. Explain what each line does.
+- Test the code first in a throwaway scratch copy, then give it. After the user says "done", read their files and check them.
+- The Blinkit/Express notes below are from the old project and are kept for history only.
+
+## Coding style (older instruction — overrides sections 1, 3, 6, 14, 24, 25 and the older teaching-style rules below)
 
 The user is learning by building the Blinkit clone. They said: "I want to learn. You give me the code in a chart: which file, where to paste it, and what to add. Explain it. Then tell me what is next. Don't spend time on small text issues. Move the clone forward."
 
