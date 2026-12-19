@@ -6,6 +6,7 @@
     "strict": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
+    "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true,
     "outDir": "dist",
     "rootDir": "src",

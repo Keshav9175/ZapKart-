@@ -43,7 +43,8 @@ if (config.get('NODE_ENV', { infer: true }) !== 'production') {
       ].join('\n'),
     )
     .setVersion('1')
-    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'The accessToken from a login answer.' }, 'shopper')
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Shopper: accessToken from /auth/otp/verify.' }, 'shopper')
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Staff: accessToken from /admin/auth/login.' }, 'staff')
     .build();
   SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, docs), {
     jsonDocumentUrl: 'api/docs.json',

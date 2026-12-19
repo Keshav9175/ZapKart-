@@ -46,7 +46,7 @@ export class AuthService {
 
   /** Swap the refresh cookie for a new pair of tokens (keeps the shopper logged in after a page reload). */
   async refresh(refreshToken: string | undefined): Promise<Session> {
-    const customerId = await this.tokens.useRefreshToken(refreshToken);
+    const customerId = await this.tokens.useRefreshToken(refreshToken, 'customer');
     const customer = await this.customers.findById(customerId);
     if (!customer) throw new UnauthorizedException({ code: 'NO_SESSION', message: 'Please log in again.' });
     return this.startSession(customer);
@@ -63,7 +63,7 @@ export class AuthService {
   }
 
   private async startSession(customer: Customer): Promise<Session> {
-    const { accessToken, refreshToken } = await this.tokens.issue(customer);
+    const { accessToken, refreshToken } = await this.tokens.issue({ type: 'customer', id: customer.id, tokenVersion: customer.tokenVersion });
     return { accessToken, refreshToken, customer: this.customers.toPublic(customer) };
   }
 
