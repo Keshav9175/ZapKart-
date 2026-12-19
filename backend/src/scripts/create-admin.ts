@@ -9,8 +9,13 @@ process.loadEnvFile();
 const { values } = parseArgs({ options: { name: { type: 'string' }, email: { type: 'string' } } });
 const name = values.name?.trim();
 const email = values.email?.trim().toLowerCase();
-if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  console.error('Usage: npm run admin:create -- --name "Your Name" --email you@example.com');
+const usage = 'Usage: npm run admin:create -- --name "Your Name" --email you@example.com';
+if (!name || !email) {
+  console.error(`Both --name and --email are needed.\n${usage}`);
+  process.exit(1);
+}
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  console.error(`"${email}" is not a valid email address (check for a double @ or a missing dot). Nothing was created.\n${usage}`);
   process.exit(1);
 }
 
