@@ -1,0 +1,17 @@
+{
+  "name": "zapkart-frontend",
+  "private": true,
+  "description": "ZapKart websites: the shopper site (web) and the admin dashboard (admin).",
+  "workspaces": [
+    "web",
+    "admin"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @zapkart/web",
+    "dev:admin": "npm run dev -w @zapkart/admin",
+    "build": "npm run build --workspaces"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

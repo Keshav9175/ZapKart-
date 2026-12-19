@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- ZapKart spot illustrations. 200×150 viewBox, 1.6 line, round joins.
+       Lines use currentColor; paper fills use the surface token; one accent per drawing.
+       Use: <svg class="mn-illo" viewBox="0 0 200 150"><use href="assets/illustrations.svg#illo-inbox"/></svg> -->
+
+  <!-- Patients / worklist clear -->
+  <symbol id="illo-patients" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="100" cy="134" rx="58" ry="5"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="62" y="26" width="76" height="102" rx="9"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="84" y="18" width="32" height="16" rx="5"/>
+    <circle style="fill:var(--primary-subtle,#e4efff)" cx="84" cy="56" r="10"/><circle style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" cx="84" cy="54" r="4"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M77 63c2-4 4-5 7-5s5 1 7 5"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M100 52h26M100 60h18"/>
+    <circle style="fill:var(--success-subtle,#e1fff7)" cx="84" cy="88" r="10"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="m79 88 4 4 7-8"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M100 84h26M100 92h14"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M74 112h52"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M150 46c10 2 16 10 16 20a16 16 0 0 1-32 0"/><circle style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" cx="134" cy="66" r="4"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M166 66v14a10 10 0 0 1-20 0"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M36 40l4 4M44 36l-1 5M32 50l5-1"/>
+  </symbol>
+
+  <!-- Inbox zero -->
+  <symbol id="illo-inbox" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="100" cy="134" rx="62" ry="5"/>
+    <path style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" d="M44 84 62 50h76l18 34v34a8 8 0 0 1-8 8H52a8 8 0 0 1-8-8Z"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M44 84h32l6 12h36l6-12h32"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="74" y="22" width="52" height="40" rx="5" transform="rotate(-6 100 42)"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="m76 26 24 18 24-22" transform="rotate(-6 100 42)"/>
+    <circle style="fill:var(--success-subtle,#e1fff7)" cx="140" cy="28" r="11"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="m135 28 4 4 7-8"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M162 46l6-2M160 56l6 3M40 44l-6-3M42 56l-6 2"/>
+  </symbol>
+
+  <!-- No appointments -->
+  <symbol id="illo-calendar" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="96" cy="134" rx="60" ry="5"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="46" y="30" width="96" height="96" rx="10"/>
+    <path style="fill:var(--primary-subtle,#e4efff)" d="M47 44a13 13 0 0 1 13-13h68a13 13 0 0 1 13 13v8H47Z"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M46 52h96M68 22v16M120 22v16"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M62 68h8M82 68h8M102 68h8M122 68h8M62 84h8M82 84h8M62 100h8M82 100h8"/>
+    <circle style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" cx="140" cy="102" r="22"/><circle style="fill:var(--warning-subtle,#ffeed8)" cx="140" cy="102" r="16"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M140 92v10l7 5"/>
+  </symbol>
+
+  <!-- No search results -->
+  <symbol id="illo-search" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="100" cy="134" rx="58" ry="5"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="52" y="28" width="70" height="92" rx="8"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M66 48h42M66 60h42M66 72h28M66 84h36"/>
+    <circle style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" cx="126" cy="86" r="24"/><circle style="fill:var(--primary-subtle,#e4efff)" cx="126" cy="86" r="17"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="m143 103 18 18"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M118 80l16 12M134 80l-16 12"/>
+  </symbol>
+
+  <!-- Lab results pending -->
+  <symbol id="illo-lab" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="100" cy="134" rx="56" ry="5"/>
+    <path style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" d="M84 26h32M90 26v34l-26 52a10 10 0 0 0 9 14h54a10 10 0 0 0 9-14l-26-52V26"/>
+    <path style="fill:var(--ai-subtle,#f7edfd)" d="M73 98h54l8 16a6 6 0 0 1-5 8H70a6 6 0 0 1-5-8Z"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M72 98h56"/>
+    <circle style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" cx="92" cy="110" r="3"/><circle style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" cx="106" cy="104" r="2"/><circle style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" cx="112" cy="114" r="2.5"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M140 40l3 6 6 3-6 3-3 6-3-6-6-3 6-3Z"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M56 54l2 4 4 2-4 2-2 4-2-4-4-2 4-2Z"/>
+  </symbol>
+
+  <!-- AI working / drafting -->
+  <symbol id="illo-ai" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="100" cy="134" rx="58" ry="5"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="48" y="36" width="104" height="80" rx="10"/>
+    <path style="fill:var(--ai-subtle,#f7edfd)" d="M49 48a11 11 0 0 1 11-11h80a11 11 0 0 1 11 11v4H49Z"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M48 52h104"/><circle style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" cx="60" cy="44" r="2"/><circle style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" cx="68" cy="44" r="2"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M62 68h52M62 80h64M62 92h36"/>
+    <path style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" d="M140 80l5 11 11 5-11 5-5 11-5-11-11-5 11-5Z"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M160 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+  </symbol>
+
+  <!-- Success -->
+  <symbol id="illo-success" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="100" cy="134" rx="50" ry="5"/>
+    <circle style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" cx="100" cy="72" r="40"/><circle style="fill:var(--success-subtle,#e1fff7)" cx="100" cy="72" r="30"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="m86 72 10 10 20-22"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M44 40l8 4M50 26l4 8M156 40l-8 4M150 26l-4 8M40 96l8-2M160 96l-8-2"/>
+  </symbol>
+
+  <!-- Error / disconnected -->
+  <symbol id="illo-error" viewBox="0 0 200 150">
+    <ellipse style="fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;opacity:.35" cx="100" cy="134" rx="60" ry="5"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M20 96c18 0 22-20 40-20"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="60" y="64" width="26" height="24" rx="5"/><path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M86 70h10M86 82h10"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M180 56c-18 0-22 20-40 20"/>
+    <rect style="fill:var(--bg-surface,#fff);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round" x="114" y="64" width="26" height="24" rx="5"/><path style="fill:var(--danger-subtle,#ffece6)" d="M115 69a4 4 0 0 1 4-4h17a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4h-17a4 4 0 0 1-4-4Z"/>
+    <path style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round" d="M104 58l-4 8M108 76h-6M104 94l-4-8"/>
+  </symbol>
+
+  <!-- Empty cart: a paper bag with the ZapKart bolt -->
+
+  <!-- Area not served: a pin on a folded map -->
+</svg>

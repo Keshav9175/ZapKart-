@@ -1,0 +1,339 @@
+/* ==========================================================================
+   ZapKart Design System — Tokens  v1.0
+   Warm-neutral SaaS / EHR system. Light + dark via light-dark().
+   Theme: set data-theme="light" | "dark" on <html>, or leave unset to follow the OS.
+   ========================================================================== */
+
+/* Fonts (Google Sans 400/500/600) are loaded from index.html so text paints sooner. */
+
+:root {
+  color-scheme: light dark;
+
+  /* ------------------------------------------------------------------
+     1. PRIMITIVES — raw palette. Never use directly in components;
+        reach for the semantic tokens in section 2.
+     ------------------------------------------------------------------ */
+
+  /* Neutral (warm) */
+  --neutral-0: #ffffff;
+  --neutral-25: #fbfaf9;
+  --neutral-50: #f6f5f3;
+  --neutral-75: #eae8e5;
+  --neutral-100: #dcdbda;
+  --neutral-200: #a7a6a4;
+  --neutral-300: #787673;
+  --neutral-400: #5e5c5a;
+  --neutral-500: #494846;
+  --neutral-600: #373634;
+  --neutral-700: #272625;
+  --neutral-800: #1c1b1a;
+  --neutral-900: #111111;
+  --neutral-950: #0a0a0a;
+
+  /* Blue — primary / action */
+  --blue-25: #f6faff;
+  --blue-50: #e4efff;
+  --blue-100: #d1e3fd;
+  --blue-200: #accbf8;
+  --blue-300: #82aced;
+  --blue-400: #598de0;
+  --blue-500: #2a6ccb;
+  --blue-600: #1d50a3;
+  --blue-700: #0d377a;
+  --blue-800: #032255;
+  --blue-900: #011739;
+
+  /* Violet — AI, automation, sequences */
+  --violet-50: #fcf8ff;
+  --violet-100: #f4e6ff;
+  --violet-200: #f0c0ff;
+  --violet-300: #da8fff;
+  --violet-400: #bb69ea;
+  --violet-500: #993dca;
+  --violet-600: #7a20a6;
+  --violet-700: #551f71;
+  --violet-800: #371649;
+  --violet-900: #241030;
+
+  /* Emerald — success, normal results */
+  --emerald-50: #e1fff7;
+  --emerald-100: #beffed;
+  --emerald-200: #98ecd3;
+  --emerald-300: #6ac8ad;
+  --emerald-400: #41aa8f;
+  --emerald-500: #008d72;
+  --emerald-600: #026a56;
+  --emerald-700: #1c4b3e;
+  --emerald-800: #142f28;
+  --emerald-900: #0d1e19;
+
+  /* Amber — warning, pending */
+  --amber-50: #ffeed8;
+  --amber-100: #ffdfbd;
+  --amber-200: #ffbd7e;
+  --amber-300: #f4a360;
+  --amber-400: #d8863d;
+  --amber-500: #b85f00;
+  --amber-600: #864700;
+  --amber-700: #5f3a19;
+  --amber-800: #442a15;
+  --amber-900: #2b1b0e;
+
+  /* Orange — danger, critical */
+  --orange-50: #ffece6;
+  --orange-100: #ffd7ca;
+  --orange-200: #ffb99d;
+  --orange-300: #fa9772;
+  --orange-400: #f47146;
+  --orange-500: #e8400d;
+  --orange-600: #aa3100;
+  --orange-700: #732506;
+  --orange-800: #441a0d;
+  --orange-900: #330c01;
+
+  /* Supporting hues — tags, charts, categories */
+  --green-50: #ecffe8;   --green-100: #d8ffcf;  --green-300: #93ca8b;  --green-500: #5d8c5d;  --green-600: #446e48;  --green-700: #2f5535;
+  --lime-50: #f1fee6;    --lime-100: #e0fdc8;   --lime-300: #8dc84b;   --lime-400: #6daa10;   --lime-500: #4e8c00;   --lime-600: #406802;
+  --cyan-50: #ebfffd;    --cyan-100: #99fff9;   --cyan-300: #41c2b8;   --cyan-400: #00a59b;   --cyan-500: #00837b;   --cyan-600: #00645e;
+  --ocean-50: #defdff;   --ocean-100: #bffcff;  --ocean-300: #6dc9f3;   --ocean-400: #45acd8;  --ocean-500: #048db9;  --ocean-600: #0c6a8c;
+  --indigo-50: #f1efff;  --indigo-100: #e2ddfd; --indigo-300: #a9a5d2;  --indigo-400: #8a87ba; --indigo-500: #6a689f; --indigo-600: #4e4c87;
+  --pink-50: #ffeaf7;    --pink-100: #ffd7f0;   --pink-300: #dc93c3;   --pink-400: #c66eab;   --pink-500: #ab468d;   --pink-600: #863170;
+  --salmon-50: #ffefed;  --salmon-100: #ffe0dc; --salmon-300: #ef9f9b;  --salmon-400: #e08380; --salmon-500: #ba6260; --salmon-600: #8d403e;
+  --yellow-50: #fffbd7;  --yellow-100: #fff7a8; --yellow-300: #eadb67;  --yellow-400: #d2c142; --yellow-500: #b3a100; --yellow-600: #8a7c00;
+  --slate-50: #f7faff;   --slate-100: #e9f3ff;  --slate-300: #abb6c4;   --slate-400: #8a95a4;  --slate-500: #687382;  --slate-600: #4b5563;
+  --stone-50: #fcfaf6;   --stone-100: #f7f1e8;  --stone-300: #bcb6ac;   --stone-400: #9e978d;  --stone-500: #7d766c;  --stone-600: #605a50;
+
+  /* ------------------------------------------------------------------
+     2. SEMANTIC TOKENS — what components use. light-dark(light, dark)
+     ------------------------------------------------------------------ */
+
+  /* Backgrounds */
+  --bg-page: light-dark(#fbfaf9, #0f0f0e);
+  --bg-surface: light-dark(#ffffff, #181817);
+  --bg-raised: light-dark(#ffffff, #201f1e);
+  --bg-subtle: light-dark(#f6f5f3, #1e1d1c);
+  --bg-muted: light-dark(#eae8e5, #2a2927);
+  --bg-hover: light-dark(rgb(17 17 17 / 0.04), rgb(255 255 255 / 0.05));
+  --bg-active: light-dark(rgb(17 17 17 / 0.07), rgb(255 255 255 / 0.09));
+  --bg-inverse: light-dark(#111111, #f3f2ef);
+  --bg-overlay: light-dark(rgb(17 17 17 / 0.28), rgb(0 0 0 / 0.62));
+  --bg-selected: light-dark(#f6faff, rgb(42 108 203 / 0.12));
+
+  /* Foreground / text */
+  --fg: light-dark(#111111, #f3f2ef);
+  --fg-secondary: light-dark(#5e5c5a, #b4b2ae);
+  --fg-tertiary: light-dark(#787673, #8c8a86);
+  --fg-disabled: light-dark(#a7a6a4, #5e5c5a);
+  --fg-inverse: light-dark(#ffffff, #111111);
+  --fg-link: light-dark(#2a6ccb, #82aced);
+  --fg-on-color: #ffffff;
+
+  /* Borders */
+  --border: light-dark(#eae8e5, #2c2b29);
+  --border-subtle: light-dark(#f1efec, #232220);
+  --border-strong: light-dark(#dcdbda, #3b3a37);
+  --border-focus: light-dark(#2a6ccb, #598de0);
+  --focus-ring: light-dark(rgb(42 108 203 / 0.28), rgb(89 141 224 / 0.45));
+  /* A field that is being typed in: a thin line and a soft glow */
+  --field-focus: var(--border-focus);
+  --field-glow: color-mix(in srgb, var(--field-focus) 16%, transparent);
+  --field-glow-error: color-mix(in srgb, var(--danger) 14%, transparent);
+
+  /* Actions */
+  --action-secondary: light-dark(rgb(17 17 17 / 0.06), rgb(255 255 255 / 0.08));
+  --action-secondary-hover: light-dark(rgb(17 17 17 / 0.1), rgb(255 255 255 / 0.13));
+
+  /* Primary (blue) */
+  --primary: light-dark(#2a6ccb, #3b7be0);
+  --primary-hover: light-dark(#1d50a3, #598de0);
+  --primary-subtle: light-dark(#e4efff, rgb(59 123 224 / 0.16));
+  --primary-subtle-hover: light-dark(#d1e3fd, rgb(59 123 224 / 0.24));
+  --primary-fg: light-dark(#1d50a3, #accbf8);
+
+  /* AI / automation (violet) */
+  --ai: light-dark(#7a20a6, #bb69ea);
+  --ai-hover: light-dark(#551f71, #da8fff);
+  --ai-subtle: light-dark(#f7edfd, rgb(187 105 234 / 0.14));
+  --ai-fg: light-dark(#7a20a6, #da8fff);
+
+  /* Status */
+  --success: light-dark(#008d72, #41aa8f);
+  --success-subtle: light-dark(#e1fff7, rgb(65 170 143 / 0.15));
+  --success-fg: light-dark(#026a56, #98ecd3);
+
+  --warning: light-dark(#b85f00, #f4a360);
+  --warning-subtle: light-dark(#ffeed8, rgb(244 163 96 / 0.15));
+  --warning-fg: light-dark(#864700, #ffbd7e);
+
+  --danger: light-dark(#e8400d, #f47146);
+  --danger-action: light-dark(#d63a0c, #f47146);
+  --danger-hover: light-dark(#aa3100, #fa9772);
+  --danger-subtle: light-dark(#ffece6, rgb(244 113 70 / 0.15));
+  --danger-fg: light-dark(#aa3100, #ffb99d);
+
+  --info: light-dark(#2a6ccb, #598de0);
+  --info-subtle: light-dark(#e4efff, rgb(89 141 224 / 0.15));
+  --info-fg: light-dark(#1d50a3, #accbf8);
+
+  /* Category / signal-tag swatches (same in both themes) */
+  --tag-blue: #598de0;
+  --tag-violet: #bb69ea;
+  --tag-green: #446e48;
+  --tag-lime: #6daa10;
+  --tag-emerald: #41aa8f;
+  --tag-cyan: #00a59b;
+  --tag-ocean: #45acd8;
+  --tag-amber: #f4a360;
+  --tag-yellow: #eadb67;
+  --tag-orange: #f47146;
+  --tag-salmon: #e08380;
+  --tag-pink: #dc93c3;
+  --tag-indigo: #8a87ba;
+  --tag-slate: #8a95a4;
+  --tag-stone: #bcb6ac;
+  --tag-ink: light-dark(#272625, #d6d4d0);
+
+  /* Data-visualization sequence */
+  --chart-1: #2a6ccb;
+  --chart-2: #993dca;
+  --chart-3: #00a59b;
+  --chart-4: #f4a360;
+  --chart-5: #e08380;
+  --chart-6: #6daa10;
+
+  /* ------------------------------------------------------------------
+     3. TYPOGRAPHY
+     ZapKart storefront: Google Sans (replaces Funnel Sans).
+     ------------------------------------------------------------------ */
+  --font-sans: "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --fs-display: 3rem;      /* 48 */
+  --fs-h1: 2.25rem;        /* 36 */
+  --fs-h2: 1.75rem;        /* 28 */
+  --fs-h3: 1.375rem;       /* 22 */
+  --fs-h4: 1.125rem;       /* 18 */
+  --fs-h5: 1rem;           /* 16 */
+  --fs-lg: 1rem;           /* 16 body large */
+  --fs-md: 1rem;           /* 16 section titles, large controls */
+  --fs-base: 0.875rem;     /* 14 default UI */
+  --fs-sm: 0.875rem;       /* 14 interactive + reading text (alias of base; 13 retired) */
+  --fs-xs: 0.75rem;        /* 12 meta, captions, badges — the smallest size */
+  /* Even-only scale: 12 · 14 · 16 · 18 · 22 · 28 · 36 · 48. No odd sizes, no half pixels. */
+
+  --lh-tight: 1.125;       /* 16/18, 32/36, 48/54 */
+  --lh-snug: 1.25;         /* 16/20, 32/40 */
+  --lh-normal: 1.4286;     /* 14/20: body */
+  --lh-relaxed: 1.7143;    /* 14/24: long-form notes */
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --tracking-display: -0.035em;
+  --tracking-heading: -0.022em;
+  --tracking-snug: -0.01em;
+  --tracking-normal: 0;
+
+  /* ------------------------------------------------------------------
+     4. SPACING (4px grid)
+     ------------------------------------------------------------------ */
+  --s-0: 0;
+  --s-px: 1px;
+  --s-0-5: 2px;
+  --s-1: 4px;
+  --s-1-5: 6px;
+  --s-2: 8px;
+  --s-2-5: 10px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --s-20: 80px;
+
+  /* ------------------------------------------------------------------
+     5. RADIUS
+     ------------------------------------------------------------------ */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-2xl: 20px;
+  --r-full: 1000px;
+
+  /* ------------------------------------------------------------------
+     6. ELEVATION
+     ------------------------------------------------------------------ */
+  --sh-xs: 0 1px 2px light-dark(rgb(17 17 17 / 0.05), rgb(0 0 0 / 0.4));
+  --sh-sm: 0 1px 4px light-dark(rgb(17 17 17 / 0.07), rgb(0 0 0 / 0.45)), 0 1px 2px light-dark(rgb(17 17 17 / 0.04), rgb(0 0 0 / 0.3));
+  --sh-md: 0 6px 16px -4px light-dark(rgb(17 17 17 / 0.1), rgb(0 0 0 / 0.55)), 0 2px 4px light-dark(rgb(17 17 17 / 0.04), rgb(0 0 0 / 0.3));
+  --sh-lg: 0 14px 36px -10px light-dark(rgb(17 17 17 / 0.18), rgb(0 0 0 / 0.65)), 0 0 0 1px light-dark(rgb(17 17 17 / 0.05), rgb(255 255 255 / 0.06));
+  --sh-xl: 0 24px 64px -16px light-dark(rgb(17 17 17 / 0.28), rgb(0 0 0 / 0.75)), 0 0 0 1px light-dark(rgb(17 17 17 / 0.05), rgb(255 255 255 / 0.06));
+
+  /* ------------------------------------------------------------------
+     7. SIZING, MOTION, LAYERS
+     ------------------------------------------------------------------ */
+  --h-xs: 24px;
+  --h-sm: 28px;
+  --h-md: 32px;
+  --h-lg: 40px;
+  --h-xl: 48px;
+
+  --rail-w: 52px;
+  --sidenav-w: 236px;
+  --topbar-h: 52px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 280ms;
+
+  --z-sticky: 100;
+  --z-dropdown: 1000;
+  --z-drawer: 1200;
+  --z-modal: 1300;
+  --z-toast: 1400;
+  --z-tooltip: 1500;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+}
+
+/* ------------------------------------------------------------------
+   8. HIERARCHY ROLES — size, weight and colour follow priority.
+   Pick the role by what the text IS, never by how big you want it.
+   P1 = what the screen is about · P2 = what the user scans for ·
+   P3 = what supports a decision · P4 = what is rarely needed.
+   ------------------------------------------------------------------ */
+:root {
+  /*            weight size/line-height family */
+  --type-display:       500 3rem/3.25rem var(--font-sans);        /* P1 marketing hero only */
+  --type-page-title:    600 1.375rem/1.75rem var(--font-sans);     /* P1 one per screen */
+  --type-app-title:     600 1rem/1.5rem var(--font-sans);    /* P1 top-bar title in app chrome */
+  --type-section-title: 600 1rem/1.5rem var(--font-sans);   /* P2 panel / card section heading */
+  --type-item-title:    500 0.875rem/1.25rem var(--font-sans);    /* P2 entity names: patient, card, row */
+  --type-body:          400 0.875rem/1.25rem var(--font-sans);     /* P2 reading text */
+  --type-label:         500 0.875rem/1.25rem var(--font-sans);    /* P2 interactive: buttons, tabs, nav, form labels */
+  --type-meta:          400 0.875rem/1.25rem var(--font-sans);    /* P3 subtitles, secondary facts: body size, quieter colour */
+  --type-caption:       400 0.75rem/1rem var(--font-sans);     /* P4 timestamps, hints, footnotes */
+  --type-data-lg:       600 1.75rem/2rem var(--font-sans);      /* P1 KPI figures */
+  --type-data:          500 0.875rem/1.25rem var(--font-sans);     /* P2 numbers in tables */
+  --type-code:          400 0.75rem/1rem var(--font-mono);    /* IDs, MRN, codes */
+
+  /* Colour by priority — never by taste */
+  --fg-p1: var(--fg);            /* titles, names, values */
+  --fg-p2: var(--fg);            /* body, labels */
+  --fg-p3: var(--fg-secondary);  /* meta, supporting text, inactive tabs, icons */
+  --fg-p4: var(--fg-tertiary);   /* captions, timestamps, placeholders */
+}

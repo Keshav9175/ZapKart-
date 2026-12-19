@@ -1,0 +1,105 @@
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { createHash, randomBytes } from 'node:crypto';
+import type { Knex } from 'knex';
+import { MYSQL } from '../database/mysql.provider.js';
+import type { Customer } from '../customers/customers.service.js';
+
+export const ACCESS_TOKEN_SECONDS = 15 * 60; // short: sent with every request
+export const REFRESH_TOKEN_DAYS = 30; // long: kept in a cookie JavaScript can't read
+/** A token used again within this time is two tabs refreshing at once, not a thief. */
+const RACE_GRACE_MS = 10_000;
+
+/** What is inside the access token. */
+export interface AccessPayload {
+  sub: string; // the customer id
+  typ: 'customer';
+  tv: number; // token_version: raising it in MySQL logs the shopper out everywhere
+}
+
+interface RefreshRow {
+  id: number;
+  subject_type: 'customer' | 'staff';
+  subject_id: number;
+  token_hash: string;
+  expires_at: Date;
+  revoked_at: Date | null;
+}
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+/**
+ * Two keys after logging in:
+ * - access token (JWT, 15 min): proves who you are on each request.
+ * - refresh token (random, 30 days, cookie): gets a new access token. Saved in MySQL only as a hash,
+ *   swapped for a new one on every use (rotation), and deleted at once on log out.
+ *   A swapped token keeps its row (with revoked_at) for a while, so a copied old token can be spotted.
+ */
+@Injectable()
+export class TokensService {
+  constructor(
+    private readonly jwt: JwtService,
+    @Inject(MYSQL) private readonly db: Knex,
+  ) {}
+
+  async issue(customer: Customer): Promise<{ accessToken: string; refreshToken: string }> {
+    const payload: AccessPayload = { sub: String(customer.id), typ: 'customer', tv: customer.tokenVersion };
+    const accessToken = await this.jwt.signAsync(payload, { expiresIn: ACCESS_TOKEN_SECONDS });
+
+    const refreshToken = randomBytes(32).toString('base64url');
+    await this.db('refresh_tokens').insert({
+      subject_type: 'customer',
+      subject_id: customer.id,
+      token_hash: sha256(refreshToken),
+      expires_at: new Date(Date.now() + REFRESH_TOKEN_DAYS * 86_400_000),
+    });
+    return { accessToken, refreshToken };
+  }
+
+  /** Uses up a refresh token and returns whose it was. The caller then issues a new pair. */
+  async useRefreshToken(token: string | undefined): Promise<number> {
+    if (!token) throw new UnauthorizedException({ code: 'NO_SESSION', message: 'Please log in.' });
+
+    const row = await this.db<RefreshRow>('refresh_tokens')
+      .where({ token_hash: sha256(token), subject_type: 'customer' })
+      .first();
+    if (!row || row.expires_at.getTime() <= Date.now()) {
+      throw new UnauthorizedException({ code: 'NO_SESSION', message: 'Please log in again.' });
+    }
+
+    if (row.revoked_at) {
+      if (Date.now() - row.revoked_at.getTime() < RACE_GRACE_MS) {
+        // Another tab swapped this token a moment ago. The browser already has the new cookie.
+        throw new UnauthorizedException({ code: 'REFRESH_RACE', message: 'Try again.' });
+      }
+      // An old, already-used token came back: someone may have copied it. Log this shopper out everywhere.
+      await this.revokeAll(Number(row.subject_id));
+      throw new UnauthorizedException({ code: 'NO_SESSION', message: 'Please log in again.' });
+    }
+
+    // Revoke it. "whereNull" makes sure only one of two requests at the same moment wins.
+    const changed = await this.db('refresh_tokens').where({ id: row.id }).whereNull('revoked_at').update({ revoked_at: new Date() });
+    if (changed !== 1) throw new UnauthorizedException({ code: 'REFRESH_RACE', message: 'Try again.' });
+
+    return Number(row.subject_id);
+  }
+
+  /** Log out on this device: delete the row, so the cookie is simply unknown afterwards. */
+  async revoke(token: string | undefined): Promise<void> {
+    if (!token) return;
+    await this.db('refresh_tokens').where({ token_hash: sha256(token) }).delete();
+  }
+
+  /** Log out everywhere (also used when a stolen token is spotted). */
+  async revokeAll(customerId: number): Promise<void> {
+    await this.db('refresh_tokens').where({ subject_type: 'customer', subject_id: customerId }).delete();
+  }
+
+  async verifyAccess(token: string): Promise<AccessPayload> {
+    try {
+      return await this.jwt.verifyAsync<AccessPayload>(token);
+    } catch {
+      throw new UnauthorizedException({ code: 'TOKEN_EXPIRED', message: 'Please log in again.' });
+    }
+  }
+}

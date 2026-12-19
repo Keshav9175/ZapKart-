@@ -1,0 +1,36 @@
+import { z } from 'zod';
+
+// The shape every .env file must have. The app refuses to start if it doesn't match.
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.coerce.number().int().positive().default(8080),
+  // Signs login tokens. At least 32 characters so it can't be guessed.
+  JWT_SECRET: z.string().min(32, 'must be at least 32 characters (use: openssl rand -hex 32)'),
+  MYSQL_URL: z.string().startsWith('mysql://'),
+  MONGO_URI: z.string().startsWith('mongodb'),
+  CLIENT_URLS: z
+    .string()
+    .default('http://localhost:5173,http://localhost:5174')
+    .transform((list) => list.split(',').map((url) => url.trim())),
+  // The Gmail account that sends the login codes.
+  GMAIL_USER: z.email('must be a Gmail address, like zapkart.mail@gmail.com'),
+  // Google shows the App password as "abcd efgh ijkl mnop". The spaces are removed here.
+  GMAIL_APP_PASSWORD: z
+    .string()
+    .transform((value) => value.replace(/\s/g, ''))
+    .pipe(z.string().length(16, 'must be the 16-letter App password from Google, not your Gmail password')),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+// NestJS calls this once at start-up with everything from .env.
+export function validateEnv(config: Record<string, unknown>): Env {
+  const result = envSchema.safeParse(config);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Invalid .env settings:\n${problems}`);
+  }
+  return result.data;
+}

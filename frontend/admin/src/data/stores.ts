@@ -1,0 +1,10 @@
+import type { StoreRecord } from './types';
+
+export const initialStores: StoreRecord[] = [
+  { id: 'indiranagar', partnerId: 'fresh-basket', name: 'Indiranagar', address: { building: '214', street: '100 Feet Road', area: 'Indiranagar', pin: '560038', city: 'Bengaluru', state: 'Karnataka' }, pincodes: ['560038', '560008'], phone: '080 4011 2201', opensAt: '06:00', closesAt: '23:30', radiusKm: 3, etaMinutes: 9, status: 'open' },
+  { id: 'koramangala', partnerId: 'rao-daily', name: 'Koramangala', address: { building: '38', street: '80 Feet Road, 5th Block', area: 'Koramangala', pin: '560034', city: 'Bengaluru', state: 'Karnataka' }, pincodes: ['560034', '560095'], phone: '080 4011 2202', opensAt: '06:00', closesAt: '23:30', radiusKm: 3, etaMinutes: 13, status: 'open' },
+  { id: 'hsr', partnerId: 'rao-daily', name: 'HSR Layout', address: { building: '91', street: '27th Main, Sector 1', area: 'HSR Layout', pin: '560102', city: 'Bengaluru', state: 'Karnataka' }, pincodes: ['560102'], phone: '080 4011 2203', opensAt: '06:00', closesAt: '23:00', radiusKm: 4, etaMinutes: 11, status: 'paused', pauseReason: 'Power cut' },
+  { id: 'jayanagar', partnerId: 'southside', name: 'Jayanagar', address: { building: '12', street: '11th Main, 4th Block', area: 'Jayanagar', pin: '560011', city: 'Bengaluru', state: 'Karnataka' }, pincodes: ['560011', '560041'], phone: '080 4011 2204', opensAt: '07:00', closesAt: '22:30', radiusKm: 3, etaMinutes: 10, status: 'open' },
+  { id: 'whitefield', partnerId: 'fresh-basket', name: 'Whitefield', address: { building: '7', street: 'ITPL Main Road', area: 'Whitefield', pin: '560066', city: 'Bengaluru', state: 'Karnataka' }, pincodes: ['560066', '560048'], phone: '080 4011 2205', opensAt: '06:00', closesAt: '23:30', radiusKm: 5, etaMinutes: 12, status: 'open' },
+  { id: 'hebbal', partnerId: 'lakeview', name: 'Hebbal', address: { building: '55', street: 'Bellary Road', area: 'Hebbal', pin: '560024', city: 'Bengaluru', state: 'Karnataka' }, pincodes: ['560024'], phone: '080 4011 2206', opensAt: '06:00', closesAt: '23:00', radiusKm: 4, etaMinutes: 12, status: 'setup' },
+];

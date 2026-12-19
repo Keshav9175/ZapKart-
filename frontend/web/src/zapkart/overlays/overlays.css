@@ -1,0 +1,22 @@
+/* Overlays — hover card and tour. Even values only. */
+.mn-hovercard-anchor { position: relative; display: inline-flex; }
+.mn-hovercard {
+  position: absolute; top: calc(100% + 8px); z-index: 30; width: 300px; padding: 16px;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg-surface); box-shadow: var(--sh-lg);
+  animation: mn-tip-in var(--dur-fast) var(--ease-out);
+}
+.mn-hovercard.is-start { left: 0; } .mn-hovercard.is-end { right: 0; } .mn-hovercard.is-center { left: 50%; transform: translateX(-50%); }
+
+.mn-tour { position: fixed; inset: 0; z-index: var(--z-modal, 80); }
+.mn-tour-dim { position: fixed; inset: 0; background: rgb(17 17 17 / 0.48); }
+.mn-tour-spot { position: fixed; border-radius: var(--r-md); box-shadow: 0 0 0 9999px rgb(17 17 17 / 0.48), 0 0 0 2px var(--primary); transition: all var(--dur) var(--ease-out); pointer-events: none; }
+.mn-tour-card {
+  position: fixed; width: 320px; display: flex; flex-direction: column; gap: 6px; padding: 16px;
+  border-radius: var(--r-lg); background: var(--bg-surface); box-shadow: var(--sh-xl); transition: top var(--dur) var(--ease-out), left var(--dur) var(--ease-out);
+}
+.mn-tour-card strong { font: var(--type-section-title); }
+.mn-tour-card p { margin: 0; font-size: var(--fs-sm); line-height: 1.25rem; color: var(--fg-secondary); }
+.mn-tour-count { font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-tertiary); }
+.mn-tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+/* Wide content never pushes a dialog off a small screen */
+.mn-overlay { grid-template-columns: minmax(0, 1fr); }

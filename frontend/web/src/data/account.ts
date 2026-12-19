@@ -1,0 +1,39 @@
+import type { AccountUser, Contact, DeliveryLocation } from '@/zapkart';
+import { sampleOrders } from './orders';
+import { addresses } from './shop';
+import { sampleRequests, type SupportRequest } from './support';
+
+/** Same order statuses as the admin dashboard. */
+export type OrderStatus = 'placed' | 'accepted' | 'packed' | 'out_for_delivery' | 'delivered' | 'cancelled';
+export interface AccountOrder {
+  id: string;
+  status: OrderStatus;
+}
+export const isActive = (o: AccountOrder) => o.status !== 'delivered' && o.status !== 'cancelled';
+
+export interface Account {
+  user: Required<AccountUser>;
+  /** Wants offer messages. Order updates always come. */
+  offers: boolean;
+  /** Signed up just now. Decides who gets new shopper coupons. */
+  isNew: boolean;
+  addresses: DeliveryLocation[];
+  defaultId?: string;
+  orders: AccountOrder[];
+  requests: SupportRequest[];
+}
+
+/** Everyone who logs in is this shopper. Same person and orders as c02 in the admin dashboard. */
+export const sampleAccount: Account = {
+  user: { firstName: 'Sneha', lastName: 'Patil', phone: '9036246914', email: 'sneha@mail.example' },
+  offers: true,
+  isNew: false,
+  addresses,
+  defaultId: 'home',
+  orders: sampleOrders,
+  requests: sampleRequests,
+};
+
+/** Logging in with one of these shows an older account that never gave a name. */
+export const oldAccount: Required<Contact> = { phone: '9000000000', email: 'old@mail.example' };
+export const isOldAccount = (c: Contact) => c.phone === oldAccount.phone || c.email?.toLowerCase() === oldAccount.email;

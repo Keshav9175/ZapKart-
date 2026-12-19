@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+/* Tailwind classes read the same tokens as the design system. Used for page layout only. */
+@theme inline {
+  --font-sans: var(--font-sans);
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-ink: var(--fg);
+  --color-muted: var(--fg-secondary);
+  --color-line: var(--border);
+  --color-primary: var(--primary);
+  --radius-card: var(--r-xl);
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+}

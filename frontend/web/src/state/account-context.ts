@@ -1,0 +1,55 @@
+import { createContext, useContext } from 'react';
+import type { Account, AccountOrder } from '@/data/account';
+import type { SupportRequest } from '@/data/support';
+import type { AccountMode, AccountUser, Contact, DeliveryLocation } from '@/zapkart';
+
+export interface AccountState {
+  /** Undefined for a guest. */
+  account?: Account;
+  /** Logging out right now: account pages stay quiet until Home shows. */
+  leaving: boolean;
+  /** Goes to the log in (or sign up) page. Afterwards the shopper comes back to this page. */
+  openLogIn: (mode?: AccountMode) => void;
+  /** Goes to the log in page. Afterwards the shopper goes to `path`. `replace` when this page cannot be seen as a guest. */
+  logInFor: (path: string, options?: { replace?: boolean }) => void;
+  /** Called after the API checked the code. `offers`: the shopper's offer-messages setting. */
+  enter: (user: AccountUser, mode: AccountMode, offers?: boolean) => void;
+  /** Older account without a name that was not asked yet. */
+  needsName: (contact: Contact) => boolean;
+  logOut: () => void;
+  updateUser: (next: Partial<AccountUser>) => void;
+  setOffers: (on: boolean) => void;
+  /** Puts a new order first. */
+  addOrder: (order: AccountOrder) => void;
+  /** Money paid online goes back by itself. */
+  cancelOrder: (id: string, reason: string) => void;
+  /** Sends a new support request. Gives back its number. */
+  sendRequest: (request: Pick<SupportRequest, 'orderId' | 'problem' | 'lines' | 'wants' | 'upi'> & { text: string; photos?: string[] }) => string;
+  /** Writing to a solved request opens it again. */
+  replyTo: (id: string, text: string, photos?: string[]) => void;
+  /** A pending payment ended. Paid: the order is placed now. */
+  endPayment: (id: string, paid: boolean) => void;
+  /** Adds the address, or changes the one with the same id. */
+  saveAddress: (address: DeliveryLocation) => void;
+  deleteAddress: (id: string) => void;
+  setDefaultAddress: (id: string) => void;
+}
+
+export const AccountContext = createContext<AccountState | null>(null);
+
+export function useAccount(): AccountState {
+  const state = useContext(AccountContext);
+  if (!state) throw new Error('useAccount must be used inside <AccountProvider>');
+  return state;
+}
+
+/** Address of the log in or sign up page. `next` is where to go afterwards. */
+export const logInPath = (mode: AccountMode = 'login', next?: string) => `/${mode}${next ? `?next=${encodeURIComponent(next)}` : ''}`;
+
+/** Where log in came from, kept in the history entry of the log in page. */
+export interface LogInState {
+  from?: string;
+}
+
+/** On /account or a page under it. */
+export const onAccountPage = (path: string) => /^\/account(\/|$)/.test(path);

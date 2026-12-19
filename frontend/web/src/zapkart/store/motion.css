@@ -1,0 +1,230 @@
+/* ZapKart · Motion.
+
+   Rules: motion answers something the shopper did. Nothing moves text that people read, nothing
+   loops on product cards, and only transform and opacity are animated. Drawings appear in empty
+   states only. Reduced motion is handled globally in components.css.
+
+   1 Empty-state art   3 Hero     5 Best-seller wheel   7 Cart feedback
+   2 Art loops         4 Cards    6 Budget shelf        8 Scroll */
+
+/* 1 Illustrations --------------------------------------------------------- */
+.mn-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.mn-empty-art--scene { width: 208px; height: 208px; margin-bottom: 16px; }
+.mn-empty-art--scene::before { content: none; }
+
+/* 2 Loops: small, slow, and only inside illustrations --------------------- */
+.mn-art-bob { animation: mn-bob 3.2s var(--ease-in-out) infinite alternate; }
+/* Empty cart: three hops of 1.5s in turn. The cart dips when one lands. */
+.mn-art-hop { opacity: 0; transform: translateY(18px); transform-box: fill-box; transform-origin: center; animation: mn-hop 4.5s infinite; }
+.mn-art-hop:nth-of-type(2) { animation-delay: 1.5s; }
+.mn-art-hop:nth-of-type(3) { animation-delay: 3s; }
+.mn-art-cart { animation: mn-land 1.5s 1.5s infinite; }
+@keyframes mn-hop {
+  0% { opacity: 0; transform: translateY(18px); animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1); }
+  3%, 31% { opacity: 1; }
+  17% { opacity: 1; transform: translateY(-74px) rotate(10deg); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.3); }
+  33.3%, 100% { opacity: 0; transform: translateY(18px); }
+}
+@keyframes mn-land { 0% { transform: none; } 6% { transform: translateY(3px); } 16% { transform: translateY(-1px); } 24%, 100% { transform: none; } }
+.mn-art-wheel { animation: mn-spin 1.2s linear infinite; transform-box: fill-box; transform-origin: center; }
+.mn-art-ride { animation: mn-bob-small 0.5s var(--ease-in-out) infinite alternate; }
+.mn-art-route { stroke-dasharray: 10 11; animation: mn-dash 1.4s linear infinite; }
+.mn-art-belt { stroke-dasharray: 16 22; animation: mn-dash-long 1.8s linear infinite; }
+.mn-art-slide { animation: mn-slide 5s var(--ease-in-out) infinite alternate; }
+.mn-art-blink { animation: mn-art-blink 1.6s step-end infinite; }
+.mn-art-wind { stroke-dasharray: 18 14; animation: mn-wind 0.9s linear infinite; }
+/* Log in bag, one 8s loop. The bag lands and puffs up dust, six groceries fall in 0.56s apart and
+   the bag dips as each lands, then a hand picks it up and carries it off. Without motion: the full bag. */
+.mn-art-bag-carry { animation: mn-bag-carry 8s infinite; }
+.mn-art-bag-squash { transform-box: view-box; transform-origin: 237px 332px; animation: mn-bag-squash 8s infinite; }
+.mn-art-bag-hand { opacity: 0; animation: mn-bag-hand 8s infinite; }
+.mn-art-bag-shadow { transform-box: fill-box; transform-origin: center; animation: mn-bag-shadow 8s infinite; }
+.mn-art-bag-dust { opacity: 0; transform-box: fill-box; transform-origin: center; animation: mn-bag-dust 8s infinite; }
+.mn-art-item-1 { animation: mn-bag-item-1 8s infinite; }
+.mn-art-item-2 { animation: mn-bag-item-2 8s infinite; }
+.mn-art-item-3 { animation: mn-bag-item-3 8s infinite; }
+.mn-art-item-4 { animation: mn-bag-item-4 8s infinite; }
+.mn-art-item-5 { animation: mn-bag-item-5 8s infinite; }
+.mn-art-item-6 { animation: mn-bag-item-6 8s infinite; }
+@keyframes mn-bag-carry {
+  0% { opacity: 0; transform: translateY(-60px); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  4% { opacity: 1; transform: none; }
+  66% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  78%, 100% { opacity: 0; transform: translate(70px, -240px); }
+}
+@keyframes mn-bag-squash {
+  0%, 4% { transform: none; }
+  5% { transform: scale(1.08, 0.88); }
+  7% { transform: scale(0.97, 1.04); }
+  9% { transform: none; }
+  16.5% { transform: none; }
+  17% { transform: scale(1.03, 0.95); }
+  18.5% { transform: none; }
+  23.5% { transform: none; }
+  24% { transform: scale(1.03, 0.95); }
+  25.5% { transform: none; }
+  30.5% { transform: none; }
+  31% { transform: scale(1.03, 0.95); }
+  32.5% { transform: none; }
+  37.5% { transform: none; }
+  38% { transform: scale(1.03, 0.95); }
+  39.5% { transform: none; }
+  44.5% { transform: none; }
+  45% { transform: scale(1.03, 0.95); }
+  46.5% { transform: none; }
+  51.5% { transform: none; }
+  52% { transform: scale(1.03, 0.95); }
+  53.5% { transform: none; }
+  64% { transform: none; }
+  67% { transform: scale(0.96, 1.06); }
+  70%, 100% { transform: none; }
+}
+@keyframes mn-bag-hand {
+  0%, 54% { opacity: 0; transform: translate(220px, -70px); }
+  55% { opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  61% { opacity: 1; transform: none; }
+  63% { transform: translateY(3px); }
+  66% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  78%, 100% { opacity: 0; transform: translate(70px, -240px); }
+}
+@keyframes mn-bag-shadow {
+  0% { opacity: 0; transform: scale(0.6); }
+  4%, 66% { opacity: 1; transform: none; }
+  74%, 100% { opacity: 0; transform: scale(0.4); }
+}
+@keyframes mn-bag-dust {
+  0%, 3.5% { opacity: 0; transform: scale(0.3); }
+  5% { opacity: 0.95; transform: scale(0.8); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  13%, 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) - 8px)) scale(1.4); }
+}
+@keyframes mn-bag-item-1 {
+  0%, 12% { opacity: 0; transform: translateY(-240px) rotate(-24deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  12.5% { opacity: 1; }
+  17% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  18% { transform: translateY(-8px); animation-timing-function: ease-in; }
+  19.5%, 100% { opacity: 1; transform: none; }
+}
+@keyframes mn-bag-item-2 {
+  0%, 19% { opacity: 0; transform: translateY(-240px) rotate(-24deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  19.5% { opacity: 1; }
+  24% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  25% { transform: translateY(-8px); animation-timing-function: ease-in; }
+  26.5%, 100% { opacity: 1; transform: none; }
+}
+@keyframes mn-bag-item-3 {
+  0%, 26% { opacity: 0; transform: translateY(-240px) rotate(-24deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  26.5% { opacity: 1; }
+  31% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  32% { transform: translateY(-8px); animation-timing-function: ease-in; }
+  33.5%, 100% { opacity: 1; transform: none; }
+}
+@keyframes mn-bag-item-4 {
+  0%, 33% { opacity: 0; transform: translateY(-240px) rotate(-24deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  33.5% { opacity: 1; }
+  38% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  39% { transform: translateY(-8px); animation-timing-function: ease-in; }
+  40.5%, 100% { opacity: 1; transform: none; }
+}
+@keyframes mn-bag-item-5 {
+  0%, 40% { opacity: 0; transform: translateY(-240px) rotate(-24deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  40.5% { opacity: 1; }
+  45% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  46% { transform: translateY(-8px); animation-timing-function: ease-in; }
+  47.5%, 100% { opacity: 1; transform: none; }
+}
+@keyframes mn-bag-item-6 {
+  0%, 47% { opacity: 0; transform: translateY(-240px) rotate(-24deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  47.5% { opacity: 1; }
+  52% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  53% { transform: translateY(-8px); animation-timing-function: ease-in; }
+  54.5%, 100% { opacity: 1; transform: none; }
+}
+@keyframes mn-bob { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
+@keyframes mn-bob-small { to { transform: translateY(-1px); } }
+@keyframes mn-dash { to { stroke-dashoffset: -42; } }
+@keyframes mn-dash-long { to { stroke-dashoffset: 76; } }
+@keyframes mn-slide { from { transform: translate(-6px, -4px); } to { transform: translate(44px, 25px); } }
+@keyframes mn-art-blink { 50% { opacity: 0.25; } }
+@keyframes mn-wind { to { stroke-dashoffset: 32; } }
+
+/* 3 Hero ------------------------------------------------------------------ */
+/* The active dot fills up until the next slide. */
+.mn-hero-dots .is-active { position: relative; width: 28px; overflow: hidden; background: rgb(17 17 17 / 0.28); }
+.mn-hero-dots .is-active::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--neutral-900); transform-origin: left; }
+.mn-hero-dots.is-running .is-active::after { animation: mn-fill var(--_time) linear; }
+@keyframes mn-fill { from { transform: scaleX(0); } }
+
+/* 4 Cards ----------------------------------------------------------------- */
+.mn-btn:active { transform: scale(0.97); }
+.mn-product-image::before, .mn-cattile-photo::before { content: ''; position: absolute; left: 24%; right: 24%; bottom: 7%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgb(17 17 17 / 0.28), transparent); opacity: 0; transition: opacity var(--dur-slow); }
+@media (hover: hover) {
+  .mn-product:hover .mn-product-image img { transform: translateY(-4%) rotate(-3deg) scale(1.08); }
+  .mn-product:hover .mn-product-image:not(.is-dimmed):has(img)::before { opacity: 1; }
+  .mn-cattile { transition: box-shadow var(--dur) var(--ease-out); }
+  .mn-cattile:hover { box-shadow: inset 0 0 0 2px var(--brand-500); }
+  .mn-cattile:hover img { transform: translateY(-4px) rotate(-4deg) scale(1.1); }
+  .mn-offer:hover .mn-offer-images img { transform: translateY(-6px); }
+  .mn-offer:hover .mn-offer-images img:first-child:not(:only-child) { transform: translate(0, -4px) rotate(-3deg); }
+  .mn-offer:hover .mn-offer-images img:last-child:not(:only-child) { transform: translate(8px, -2px) rotate(5deg); }
+}
+.mn-add .mn-stepper-input { animation: mn-open var(--dur) var(--ease-out); }
+@keyframes mn-open { from { transform: scaleX(0.86); opacity: 0.4; } }
+
+/* 5 Best-seller wheel ----------------------------------------------------- */
+.mn-wheel { position: relative; display: flex; flex-direction: column; padding: 20px 16px 24px; border-radius: var(--r-2xl); overflow: hidden; transition: background-color 500ms var(--ease-out); }
+.mn-wheel-pattern { position: absolute; inset: 0 -160px; pointer-events: none; background: color-mix(in oklab, var(--_tint), #111 46%); opacity: 0.1; -webkit-mask: var(--pattern) 50% 0 / 240px; mask: var(--pattern) 50% 0 / 240px; translate: clamp(-150px, calc(var(--at) * -14px), 150px) 0; transition: translate 700ms var(--ease-out), background-color 500ms var(--ease-out); }
+.mn-wheel-head, .mn-wheel-info { position: relative; }
+.mn-wheel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.mn-wheel-title { margin: 0; font-size: var(--fs-h2); line-height: 2rem; font-weight: var(--fw-semibold); letter-spacing: var(--tracking-heading); text-wrap: balance; }
+.mn-wheel-sub { margin: 2px 0 0; text-wrap: balance; color: var(--neutral-500); }
+/* Every product hangs on a big circle: --across and --down say where, --_r is its radius */
+.mn-wheel-stage { --_r: 400px; --_size: 190px; position: relative; height: 236px; margin-inline: -16px; cursor: grab; touch-action: pan-y; user-select: none; }
+.mn-wheel-stage.is-dragging { cursor: grabbing; }
+.mn-wheel-stage::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--_size) * 1.5); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / 0.85), transparent); }
+.mn-wheel-item { position: absolute; left: calc(50% - var(--_size) / 2); top: calc(50% - var(--_size) / 2); width: var(--_size); height: var(--_size); transform: translate(calc(var(--across) * var(--_r)), calc(var(--down) * var(--_r))) rotate(var(--turn)) scale(var(--size)); transition: transform 520ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 320ms; }
+.is-dragging .mn-wheel-item { transition: none; }
+.mn-wheel-item img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 12px rgb(17 17 17 / 0.14)); transition: scale var(--dur-slow) var(--ease-out); }
+@media (hover: hover) { .mn-wheel-item:hover img { scale: 1.05; } }
+.mn-wheel-info { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.mn-wheel-words { animation: mn-rise var(--dur-slow) var(--ease-out); }
+.mn-wheel-aisle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; font-size: var(--fs-sm); line-height: 1.25rem; font-weight: var(--fw-medium); color: var(--brand-800); }
+.mn-wheel-aisle svg { width: 14px; height: 14px; transition: translate var(--dur) var(--ease-out); } .mn-wheel-aisle:hover svg { translate: 3px 0; }
+.mn-wheel-name { margin: 0; font-size: var(--fs-h1); line-height: 2.5rem; font-weight: var(--fw-semibold); letter-spacing: var(--tracking-display); }
+.mn-wheel-name a { color: inherit; text-decoration: none; } .mn-wheel-name a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.mn-wheel-buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; }
+.mn-wheel-price { display: inline-flex; align-items: baseline; gap: 10px; }
+.mn-wheel-price > span:last-child { color: var(--neutral-500); }
+.mn-wheel-buy .mn-add { width: 148px; }
+@media (min-width: 768px) {
+  .mn-wheel { padding: 28px 32px 32px; } .mn-wheel-stage { --_r: 640px; --_size: 260px; height: 300px; margin-inline: -32px; }
+}
+@media (min-width: 1024px) {
+  .mn-wheel { padding: 36px 48px 40px; } .mn-wheel-stage { --_r: 860px; --_size: 310px; height: 336px; margin-inline: -48px; }
+  .mn-wheel-title { font-size: var(--fs-h1); line-height: 2.5rem; }
+  .mn-wheel-name { font-size: var(--fs-display); line-height: 3.25rem; }
+}
+
+/* 6 Budget shelf ---------------------------------------------------------- */
+.mn-budget { display: flex; align-items: center; gap: 12px; max-width: 420px; margin: -4px 0 16px; font-size: var(--fs-sm); color: var(--neutral-500); font-variant-numeric: tabular-nums; }
+.mn-slider.mn-budget-slider { flex: 1; min-width: 0; height: 44px; }
+.mn-budget-slider::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(to right, var(--brand-500) var(--v), var(--border) var(--v)); }
+.mn-budget-slider::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -10px; border: 2px solid var(--brand-500); cursor: grab; transition: scale var(--dur-fast); }
+.mn-budget-slider::-moz-range-thumb { width: 22px; height: 22px; border: 2px solid var(--brand-500); cursor: grab; }
+.mn-budget-slider:hover::-webkit-slider-thumb { scale: 1.1; } .mn-budget-slider:active::-webkit-slider-thumb { scale: 1.2; cursor: grabbing; }
+
+/* Reasons to buy */
+@media (hover: hover) { .mn-trust li .mn-icon-box { transition: transform var(--dur-slow) cubic-bezier(0.3, 1.6, 0.5, 1); } .mn-trust li:hover .mn-icon-box { transform: scale(1.1) rotate(-6deg); } }
+
+/* 7 Cart feedback --------------------------------------------------------- */
+.mn-fly { position: fixed; z-index: 1500; pointer-events: none; }
+.mn-fly img { width: 100%; height: 100%; object-fit: contain; }
+.mn-header-icon-count { animation: mn-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) 120ms; }
+@keyframes mn-rise { from { transform: translateY(10px); opacity: 0; } }
+@keyframes mn-pop { 40% { transform: scale(1.4); } }
+.mn-freeship .mn-progress > span { transition-duration: 480ms; }
+.mn-cart-item { animation: mn-rise var(--dur-slow) var(--ease-out); }
+
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='mn-art-'] { animation: none !important; }
+}

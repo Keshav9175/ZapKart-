@@ -1,0 +1,59 @@
+/**
+ * One place that talks to the ZapKart API. Every other file calls `api(...)` instead of `fetch`.
+ * - Adds the API address from .env.local (VITE_API_URL).
+ * - Sends cookies (the login refresh cookie) with credentials: 'include'.
+ * - Adds "Authorization: Bearer <access token>" once the shopper is logged in.
+ * - Turns error replies into an ApiError with a message that can be shown on screen.
+ */
+const API_URL = `${import.meta.env.VITE_API_URL}/api/v1`;
+
+// Kept in memory only (not localStorage), so a bad script on the page can't read it from storage.
+let accessToken: string | undefined;
+export const setAccessToken = (token: string | undefined) => {
+  accessToken = token;
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  /** Which form field the message belongs to, when the server says so. */
+  readonly field?: string;
+
+  constructor(status: number, code: string, message: string, field?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.field = field;
+  }
+}
+
+interface Options {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  body?: unknown;
+}
+
+export async function api<T>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(API_URL + path, {
+      method,
+      credentials: 'include',
+      headers: {
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    // fetch only throws when there is no answer at all: no internet, or the API is not running.
+    throw new ApiError(0, 'OFFLINE', 'Can’t reach ZapKart right now. Check your internet and try again.');
+  }
+
+  if (response.status === 204) return undefined as T;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = typeof data.message === 'string' ? data.message : 'Something went wrong. Try again.';
+    throw new ApiError(response.status, data.code ?? 'ERROR', message, data.field);
+  }
+  return data as T;
+}

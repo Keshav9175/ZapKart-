@@ -14,7 +14,25 @@ Use simple English, short explanations, practical examples, and real-world analo
 
 ---
 
-## Coding style (latest instruction from the user — overrides sections 1, 3, 6, 14, 24, 25 and the older teaching-style rules below)
+## ZapKart (NestJS + React + MySQL/MongoDB) — newest instruction, overrides everything below
+
+Newest instruction (2026-12-19, after login/sign-up was built), the user's words: "from next task we wil get back to our old work style you twll me waht to do i will do menully but insted doint in small part we will do completely like if we doing the product creation so will dont do in part we will do completely that done and then next".
+
+- Repeated 2026-12-20 ("from now, you will be like telling me what to do, and I will be doing those things manually... I will understand the things in more better way"): the user also runs the servers in their own terminal. Explain what each step does and why, then give checkpoints with something visible to confirm.
+- Small fixes (2026-12-20, the user's words: "don't give this kind of small changes to me. You can fix those. When I tell like fix this, you can fix it."): when the user says "fix this" or reports a small bug/UI issue, Claude makes the change directly and explains what was wrong. Feature work stays user-typed.
+- **The user types all the code** (backend + frontend API calls). Claude explains; Claude does not edit project code files unless the user asks in that message.
+- **One complete feature per task**, not small parts. Example: "product creation" = migration + seed + backend module (service, controller, schemas) + frontend API calls + wiring into the design's pages, all in one guide.
+- For each feature: test the whole thing first in a throwaway copy, then give every file in order, with what each file is for, the full code, very simple English notes on the important lines, and one end-to-end test list. After the user says "done", read their files, fix anything with them, and then move to the next feature.
+- UI stays the design's code and components (`frontend/web`, `frontend/admin`, copied from zap-design). Don't redesign. Don't move the library into a shared `frontend/ui` package (user said no).
+
+Done so far: Screen 0 (config, MySQL + MongoDB, health, CORS); the design copied into web + admin; **login + sign-up (built by Claude, 2026-12-19)**: customers + refresh_tokens tables, otps in MongoDB, `src/auth` (OTP request/verify, refresh-token rotation in an httpOnly cookie, logout, `GET /auth/me`, `CustomerAuthGuard` for later routes), `web/src/api/{client,auth}.ts`, LoginPage + AccountProvider connected. In development the code is printed in the backend terminal (no SMS/email provider yet).
+
+Older (superseded): Claude built login/sign-up itself on request ("you will do it all").
+Earlier split (2026-12-19, superseded): UI by Claude; backend + API calls typed by the user.
+- Small steps, with something visible to check early (a log line or a URL in the browser).
+- The Blinkit/Express notes below are from the old project and are kept for history only.
+
+## Coding style (older instruction — overrides sections 1, 3, 6, 14, 24, 25 and the older teaching-style rules below)
 
 The user is learning by building the Blinkit clone. They said: "I want to learn. You give me the code in a chart: which file, where to paste it, and what to add. Explain it. Then tell me what is next. Don't spend time on small text issues. Move the clone forward."
 
