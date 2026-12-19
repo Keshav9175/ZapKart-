@@ -17,4 +17,8 @@ export default {
     directory: './src/database/migrations',
     extension: 'ts',
   },
+  seeds: {
+    directory: './src/database/seeds', // npm run db:seed
+    extension: 'ts',
+  },
 };
