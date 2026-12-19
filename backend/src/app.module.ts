@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -13,6 +15,9 @@ import { CatalogModule } from './catalog/catalog.module.js';
       isGlobal: true,
       validate: validateEnv,
     }),
+    // Rate limit for every route: 120 requests a minute from one address.
+    // Login routes set their own, stricter limits with @Throttle.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     DatabaseModule,
     MailModule,
     HealthModule,
@@ -20,6 +25,6 @@ import { CatalogModule } from './catalog/catalog.module.js';
     CatalogModule,
   ],
   controllers: [],
-  providers: [],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }], // the rate limit runs before every route
 })
 export class AppModule {}

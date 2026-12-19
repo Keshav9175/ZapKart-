@@ -29,3 +29,27 @@ export const verifyCodeSchema = z.discriminatedUnion('mode', [
 
 export type RequestCodeBody = z.infer<typeof requestCodeSchema>;
 export type VerifyCodeBody = z.infer<typeof verifyCodeSchema>;
+
+/* ---------- Answers (used by the Swagger docs) ---------- */
+
+export const codeSentSchema = z.object({
+  sentTo: z.string().meta({ description: 'The email the code went to, partly hidden.', example: 'ke•••@gmail.com' }),
+  expiresIn: z.number().meta({ description: 'Seconds the code works for.', example: 600 }),
+  resendIn: z.number().meta({ description: 'Seconds before a new code can be asked for.', example: 30 }),
+});
+
+export const publicCustomerSchema = z.object({
+  id: z.number().meta({ example: 4 }),
+  firstName: z.string().meta({ example: 'Keshav' }),
+  lastName: z.string().meta({ example: 'Divate' }),
+  phone: z.string().meta({ example: '9876543210' }),
+  email: z.string().meta({ example: 'keshav@example.com' }),
+  wantsOffers: z.boolean(),
+});
+
+export const sessionSchema = z.object({
+  accessToken: z.string().meta({ description: 'Send as "Authorization: Bearer <accessToken>". Works for 15 minutes.' }),
+  customer: publicCustomerSchema,
+});
+
+export const meSchema = z.object({ customer: publicCustomerSchema });

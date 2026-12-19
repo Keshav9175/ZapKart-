@@ -3,49 +3,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Knex } from 'knex';
 import type { Model } from 'mongoose';
 import { MYSQL } from '../database/mysql.provider.js';
+import type { CategoryView, PackView, ProductContentView, ProductView } from './catalog.schemas.js';
 import { ProductContent } from './product-content.schema.js';
-
-/* ---------- What the website receives (the same names the website's types use) ---------- */
-
-export interface CategoryView {
-  id: string; // the slug: "dairy"
-  name: string;
-  shortName: string | null;
-  image: string | null;
-  icon: string | null;
-  tint: string | null;
-  subcategories: string[]; // shelf names, in order
-}
-
-export interface PackView {
-  id: number;
-  label: string;
-  quantity: number;
-  unit: 'g' | 'ml' | 'pc';
-  price: number; // paise
-  mrp: number; // paise
-}
-
-export interface ProductView {
-  id: string; // the slug: "milk"
-  name: string;
-  brand: string | null;
-  categoryId: string; // category slug
-  subcategory: string | null; // shelf name
-  image: string | null;
-  diet: 'veg' | 'non-veg' | null;
-  keywords: string[];
-  rating: number;
-  ratingCount: number;
-  packs: PackView[];
-}
-
-export interface ProductContentView {
-  description: string;
-  highlights: string[];
-  facts: { term: string; detail: string }[];
-  images: string[];
-}
 
 /* ---------- Rows exactly as MySQL gives them back ---------- */
 
