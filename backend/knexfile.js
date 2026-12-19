@@ -1,0 +1,20 @@
+// Settings for the Knex command line (npm run db:migrate and friends).
+// The NestJS app does not read this file: it uses src/database/mysql.provider.ts.
+process.loadEnvFile(); // read .env into process.env
+
+export default {
+  client: 'mysql2',
+  connection: {
+    uri: process.env.MYSQL_URL,
+    ssl: { rejectUnauthorized: false }, // encrypted, like the app (see mysql.provider.ts)
+    timezone: 'Z', // dates in UTC
+  },
+  pool: {
+    // Every connection talks in UTC, so DEFAULT CURRENT_TIMESTAMP is UTC too.
+    afterCreate: (conn, done) => conn.query("SET time_zone = '+00:00'", (err) => done(err, conn)),
+  },
+  migrations: {
+    directory: './src/database/migrations',
+    extension: 'ts',
+  },
+};

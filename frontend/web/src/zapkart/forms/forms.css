@@ -1,0 +1,106 @@
+/* ZapKart React — form control additions.
+   Only what components.css does not already cover. Even values only (1px hairlines excepted). */
+
+/* Invalid states for composite controls */
+.mn-affix.is-invalid,
+.mn-tag-input.is-invalid,
+.mn-stepper-input.is-invalid,
+.mn-combobox-trigger.is-invalid,
+.mn-otp input.is-invalid { border-color: var(--danger); }
+.mn-affix.is-invalid:focus-within,
+.mn-tag-input.is-invalid:focus-within,
+.mn-stepper-input.is-invalid:has(input:focus),
+.mn-combobox-trigger.is-invalid:focus-visible,
+.mn-otp input.is-invalid:focus { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.mn-affix.is-invalid:focus-within,
+.mn-tag-input.is-invalid:focus-within,
+.mn-stepper-input.is-invalid:has(input:focus),
+.mn-combobox-trigger.is-invalid:focus-visible,
+.mn-otp input.is-invalid:focus { border-color: var(--danger); box-shadow: 0 0 0 3px var(--field-glow-error); }
+
+/* Disabled composites */
+.mn-tag-input.is-disabled,
+.mn-stepper-input.is-disabled,
+.mn-dropzone.is-disabled { opacity: 0.6; cursor: not-allowed; }
+.mn-combobox-trigger:disabled { background: var(--bg-subtle); color: var(--fg-disabled); cursor: not-allowed; }
+
+/* Combobox: active option, multi tokens, check placement next to a description */
+.mn-combobox .mn-menu-item.is-focused { background: var(--bg-hover); }
+.mn-combobox .mn-menu-item.is-disabled { color: var(--fg-disabled); cursor: not-allowed; }
+.mn-combobox .mn-menu-item:has(.mn-option-desc)::after { margin-left: 0; }
+.mn-combobox-list:focus { outline: none; }
+.mn-combobox-trigger > .mn-combobox-tokens { display: flex; align-items: center; gap: 4px; }
+.mn-token .mn-token-x { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; color: var(--fg-secondary); cursor: pointer; }
+.mn-token .mn-token-x:hover { background: var(--bg-active); color: var(--fg); }
+.mn-token .mn-token-x svg { width: 12px; height: 12px; }
+
+/* Date picker popover */
+.mn-cal-day:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.mn-cal-day:disabled { color: var(--fg-disabled); cursor: not-allowed; text-decoration: line-through; }
+
+/* Switch row with a label */
+.mn-switch-row { cursor: pointer; }
+.mn-switch-row.is-disabled { color: var(--fg-tertiary); cursor: not-allowed; }
+
+/* Choice card icon sits on the first line */
+.mn-choice-card > .mn-icon-box { flex: none; }
+
+/* Slider with its value beside it (outside a Field) */
+.mn-slider-row { gap: 12px; }
+.mn-slider-row > .mn-counter { min-width: 32px; text-align: right; }
+
+/* Read-only rating */
+.mn-rating-star { display: grid; padding: 2px; color: var(--bg-muted); }
+.mn-rating-star svg { width: 18px; height: 18px; fill: currentColor; }
+.mn-rating-star.is-on { color: var(--amber-300); }
+.mn-rating button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); border-radius: 4px; }
+
+/* Dropzone keyboard focus (the file input is visually hidden) */
+.mn-dropzone:focus-within { border-color: var(--field-focus); box-shadow: 0 0 0 3px var(--field-glow); }
+
+/* File row error line */
+.mn-file-error { color: var(--danger-fg); }
+
+/* Avatar upload trigger */
+.mn-avatar-upload-btn { display: inline-grid; padding: 0; border: 0; background: none; border-radius: var(--r-full); cursor: pointer; }
+.mn-avatar-upload-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+
+/* Inline edit placeholder */
+.mn-inline-edit:empty::before { content: attr(data-placeholder); color: var(--fg-tertiary); }
+
+/* Floating label */
+.mn-float { position: relative; min-width: 0; }
+.mn-float .mn-input { height: 48px; padding-top: 18px; padding-bottom: 4px; }
+.mn-float label {
+  position: absolute; left: 12px; top: 14px; font-size: var(--fs-sm); line-height: 1.25rem; color: var(--fg-tertiary);
+  pointer-events: none; transform-origin: left top; transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast);
+}
+.mn-float .mn-input:focus + label, .mn-float .mn-input:not(:placeholder-shown) + label { transform: translateY(-8px) scale(0.857); color: var(--fg-secondary); }
+.mn-float .mn-input:focus + label { color: var(--fg-link); }
+
+/* Select joined into an affix (phone country code) */
+.mn-affix-select { height: 100%; }
+.mn-affix-select .mn-combobox-trigger { height: 100%; border: 0; border-radius: 0; background: transparent; gap: 4px; padding: 0 8px; }
+.mn-affix-select .mn-combobox-trigger:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.mn-affix-addon:has(.mn-affix-select) { padding: 0; }
+
+/* Error summary */
+.mn-error-summary { border: 1px solid var(--danger-border, var(--border)); border-left: 4px solid var(--danger); border-radius: var(--r-md); background: var(--danger-subtle); padding: 12px 16px; }
+.mn-error-summary-head { display: flex; align-items: center; gap: 8px; color: var(--danger-fg); }
+.mn-error-summary-head svg { width: 16px; height: 16px; }
+.mn-error-summary ul { margin: 6px 0 0; padding-left: 24px; font-size: var(--fs-sm); line-height: 1.5rem; }
+.mn-error-summary a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Wizard */
+.mn-wizard { display: flex; flex-direction: column; gap: 20px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg-surface); padding: 20px; box-shadow: var(--sh-xs); }
+.mn-wizard-body { display: flex; flex-direction: column; gap: 14px; min-height: 160px; }
+.mn-wizard-head h3 { margin: 2px 0 0; font: var(--type-section-title); }
+.mn-wizard-head p { margin: 2px 0 0; font-size: var(--fs-sm); line-height: 1.25rem; color: var(--fg-secondary); }
+.mn-wizard-error { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-sm); line-height: 1.25rem; color: var(--danger-fg); }
+.mn-wizard-error svg { width: 14px; height: 14px; }
+.mn-wizard-foot { display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+
+/* Locale selects */
+.mn-locale { position: relative; display: inline-flex; min-width: 0; }
+.mn-locale > svg { position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--fg-tertiary); pointer-events: none; z-index: 1; }
+.mn-locale .mn-select { padding-left: 34px; }

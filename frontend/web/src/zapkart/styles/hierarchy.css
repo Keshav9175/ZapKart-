@@ -1,0 +1,39 @@
+/*
+ * Hierarchy layer — loaded after components.css.
+ * Priority is carried by colour and weight first, size second:
+ *   P1  names, titles, values      fg            500–600   14–22
+ *   P2  body, labels, controls     fg            400–500   14
+ *   P3  meta, supporting facts     fg-secondary  400       14   (same size as P2, quieter colour)
+ *   P4  captions, timestamps       fg-tertiary   400       12
+ * Rows breathe (56px two-line rows), dividers are faint, and hue only appears in swatches and status.
+ * Even values only; 1px hairlines excepted.
+ */
+
+/* Entity rows: name P1 500, meta P3 at body size */
+.mn-list-item { padding: 12px; gap: 14px; }
+.mn-list-main { gap: 2px; }
+.mn-list-title { font-weight: var(--fw-medium); }
+.mn-list-sub { font-size: var(--fs-sm); line-height: 1.25rem; color: var(--fg-secondary); }
+.mn-list-group { border-radius: var(--r-md); }
+
+/* Signal tags: white chip, hairline, small square swatch, regular weight */
+.mn-tag { height: 26px; padding: 0 10px 0 8px; gap: 8px; font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--fg); border-color: var(--border); box-shadow: var(--sh-xs); }
+.mn-tag::before { width: 10px; height: 10px; border-radius: 2px; }
+
+/* Tables: header is P4 chrome, names P1 500, cells P2 */
+.mn-table th { color: var(--fg-tertiary); font-weight: var(--fw-medium); }
+.mn-table td { padding-top: 12px; padding-bottom: 12px; }
+.mn-table--compact td { padding-top: 6px; padding-bottom: 6px; }
+.mn-table--comfortable td { padding-top: 16px; padding-bottom: 16px; }
+.mn-cell-strong { font-weight: var(--fw-medium); }
+
+/* Cards: quieter frame, title P1, supporting text P3 */
+.mn-card { border-color: var(--border); box-shadow: var(--sh-xs); }
+.mn-card-header { padding: 16px; border-bottom-color: var(--border-subtle); }
+.mn-card-footer { border-top-color: var(--border-subtle); }
+
+/* Stats: label P3 at body size, value P1 */
+.mn-stat-label { font-size: var(--fs-sm); line-height: 1.25rem; font-weight: var(--fw-regular); }
+
+/* Secondary buttons get a hairline + lift so they read as controls, not text */
+.mn-btn--secondary { box-shadow: var(--sh-xs); }

@@ -17,8 +17,15 @@ export const mysqlProvider: Provider = {
         // Encrypt the connection (TLS). MySQL 8.4 needs this for the first login after a restart.
         // rejectUnauthorized: false = local MySQL uses a self-made certificate; at AWS deploy we'll verify it properly.
         ssl: { rejectUnauthorized: false },
+        timezone: 'Z', // read and write dates in UTC
       },
-      pool: { min: 0, max: 10 },
+      pool: {
+        min: 0,
+        max: 10,
+        // Every connection talks in UTC, so DEFAULT CURRENT_TIMESTAMP is UTC too (same as on AWS).
+        afterCreate: (conn: { query: (sql: string, cb: (err: Error | null) => void) => void }, done: (err: Error | null, conn: unknown) => void) =>
+          conn.query("SET time_zone = '+00:00'", (err) => done(err, conn)),
+      },
     });
 
     // Fail fast: run one tiny query now, so a wrong password stops the app at start-up.

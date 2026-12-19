@@ -1,0 +1,60 @@
+/* Navigation additions for the React port. Even values only (1px hairlines excepted). */
+
+/* Popover can open upwards like menus */
+.mn-dropdown--up > .mn-popover { top: auto; bottom: calc(100% + 6px); }
+
+/* Tooltip on the left */
+[data-tooltip-pos="left"]::after { left: auto; right: calc(100% + 6px); bottom: 50%; transform: translate(0, 50%); }
+[data-tooltip-pos="left"]:hover::after, [data-tooltip-pos="left"]:focus-visible::after { transform: translate(0, 50%); }
+
+/* Breadcrumb and side-nav back links rendered as buttons (onClick, no href) */
+.mn-breadcrumb-link, .mn-sidenav-back {
+  border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--fg-secondary); cursor: pointer;
+}
+.mn-breadcrumb-link:hover { color: var(--fg); }
+button.mn-sidenav-back { display: inline-flex; align-items: center; gap: 6px; font-weight: var(--fw-medium); }
+.mn-breadcrumb-link:focus-visible, button.mn-sidenav-back:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); border-radius: 4px; }
+
+/* Command palette sits high on the screen, not centred */
+.mn-overlay--command { place-items: start center; padding-top: 96px; }
+.mn-command-empty { padding: 24px 12px; margin: 0; text-align: center; }
+@media (max-width: 640px) {
+  .mn-overlay--command { padding-top: 16px; }
+}
+
+/* Shortcuts as a description list */
+dl.mn-shortcuts { margin: 0; }
+.mn-shortcuts dt, .mn-shortcuts dd { margin: 0; }
+.mn-shortcuts dd { display: inline-flex; flex: none; }
+
+/* Bottom navigation */
+.mn-bottomnav { display: flex; background: var(--bg-surface); }
+.mn-bottomnav--bar { border-top: 1px solid var(--border); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+.mn-bottomnav--floating { width: max-content; max-width: 100%; margin: 0 auto; padding: 6px; gap: 2px; border: 1px solid var(--border); border-radius: var(--r-full); box-shadow: var(--sh-lg); }
+.mn-bottomnav.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; }
+.mn-bottomnav--floating.is-fixed { left: 50%; right: auto; bottom: 16px; transform: translateX(-50%); }
+.mn-bottomnav-item {
+  all: unset; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: var(--r-md); cursor: pointer;
+  font-size: var(--fs-xs); line-height: 1rem; font-weight: var(--fw-medium); color: var(--fg-tertiary);
+}
+.mn-bottomnav--floating .mn-bottomnav-item { flex: none; flex-direction: row; gap: 6px; padding: 8px 14px; border-radius: var(--r-full); font-size: var(--fs-sm); line-height: 1.25rem; }
+.mn-bottomnav--floating .mn-bottomnav-item:not(.is-active) > span:last-child { display: none; }
+.mn-bottomnav-item:hover { color: var(--fg); }
+.mn-bottomnav-item.is-active { color: var(--fg); }
+.mn-bottomnav--bar .mn-bottomnav-item.is-active .mn-bottomnav-icon { background: var(--bg-muted); }
+.mn-bottomnav--floating .mn-bottomnav-item.is-active { background: var(--bg-inverse); color: var(--fg-inverse); }
+.mn-bottomnav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mn-bottomnav-icon { position: relative; display: grid; place-items: center; width: 44px; height: 28px; border-radius: var(--r-full); }
+.mn-bottomnav--floating .mn-bottomnav-icon { width: auto; height: auto; }
+.mn-bottomnav-icon svg { width: 20px; height: 20px; }
+.mn-bottomnav-badge { position: absolute; top: -2px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-full); background: var(--danger); color: var(--fg-on-color); font-size: 10px; line-height: 16px; font-weight: var(--fw-semibold); text-align: center; }
+
+/* Switcher */
+.mn-switcher { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 220px; padding: 6px 8px; border-radius: var(--r-md); cursor: pointer; }
+.mn-switcher:hover { background: var(--bg-hover); }
+.mn-switcher:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mn-switcher-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mn-switcher-text strong { font-size: var(--fs-sm); line-height: 1.25rem; font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-switcher-text span { font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-tertiary); }
+.mn-switcher-caret { width: 16px; height: 16px; color: var(--fg-tertiary); flex: none; }
+.mn-switcher-check { width: 16px; height: 16px; margin-left: auto; color: var(--primary); }

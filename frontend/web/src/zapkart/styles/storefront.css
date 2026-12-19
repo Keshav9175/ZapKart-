@@ -1,0 +1,77 @@
+/* ==========================================================================
+   ZapKart storefront theme. Loads after tokens, components and hierarchy.
+   1. Green ramp built around the logo green (#03B066 = green-500)
+   2. Action tokens moved from blue to green
+   3. Soft background tints for product photos, tiles and banners
+   4. White text on solid green. White on the logo green is 2.8:1 and hard to
+      read, so fills use the deeper green-600 (4.7:1). The logo green stays on
+      the logo, the delivery bolt and progress bars.
+   ========================================================================== */
+
+:root {
+  --brand-25: #f2fbf6;
+  --brand-50: #e3f7ec;
+  --brand-100: #cbefdb;
+  --brand-300: #6fd3a3;
+  --brand-500: #03b066;
+  --brand-600: #02854d;
+  --brand-700: #007a47;
+  --brand-800: #00613a;
+
+  --primary: var(--brand-600);
+  --primary-hover: var(--brand-700);
+  --primary-subtle: light-dark(var(--brand-50), rgb(3 176 102 / 0.18));
+  --primary-subtle-hover: light-dark(var(--brand-100), rgb(3 176 102 / 0.28));
+  --primary-fg: light-dark(var(--brand-800), var(--brand-100));
+  --fg-on-primary: #ffffff;
+  --fg-link: light-dark(var(--brand-700), var(--brand-300));
+  --bg-selected: light-dark(var(--brand-25), rgb(3 176 102 / 0.12));
+  --border-focus: light-dark(var(--brand-700), var(--brand-300));
+  --focus-ring: light-dark(rgb(0 122 71 / 0.55), rgb(111 211 163 / 0.6));
+  --field-focus: var(--brand-500); /* the logo green */
+
+  --tint-mint: light-dark(#ddf2e6, #1d2b23);
+  --tint-butter: light-dark(#faeed4, #2e281a);
+  --tint-peach: light-dark(#fde9dc, #30241c);
+  --tint-sky: light-dark(#e2f0f8, #1b272e);
+  --tint-lilac: light-dark(#ece8f8, #25222e);
+  --tint-rose: light-dark(#fbe6e8, #2f2022);
+  --tint-oat: light-dark(#f3efe7, #28251f);
+
+  /* Illustrations: ink line, brand greens, one warm yellow and a terracotta for fruit */
+  --art-ink: #4d6b5d;
+  --art-dark: #2f5243;
+  --art-paper: #ffffff;
+  --art-stone: #eef2ef;
+  --art-green: var(--brand-500);
+  --art-deep: var(--brand-700);
+  --art-leaf: #b4ead0;
+  --art-mint: #eaf8f1;
+  --art-sun: #ffd978;
+  --art-clay: #ffa988;
+  --art-shade: rgb(47 82 67 / 0.08);
+
+  --container: 1280px;
+  --gutter: 16px;
+  --section-gap: 40px;
+}
+@media (min-width: 768px) { :root { --gutter: 24px; --section-gap: 56px; } }
+@media (min-width: 1280px) { :root { --gutter: 32px; } }
+
+::selection { background: var(--brand-100); }
+
+/* White wherever the green is solid */
+.mn-btn--primary { color: var(--fg-on-primary); }
+.mn-btn--primary.is-loading::after { border-color: var(--fg-on-primary) var(--fg-on-primary) var(--fg-on-primary) transparent; }
+.mn-badge--solid-primary, .mn-count--primary, .mn-banner--primary,
+.mn-stepper li.is-active .mn-step-num { color: var(--fg-on-primary); }
+.mn-checkbox:checked::before, .mn-checkbox:indeterminate::before, .mn-radio:checked::before { background: var(--fg-on-primary); }
+
+/* Empty-state glow follows the brand instead of violet and blue */
+.mn-empty-art::before { background: radial-gradient(closest-side, var(--tint-mint), transparent 80%); }
+
+/* A faded green would wash out the white label, so disabled goes grey */
+.mn-btn--primary[disabled], .mn-btn--primary.is-disabled { opacity: 1; background: var(--bg-muted); color: var(--fg-secondary); }
+
+/* Shapes with no text on them keep the exact logo green */
+.mn-freeship .mn-progress { --primary: var(--brand-500); }

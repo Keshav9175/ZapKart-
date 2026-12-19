@@ -1,0 +1,30 @@
+/* Charts — additions on top of components.css. Even values only (1px hairlines excepted). */
+
+/* Line chart frame: y labels | plot, then x labels and legend underneath */
+.mn-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; min-width: 0; }
+.mn-chart--no-y { grid-template-columns: minmax(0, 1fr); }
+.mn-chart-y { position: relative; font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-tertiary); font-variant-numeric: tabular-nums; text-align: right; }
+.mn-chart-y > span { position: absolute; right: 0; white-space: nowrap; }
+.mn-chart-y > .mn-chart-y-sizer { position: static; display: block; height: 0; overflow: hidden; visibility: hidden; }
+.mn-chart-x { grid-column: -2 / -1; display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-tertiary); }
+.mn-chart-x > span { white-space: nowrap; }
+.mn-chart-legend { grid-column: 1 / -1; margin-top: 8px; }
+
+/* Column chart wrapper keeps columns and labels together */
+.mn-column-chart { min-width: 0; }
+
+/* Funnel */
+.mn-funnel { display: flex; flex-direction: column; gap: 10px; }
+.mn-funnel-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) 96px; align-items: center; gap: 12px; }
+.mn-funnel-label { font-size: var(--fs-sm); line-height: 1.25rem; color: var(--fg-secondary); }
+.mn-funnel-track { height: 28px; border-radius: var(--r-sm); background: var(--bg-subtle); overflow: hidden; }
+.mn-funnel-bar { display: block; height: 100%; border-radius: inherit; background: var(--chart-1, var(--primary)); }
+.mn-funnel-num { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; }
+.mn-funnel-num strong { font-weight: var(--fw-medium); } .mn-funnel-num span { font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-tertiary); }
+.mn-funnel-drop { grid-column: 2 / -1; margin-top: -6px; font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-tertiary); }
+
+/* Heatmap */
+.mn-heatmap { display: grid; gap: 4px; font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-tertiary); }
+.mn-heatmap-col { text-align: center; }
+.mn-heatmap-rowlabel { padding-right: 8px; align-self: center; }
+.mn-heatmap-cell { aspect-ratio: 1; min-height: 16px; border-radius: 4px; background: rgb(from var(--chart-1, #2a6ccb) r g b / var(--_a)); }

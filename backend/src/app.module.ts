@@ -3,6 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { MailModule } from './mail/mail.module.js';
 
 @Module({
   imports: [
@@ -11,7 +13,9 @@ import { HealthModule } from './health/health.module.js';
       validate: validateEnv,
     }),
     DatabaseModule,
-    HealthModule,                                          
+    MailModule,
+    HealthModule,
+    AuthModule,
   ],
   controllers: [],
   providers: [],
