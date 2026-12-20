@@ -1,0 +1,2456 @@
+{
+  "categories": [
+    {
+      "slug": "produce",
+      "name": "Fruits & vegetables",
+      "shortName": "Fresh produce",
+      "image": "images/categories/produce.webp",
+      "icon": "apple",
+      "tint": "mint",
+      "subcategories": [
+        "Vegetables",
+        "Fruits",
+        "Herbs & leaves"
+      ]
+    },
+    {
+      "slug": "dairy",
+      "name": "Dairy & eggs",
+      "shortName": "Dairy & eggs",
+      "image": "images/categories/dairy.webp",
+      "icon": "milk",
+      "tint": "sky",
+      "subcategories": [
+        "Milk",
+        "Curd & paneer",
+        "Eggs",
+        "Butter & cheese"
+      ]
+    },
+    {
+      "slug": "bakery",
+      "name": "Bread & biscuits",
+      "shortName": "Bakery",
+      "image": "images/products/cookies.webp",
+      "icon": "croissant",
+      "tint": "butter",
+      "subcategories": [
+        "Bread & pav",
+        "Cookies & rusk"
+      ]
+    },
+    {
+      "slug": "staples",
+      "name": "Atta, rice & dal",
+      "shortName": "Staples",
+      "image": "images/categories/staples.webp",
+      "icon": "wheat",
+      "tint": "oat",
+      "subcategories": [
+        "Atta",
+        "Rice & dal",
+        "Oil & salt"
+      ]
+    },
+    {
+      "slug": "snacks",
+      "name": "Chips & namkeen",
+      "shortName": "Snacks",
+      "image": "images/products/chips.webp",
+      "icon": "popcorn",
+      "tint": "peach",
+      "subcategories": [
+        "Chips",
+        "Namkeen",
+        "Nuts & makhana"
+      ]
+    },
+    {
+      "slug": "drinks",
+      "name": "Tea, coffee & drinks",
+      "shortName": "Tea & drinks",
+      "image": "images/products/tea.webp",
+      "icon": "coffee",
+      "tint": "lilac",
+      "subcategories": [
+        "Tea & coffee",
+        "Cold drinks"
+      ]
+    },
+    {
+      "slug": "instant",
+      "name": "Noodles & instant food",
+      "shortName": "Instant food",
+      "image": "images/products/noodles.webp",
+      "icon": "soup",
+      "tint": "butter",
+      "subcategories": [
+        "Noodles",
+        "Breakfast mixes",
+        "Soups"
+      ]
+    },
+    {
+      "slug": "sweets",
+      "name": "Chocolates & sweets",
+      "shortName": "Sweets",
+      "image": "images/products/chocolate.webp",
+      "icon": "candy",
+      "tint": "rose",
+      "subcategories": [
+        "Chocolates",
+        "Indian sweets"
+      ]
+    },
+    {
+      "slug": "cleaning",
+      "name": "Cleaning & laundry",
+      "shortName": "Cleaning",
+      "image": "images/categories/cleaning.webp",
+      "icon": "spray-can",
+      "tint": "sky",
+      "subcategories": [
+        "Dishwash",
+        "Laundry",
+        "Floor & surfaces"
+      ]
+    },
+    {
+      "slug": "personal",
+      "name": "Bath & personal care",
+      "shortName": "Personal care",
+      "image": "images/categories/personal.webp",
+      "icon": "soap-dispenser-droplet",
+      "tint": "lilac",
+      "subcategories": [
+        "Bath & hands",
+        "Hair",
+        "Oral care"
+      ]
+    }
+  ],
+  "products": [
+    {
+      "slug": "tomato",
+      "name": "Tomatoes",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Vegetables",
+      "image": "images/products/tomato.webp",
+      "diet": "veg",
+      "keywords": [
+        "tamatar",
+        "sabzi",
+        "vegetable"
+      ],
+      "rating": 4.3,
+      "ratingCount": 1284,
+      "packs": [
+        {
+          "label": "500 g",
+          "quantity": 500,
+          "unit": "g",
+          "price": 2400,
+          "mrp": 3000,
+          "stock": 40
+        },
+        {
+          "label": "1 kg",
+          "quantity": 1000,
+          "unit": "g",
+          "price": 4600,
+          "mrp": 6000,
+          "stock": 22
+        }
+      ],
+      "description": "Firm, ripe hybrid tomatoes for curries, chutneys and salads.",
+      "highlights": [
+        "Sorted by hand",
+        "Firm and ripe",
+        "Good for gravies"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "3 to 4 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Room temperature, away from sunlight"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "onion",
+      "name": "Onions",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Vegetables",
+      "image": "images/products/onion.webp",
+      "diet": "veg",
+      "keywords": [
+        "pyaz",
+        "sabzi",
+        "vegetable"
+      ],
+      "rating": 4.2,
+      "ratingCount": 1630,
+      "packs": [
+        {
+          "label": "1 kg",
+          "quantity": 1000,
+          "unit": "g",
+          "price": 3800,
+          "mrp": 4600,
+          "stock": 60
+        },
+        {
+          "label": "2 kg",
+          "quantity": 2000,
+          "unit": "g",
+          "price": 7400,
+          "mrp": 9200,
+          "stock": 25
+        }
+      ],
+      "description": "Medium red onions with dry, papery skin. A base for almost every curry.",
+      "highlights": [
+        "Dry outer skin",
+        "Medium size",
+        "Keeps for two weeks"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "2 weeks"
+        },
+        {
+          "term": "Storage",
+          "detail": "Cool, airy place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "potato",
+      "name": "Potatoes",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Vegetables",
+      "image": "images/products/potato.webp",
+      "diet": "veg",
+      "keywords": [
+        "aloo",
+        "sabzi",
+        "vegetable"
+      ],
+      "rating": 4.4,
+      "ratingCount": 1472,
+      "packs": [
+        {
+          "label": "1 kg",
+          "quantity": 1000,
+          "unit": "g",
+          "price": 3200,
+          "mrp": 3800,
+          "stock": 55
+        },
+        {
+          "label": "2 kg",
+          "quantity": 2000,
+          "unit": "g",
+          "price": 6200,
+          "mrp": 7600,
+          "stock": 30
+        }
+      ],
+      "description": "Everyday potatoes that hold their shape in sabzi and crisp up well when fried.",
+      "highlights": [
+        "Washed and sorted",
+        "Even size",
+        "Good for frying"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "2 weeks"
+        },
+        {
+          "term": "Storage",
+          "detail": "Cool, dark place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "banana",
+      "name": "Robusta bananas",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Fruits",
+      "image": "images/products/banana.webp",
+      "diet": "veg",
+      "keywords": [
+        "kela",
+        "fruit",
+        "breakfast"
+      ],
+      "rating": 4.5,
+      "ratingCount": 2210,
+      "packs": [
+        {
+          "label": "6 pieces",
+          "quantity": 6,
+          "unit": "pc",
+          "price": 4200,
+          "mrp": 4800,
+          "stock": 24
+        }
+      ],
+      "description": "Naturally sweet bananas, sent slightly green so they ripen at home.",
+      "highlights": [
+        "Ripens in 1 to 2 days",
+        "Easy breakfast fruit",
+        "Pack of six"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "3 to 4 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Room temperature"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "apple",
+      "name": "Shimla apples",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Fruits",
+      "image": "images/products/apple.webp",
+      "diet": "veg",
+      "keywords": [
+        "seb",
+        "fruit"
+      ],
+      "rating": 4.4,
+      "ratingCount": 846,
+      "packs": [
+        {
+          "label": "4 pieces",
+          "quantity": 4,
+          "unit": "pc",
+          "price": 12900,
+          "mrp": 16000,
+          "stock": 4
+        }
+      ],
+      "description": "Crisp, sweet apples from the hills of Himachal.",
+      "highlights": [
+        "Crisp bite",
+        "Naturally sweet",
+        "Pack of four"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "7 to 10 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Refrigerate for longer life"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "coriander",
+      "name": "Coriander leaves",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Herbs & leaves",
+      "image": "images/products/coriander.webp",
+      "diet": "veg",
+      "keywords": [
+        "dhaniya",
+        "kothmir",
+        "herb"
+      ],
+      "rating": 4.1,
+      "ratingCount": 958,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 1200,
+          "mrp": 1500,
+          "stock": 3
+        }
+      ],
+      "description": "A fresh green bunch for garnish, chutney and marinades.",
+      "highlights": [
+        "Fresh bunch",
+        "Strong aroma",
+        "Roots trimmed"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "2 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Wrap in a damp cloth and refrigerate"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "lemon",
+      "name": "Lemons",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Vegetables",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "nimbu",
+        "lime"
+      ],
+      "rating": 4.3,
+      "ratingCount": 612,
+      "packs": [
+        {
+          "label": "4 pieces",
+          "quantity": 4,
+          "unit": "pc",
+          "price": 1800,
+          "mrp": 2200,
+          "stock": 30
+        }
+      ],
+      "description": "Thin-skinned, juicy lemons for nimbu pani, dal and salads.",
+      "highlights": [
+        "Juicy",
+        "Thin skin",
+        "Pack of four"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "7 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Room temperature or refrigerate"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "spinach",
+      "name": "Spinach",
+      "brand": null,
+      "category": "produce",
+      "subcategory": "Herbs & leaves",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "palak",
+        "saag",
+        "leafy"
+      ],
+      "rating": 4,
+      "ratingCount": 431,
+      "packs": [
+        {
+          "label": "250 g",
+          "quantity": 250,
+          "unit": "g",
+          "price": 2200,
+          "mrp": 2800,
+          "stock": 18
+        }
+      ],
+      "description": "Tender palak leaves for palak paneer, dal and parathas.",
+      "highlights": [
+        "Tender leaves",
+        "Cleaned bunch",
+        "Cooks in minutes"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "2 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep refrigerated below 5°C"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "milk",
+      "name": "Toned milk",
+      "brand": "Morningfold",
+      "category": "dairy",
+      "subcategory": "Milk",
+      "image": "images/products/milk.webp",
+      "diet": "veg",
+      "keywords": [
+        "doodh",
+        "breakfast",
+        "chai"
+      ],
+      "rating": 4.6,
+      "ratingCount": 5120,
+      "packs": [
+        {
+          "label": "500 ml",
+          "quantity": 500,
+          "unit": "ml",
+          "price": 2800,
+          "mrp": 2900,
+          "stock": 80
+        },
+        {
+          "label": "1 litre",
+          "quantity": 1000,
+          "unit": "ml",
+          "price": 5400,
+          "mrp": 5800,
+          "stock": 45
+        },
+        {
+          "label": "6 × 500 ml",
+          "quantity": 3000,
+          "unit": "ml",
+          "price": 15900,
+          "mrp": 17400,
+          "stock": 12
+        }
+      ],
+      "description": "Pasteurised toned milk with 3% fat. Good for tea, coffee and setting curd at home.",
+      "highlights": [
+        "3% fat, 8.5% SNF",
+        "Pasteurised and homogenised",
+        "Delivered chilled"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "2 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep refrigerated below 5°C"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "curd",
+      "name": "Dahi",
+      "brand": "Morningfold",
+      "category": "dairy",
+      "subcategory": "Curd & paneer",
+      "image": "images/products/curd.webp",
+      "diet": "veg",
+      "keywords": [
+        "curd",
+        "yogurt",
+        "yoghurt"
+      ],
+      "rating": 4.5,
+      "ratingCount": 1893,
+      "packs": [
+        {
+          "label": "400 g",
+          "quantity": 400,
+          "unit": "g",
+          "price": 3600,
+          "mrp": 4000,
+          "stock": 34
+        }
+      ],
+      "description": "Thick, mild curd set from toned milk. Use it for raita, lassi or with rice.",
+      "highlights": [
+        "Thick set",
+        "Mild taste",
+        "Live cultures"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "7 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep refrigerated below 5°C"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "paneer",
+      "name": "Fresh paneer",
+      "brand": "Morningfold",
+      "category": "dairy",
+      "subcategory": "Curd & paneer",
+      "image": "images/products/paneer.webp",
+      "diet": "veg",
+      "keywords": [
+        "cottage cheese",
+        "protein"
+      ],
+      "rating": 4.4,
+      "ratingCount": 1356,
+      "packs": [
+        {
+          "label": "200 g",
+          "quantity": 200,
+          "unit": "g",
+          "price": 8800,
+          "mrp": 9800,
+          "stock": 16
+        }
+      ],
+      "description": "Soft paneer that stays whole in gravy and browns well on a tawa.",
+      "highlights": [
+        "Soft texture",
+        "18 g protein per 100 g",
+        "Vacuum packed"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "10 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep refrigerated below 5°C"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "eggs",
+      "name": "Farm eggs",
+      "brand": null,
+      "category": "dairy",
+      "subcategory": "Eggs",
+      "image": "images/products/eggs.webp",
+      "diet": "non-veg",
+      "keywords": [
+        "anda",
+        "breakfast",
+        "protein"
+      ],
+      "rating": 4.5,
+      "ratingCount": 2745,
+      "packs": [
+        {
+          "label": "6 eggs",
+          "quantity": 6,
+          "unit": "pc",
+          "price": 5400,
+          "mrp": 6000,
+          "stock": 28
+        },
+        {
+          "label": "12 eggs",
+          "quantity": 12,
+          "unit": "pc",
+          "price": 10200,
+          "mrp": 12000,
+          "stock": 15
+        }
+      ],
+      "description": "Brown eggs, checked for cracks before they are packed.",
+      "highlights": [
+        "Crack-checked",
+        "Packed in a tray",
+        "About 6 g protein each"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "2 weeks"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep refrigerated below 5°C"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "butter",
+      "name": "Salted butter",
+      "brand": "Morningfold",
+      "category": "dairy",
+      "subcategory": "Butter & cheese",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "makhan",
+        "breakfast"
+      ],
+      "rating": 4.7,
+      "ratingCount": 2033,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 5800,
+          "mrp": 6200,
+          "stock": 26
+        },
+        {
+          "label": "500 g",
+          "quantity": 500,
+          "unit": "g",
+          "price": 27800,
+          "mrp": 30500,
+          "stock": 8
+        }
+      ],
+      "description": "Creamy salted butter for toast, pav bhaji and parathas.",
+      "highlights": [
+        "80% milk fat",
+        "Lightly salted",
+        "Spreads easily"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep refrigerated below 5°C"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "cheese",
+      "name": "Cheese slices",
+      "brand": "Morningfold",
+      "category": "dairy",
+      "subcategory": "Butter & cheese",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "sandwich"
+      ],
+      "rating": 4.3,
+      "ratingCount": 740,
+      "packs": [
+        {
+          "label": "10 slices",
+          "quantity": 10,
+          "unit": "pc",
+          "price": 13200,
+          "mrp": 15000,
+          "stock": 0
+        }
+      ],
+      "description": "Individually wrapped slices for sandwiches and burgers.",
+      "highlights": [
+        "Ten wrapped slices",
+        "Melts evenly",
+        "Good for lunchboxes"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep refrigerated below 5°C"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "bread",
+      "name": "Brown bread",
+      "brand": "Oven & Oak",
+      "category": "bakery",
+      "subcategory": "Bread & pav",
+      "image": "images/products/bread.webp",
+      "diet": "veg",
+      "keywords": [
+        "breakfast",
+        "toast",
+        "sandwich"
+      ],
+      "rating": 4.3,
+      "ratingCount": 1678,
+      "packs": [
+        {
+          "label": "400 g",
+          "quantity": 400,
+          "unit": "g",
+          "price": 4600,
+          "mrp": 5200,
+          "stock": 20
+        }
+      ],
+      "description": "Soft sliced brown bread made with whole wheat flour.",
+      "highlights": [
+        "Made with whole wheat",
+        "Soft slices",
+        "Good for toast"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "cookies",
+      "name": "Choco chip cookies",
+      "brand": "Crumb Street",
+      "category": "bakery",
+      "subcategory": "Cookies & rusk",
+      "image": "images/products/cookies.webp",
+      "diet": "veg",
+      "keywords": [
+        "biscuit",
+        "chai",
+        "snack"
+      ],
+      "rating": 4.6,
+      "ratingCount": 1120,
+      "packs": [
+        {
+          "label": "283 g",
+          "quantity": 283,
+          "unit": "g",
+          "price": 9500,
+          "mrp": 11500,
+          "stock": 18
+        }
+      ],
+      "description": "Crunchy butter cookies with plenty of chocolate chips.",
+      "highlights": [
+        "Real chocolate chips",
+        "Crunchy bake",
+        "Goes well with chai"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "pav",
+      "name": "Ladi pav",
+      "brand": "Oven & Oak",
+      "category": "bakery",
+      "subcategory": "Bread & pav",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "bun",
+        "pav bhaji"
+      ],
+      "rating": 4.2,
+      "ratingCount": 524,
+      "packs": [
+        {
+          "label": "6 pieces",
+          "quantity": 6,
+          "unit": "pc",
+          "price": 3000,
+          "mrp": 3400,
+          "stock": 14
+        }
+      ],
+      "description": "Pillowy pav for pav bhaji, vada pav and misal.",
+      "highlights": [
+        "Pull-apart",
+        "Soft crumb",
+        "Pack of six"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "3 days"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "rusk",
+      "name": "Elaichi rusk",
+      "brand": "Crumb Street",
+      "category": "bakery",
+      "subcategory": "Cookies & rusk",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "toast",
+        "chai"
+      ],
+      "rating": 4.4,
+      "ratingCount": 689,
+      "packs": [
+        {
+          "label": "300 g",
+          "quantity": 300,
+          "unit": "g",
+          "price": 5400,
+          "mrp": 6500,
+          "stock": 21
+        }
+      ],
+      "description": "Twice-baked rusk with a hint of cardamom, made for dunking.",
+      "highlights": [
+        "Cardamom flavour",
+        "Crisp",
+        "Good with tea"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "5 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "atta",
+      "name": "Whole wheat atta",
+      "brand": "Chakki Lane",
+      "category": "staples",
+      "subcategory": "Atta",
+      "image": "images/products/atta.webp",
+      "diet": "veg",
+      "keywords": [
+        "flour",
+        "roti",
+        "chapati",
+        "gehu"
+      ],
+      "rating": 4.6,
+      "ratingCount": 3204,
+      "packs": [
+        {
+          "label": "5 kg",
+          "quantity": 5000,
+          "unit": "g",
+          "price": 26500,
+          "mrp": 31000,
+          "stock": 14
+        },
+        {
+          "label": "10 kg",
+          "quantity": 10000,
+          "unit": "g",
+          "price": 51500,
+          "mrp": 61000,
+          "stock": 6
+        }
+      ],
+      "description": "Stone-ground atta for rotis that stay soft in the lunchbox.",
+      "highlights": [
+        "Stone ground",
+        "No added maida",
+        "Soft rotis"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "3 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "basmati",
+      "name": "Basmati rice",
+      "brand": "Chakki Lane",
+      "category": "staples",
+      "subcategory": "Rice & dal",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "chawal",
+        "biryani"
+      ],
+      "rating": 4.5,
+      "ratingCount": 1410,
+      "packs": [
+        {
+          "label": "1 kg",
+          "quantity": 1000,
+          "unit": "g",
+          "price": 13900,
+          "mrp": 16800,
+          "stock": 19
+        },
+        {
+          "label": "5 kg",
+          "quantity": 5000,
+          "unit": "g",
+          "price": 66500,
+          "mrp": 82000,
+          "stock": 7
+        }
+      ],
+      "description": "Long-grain aged basmati for biryani and pulao.",
+      "highlights": [
+        "Aged 12 months",
+        "Long grain",
+        "Cooks separate"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "12 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "toor-dal",
+      "name": "Toor dal",
+      "brand": "Chakki Lane",
+      "category": "staples",
+      "subcategory": "Rice & dal",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "arhar",
+        "lentil",
+        "sambar"
+      ],
+      "rating": 4.4,
+      "ratingCount": 1187,
+      "packs": [
+        {
+          "label": "1 kg",
+          "quantity": 1000,
+          "unit": "g",
+          "price": 15800,
+          "mrp": 18500,
+          "stock": 23
+        }
+      ],
+      "description": "Unpolished split pigeon peas for everyday dal and sambar.",
+      "highlights": [
+        "Unpolished",
+        "Cooks quickly",
+        "22 g protein per 100 g"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "sunflower-oil",
+      "name": "Sunflower oil",
+      "brand": "Chakki Lane",
+      "category": "staples",
+      "subcategory": "Oil & salt",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "tel",
+        "cooking oil"
+      ],
+      "rating": 4.3,
+      "ratingCount": 903,
+      "packs": [
+        {
+          "label": "1 litre",
+          "quantity": 1000,
+          "unit": "ml",
+          "price": 14900,
+          "mrp": 17000,
+          "stock": 27
+        }
+      ],
+      "description": "Light refined oil for daily cooking and deep frying.",
+      "highlights": [
+        "Light taste",
+        "High smoke point",
+        "Vitamin A and D added"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "9 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "salt",
+      "name": "Iodised salt",
+      "brand": "Chakki Lane",
+      "category": "staples",
+      "subcategory": "Oil & salt",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "namak"
+      ],
+      "rating": 4.6,
+      "ratingCount": 1540,
+      "packs": [
+        {
+          "label": "1 kg",
+          "quantity": 1000,
+          "unit": "g",
+          "price": 2500,
+          "mrp": 2800,
+          "stock": 60
+        }
+      ],
+      "description": "Free-flowing iodised salt for everyday cooking.",
+      "highlights": [
+        "Iodised",
+        "Free flowing",
+        "Resealable pack"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "24 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "chips",
+      "name": "Masala chips",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Chips",
+      "image": "images/products/chips.webp",
+      "diet": "veg",
+      "keywords": [
+        "wafers",
+        "crisps",
+        "snack",
+        "party"
+      ],
+      "rating": 4.4,
+      "ratingCount": 1985,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 4200,
+          "mrp": 5000,
+          "stock": 36
+        }
+      ],
+      "description": "Thin potato chips dusted with a tangy masala.",
+      "highlights": [
+        "Tangy masala",
+        "Thin and crisp",
+        "Party size"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "chips-tomato",
+      "name": "Tangy tomato chips",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Chips",
+      "image": "images/products/chips-tomato.webp",
+      "diet": "veg",
+      "keywords": [
+        "wafers",
+        "crisps",
+        "snack",
+        "tamatar"
+      ],
+      "rating": 4.3,
+      "ratingCount": 1240,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 4200,
+          "mrp": 5000,
+          "stock": 28
+        }
+      ],
+      "description": "Thin potato chips with ripe tomato and a little chilli.",
+      "highlights": [
+        "Ripe tomato",
+        "Thin and crisp",
+        "Party size"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "chips-mint",
+      "name": "Pudina mint chips",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Chips",
+      "image": "images/products/chips-mint.webp",
+      "diet": "veg",
+      "keywords": [
+        "wafers",
+        "crisps",
+        "snack",
+        "pudina"
+      ],
+      "rating": 4.4,
+      "ratingCount": 1106,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 4200,
+          "mrp": 5000,
+          "stock": 31
+        }
+      ],
+      "description": "Thin potato chips with cool mint and green chilli.",
+      "highlights": [
+        "Cool mint",
+        "Thin and crisp",
+        "Party size"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "chips-onion",
+      "name": "Cream and onion chips",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Chips",
+      "image": "images/products/chips-onion.webp",
+      "diet": "veg",
+      "keywords": [
+        "wafers",
+        "crisps",
+        "snack",
+        "pyaz"
+      ],
+      "rating": 4.5,
+      "ratingCount": 1672,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 4200,
+          "mrp": 5000,
+          "stock": 24
+        }
+      ],
+      "description": "Thin potato chips with mild cream and spring onion.",
+      "highlights": [
+        "Mild and creamy",
+        "Thin and crisp",
+        "Party size"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "chips-lime",
+      "name": "Chilli lime chips",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Chips",
+      "image": "images/products/chips-lime.webp",
+      "diet": "veg",
+      "keywords": [
+        "wafers",
+        "crisps",
+        "snack",
+        "nimbu"
+      ],
+      "rating": 4.3,
+      "ratingCount": 864,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 4200,
+          "mrp": 5000,
+          "stock": 19
+        }
+      ],
+      "description": "Thin potato chips with red chilli and a squeeze of lime.",
+      "highlights": [
+        "Hot and sour",
+        "Thin and crisp",
+        "Party size"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "chips-pepper",
+      "name": "Black pepper chips",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Chips",
+      "image": "images/products/chips-pepper.webp",
+      "diet": "veg",
+      "keywords": [
+        "wafers",
+        "crisps",
+        "snack",
+        "kali mirch"
+      ],
+      "rating": 4.2,
+      "ratingCount": 593,
+      "packs": [
+        {
+          "label": "100 g",
+          "quantity": 100,
+          "unit": "g",
+          "price": 4200,
+          "mrp": 5000,
+          "stock": 22
+        }
+      ],
+      "description": "Thin potato chips with coarse black pepper and sea salt.",
+      "highlights": [
+        "Coarse pepper",
+        "Thin and crisp",
+        "Party size"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "bhujia",
+      "name": "Aloo bhujia",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Namkeen",
+      "image": "images/products/bhujia.webp",
+      "diet": "veg",
+      "keywords": [
+        "sev",
+        "namkeen",
+        "snack",
+        "chai"
+      ],
+      "rating": 4.5,
+      "ratingCount": 1366,
+      "packs": [
+        {
+          "label": "200 g",
+          "quantity": 200,
+          "unit": "g",
+          "price": 6000,
+          "mrp": 7200,
+          "stock": 24
+        }
+      ],
+      "description": "Crunchy potato and gram flour sev with mint and spice.",
+      "highlights": [
+        "Mint and spice",
+        "Very crunchy",
+        "Good with chai"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "5 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "makhana",
+      "name": "Roasted makhana",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Nuts & makhana",
+      "image": "images/products/makhana.webp",
+      "diet": "veg",
+      "keywords": [
+        "fox nuts",
+        "lotus seeds",
+        "snack"
+      ],
+      "rating": 4.3,
+      "ratingCount": 702,
+      "packs": [
+        {
+          "label": "80 g",
+          "quantity": 80,
+          "unit": "g",
+          "price": 12900,
+          "mrp": 16000,
+          "stock": 0
+        }
+      ],
+      "description": "Fox nuts roasted until crisp and lightly seasoned.",
+      "highlights": [
+        "Roasted, not fried",
+        "Light snack",
+        "Lightly seasoned"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "peanuts",
+      "name": "Salted peanuts",
+      "brand": "Khasta Club",
+      "category": "snacks",
+      "subcategory": "Nuts & makhana",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "moongphali",
+        "nuts",
+        "snack"
+      ],
+      "rating": 4.2,
+      "ratingCount": 498,
+      "packs": [
+        {
+          "label": "150 g",
+          "quantity": 150,
+          "unit": "g",
+          "price": 4600,
+          "mrp": 5500,
+          "stock": 31
+        }
+      ],
+      "description": "Roasted peanuts with just enough salt.",
+      "highlights": [
+        "Dry roasted",
+        "Lightly salted",
+        "25 g protein per 100 g"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "4 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "tea",
+      "name": "Assam tea",
+      "brand": "Kadak Corner",
+      "category": "drinks",
+      "subcategory": "Tea & coffee",
+      "image": "images/products/tea.webp",
+      "diet": "veg",
+      "keywords": [
+        "chai",
+        "chaipatti",
+        "breakfast"
+      ],
+      "rating": 4.7,
+      "ratingCount": 2468,
+      "packs": [
+        {
+          "label": "250 g",
+          "quantity": 250,
+          "unit": "g",
+          "price": 14200,
+          "mrp": 16500,
+          "stock": 22
+        },
+        {
+          "label": "500 g",
+          "quantity": 500,
+          "unit": "g",
+          "price": 27500,
+          "mrp": 32500,
+          "stock": 9
+        }
+      ],
+      "description": "Strong CTC leaf from Assam for a proper cutting chai.",
+      "highlights": [
+        "Strong CTC leaf",
+        "Deep colour",
+        "About 120 cups per 250 g"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "12 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "soda",
+      "name": "Lime soda",
+      "brand": "Nimbu Theory",
+      "category": "drinks",
+      "subcategory": "Cold drinks",
+      "image": "images/products/soda.webp",
+      "diet": "veg",
+      "keywords": [
+        "cold drink",
+        "nimbu",
+        "party"
+      ],
+      "rating": 4.4,
+      "ratingCount": 1034,
+      "packs": [
+        {
+          "label": "300 ml",
+          "quantity": 300,
+          "unit": "ml",
+          "price": 3500,
+          "mrp": 4000,
+          "stock": 48
+        },
+        {
+          "label": "6 × 300 ml",
+          "quantity": 1800,
+          "unit": "ml",
+          "price": 19800,
+          "mrp": 24000,
+          "stock": 10
+        }
+      ],
+      "description": "Fizzy lime soda, sweet and salty like the one at the corner stall.",
+      "highlights": [
+        "Real lime juice",
+        "Sweet and salty",
+        "Delivered chilled"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Best served chilled"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "coffee",
+      "name": "Filter coffee powder",
+      "brand": "Kadak Corner",
+      "category": "drinks",
+      "subcategory": "Tea & coffee",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "kaapi",
+        "breakfast"
+      ],
+      "rating": 4.6,
+      "ratingCount": 876,
+      "packs": [
+        {
+          "label": "200 g",
+          "quantity": 200,
+          "unit": "g",
+          "price": 16800,
+          "mrp": 19500,
+          "stock": 17
+        }
+      ],
+      "description": "Medium roast with 20% chicory for a thick South Indian decoction.",
+      "highlights": [
+        "80% coffee, 20% chicory",
+        "Medium roast",
+        "Freshly ground"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "coconut-water",
+      "name": "Tender coconut water",
+      "brand": "Nimbu Theory",
+      "category": "drinks",
+      "subcategory": "Cold drinks",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "nariyal pani"
+      ],
+      "rating": 4.2,
+      "ratingCount": 567,
+      "packs": [
+        {
+          "label": "200 ml",
+          "quantity": 200,
+          "unit": "ml",
+          "price": 4500,
+          "mrp": 5200,
+          "stock": 33
+        }
+      ],
+      "description": "Coconut water with nothing added.",
+      "highlights": [
+        "No added sugar",
+        "Single serve",
+        "Delivered chilled"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Best served chilled"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "noodles",
+      "name": "Masala noodles",
+      "brand": "Slurp Lane",
+      "category": "instant",
+      "subcategory": "Noodles",
+      "image": "images/products/noodles.webp",
+      "diet": "veg",
+      "keywords": [
+        "instant",
+        "snack"
+      ],
+      "rating": 4.6,
+      "ratingCount": 3877,
+      "packs": [
+        {
+          "label": "4 × 70 g",
+          "quantity": 280,
+          "unit": "g",
+          "price": 5400,
+          "mrp": 6400,
+          "stock": 50
+        }
+      ],
+      "description": "Curly masala noodles with a spice sachet in every pack. Four packs inside.",
+      "highlights": [
+        "Four packs",
+        "Cooks in 3 minutes",
+        "Masala sachet inside"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "8 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "poha",
+      "name": "Thick poha",
+      "brand": "Chakki Lane",
+      "category": "instant",
+      "subcategory": "Breakfast mixes",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "flattened rice",
+        "breakfast",
+        "aval"
+      ],
+      "rating": 4.4,
+      "ratingCount": 655,
+      "packs": [
+        {
+          "label": "500 g",
+          "quantity": 500,
+          "unit": "g",
+          "price": 4200,
+          "mrp": 5000,
+          "stock": 25
+        }
+      ],
+      "description": "Thick flattened rice that stays fluffy after soaking.",
+      "highlights": [
+        "Stays fluffy",
+        "Thick flakes",
+        "Quick breakfast"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "upma-mix",
+      "name": "Rava upma mix",
+      "brand": "Slurp Lane",
+      "category": "instant",
+      "subcategory": "Breakfast mixes",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "breakfast",
+        "sooji"
+      ],
+      "rating": 4.1,
+      "ratingCount": 322,
+      "packs": [
+        {
+          "label": "200 g",
+          "quantity": 200,
+          "unit": "g",
+          "price": 4800,
+          "mrp": 5800,
+          "stock": 19
+        }
+      ],
+      "description": "Roasted rava with curry leaves and mustard. Add hot water and wait five minutes.",
+      "highlights": [
+        "Ready in 5 minutes",
+        "Serves three",
+        "Only needs water"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "9 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "tomato-soup",
+      "name": "Tomato soup mix",
+      "brand": "Slurp Lane",
+      "category": "instant",
+      "subcategory": "Soups",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "instant"
+      ],
+      "rating": 4,
+      "ratingCount": 288,
+      "packs": [
+        {
+          "label": "4 sachets",
+          "quantity": 4,
+          "unit": "pc",
+          "price": 4000,
+          "mrp": 4800,
+          "stock": 22
+        }
+      ],
+      "description": "Single-cup tomato soup sachets for rainy evenings.",
+      "highlights": [
+        "Four single cups",
+        "Just add hot water",
+        "Ready in 1 minute"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "9 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "chocolate",
+      "name": "Dark chocolate 70%",
+      "brand": "Crumb Street",
+      "category": "sweets",
+      "subcategory": "Chocolates",
+      "image": "images/products/chocolate.webp",
+      "diet": "veg",
+      "keywords": [
+        "cocoa",
+        "gift"
+      ],
+      "rating": 4.7,
+      "ratingCount": 934,
+      "packs": [
+        {
+          "label": "80 g",
+          "quantity": 80,
+          "unit": "g",
+          "price": 9900,
+          "mrp": 12500,
+          "stock": 5
+        }
+      ],
+      "description": "Smooth 70% dark chocolate with low bitterness.",
+      "highlights": [
+        "70% cocoa",
+        "Smooth finish",
+        "Good for baking"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "9 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "gulab-jamun",
+      "name": "Gulab jamun",
+      "brand": "Crumb Street",
+      "category": "sweets",
+      "subcategory": "Indian sweets",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "mithai",
+        "dessert",
+        "festival"
+      ],
+      "rating": 4.3,
+      "ratingCount": 541,
+      "packs": [
+        {
+          "label": "500 g tin",
+          "quantity": 500,
+          "unit": "g",
+          "price": 13200,
+          "mrp": 15500,
+          "stock": 13
+        }
+      ],
+      "description": "Soft khoya dumplings in cardamom syrup. Warm before serving.",
+      "highlights": [
+        "About 10 pieces",
+        "Cardamom syrup",
+        "Ready to serve"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "9 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "soan-papdi",
+      "name": "Soan papdi",
+      "brand": "Crumb Street",
+      "category": "sweets",
+      "subcategory": "Indian sweets",
+      "image": null,
+      "diet": "veg",
+      "keywords": [
+        "mithai",
+        "festival",
+        "gift"
+      ],
+      "rating": 4.1,
+      "ratingCount": 376,
+      "packs": [
+        {
+          "label": "250 g",
+          "quantity": 250,
+          "unit": "g",
+          "price": 8400,
+          "mrp": 9900,
+          "stock": 20
+        }
+      ],
+      "description": "Flaky sweet topped with pistachio.",
+      "highlights": [
+        "Flaky layers",
+        "Pistachio topping",
+        "Gift box"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "6 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "dishwash",
+      "name": "Lemon dishwash liquid",
+      "brand": "Saaf Street",
+      "category": "cleaning",
+      "subcategory": "Dishwash",
+      "image": null,
+      "diet": null,
+      "keywords": [
+        "utensil",
+        "soap"
+      ],
+      "rating": 4.5,
+      "ratingCount": 1211,
+      "packs": [
+        {
+          "label": "500 ml",
+          "quantity": 500,
+          "unit": "ml",
+          "price": 10400,
+          "mrp": 12500,
+          "stock": 26
+        }
+      ],
+      "description": "Cuts through oil with one spoon in a bowl of water.",
+      "highlights": [
+        "Cuts grease",
+        "Gentle on hands",
+        "Lemon scent"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "24 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep away from children"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "laundry-liquid",
+      "name": "Laundry liquid",
+      "brand": "Saaf Street",
+      "category": "cleaning",
+      "subcategory": "Laundry",
+      "image": null,
+      "diet": null,
+      "keywords": [
+        "detergent",
+        "washing"
+      ],
+      "rating": 4.4,
+      "ratingCount": 832,
+      "packs": [
+        {
+          "label": "1 litre",
+          "quantity": 1000,
+          "unit": "ml",
+          "price": 21500,
+          "mrp": 25500,
+          "stock": 15
+        }
+      ],
+      "description": "For top-load and front-load machines. Leaves no powder marks.",
+      "highlights": [
+        "Top and front load",
+        "No residue",
+        "About 20 washes"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "24 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep away from children"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "floor-cleaner",
+      "name": "Neem floor cleaner",
+      "brand": "Saaf Street",
+      "category": "cleaning",
+      "subcategory": "Floor & surfaces",
+      "image": null,
+      "diet": null,
+      "keywords": [
+        "phenyl",
+        "mop"
+      ],
+      "rating": 4.3,
+      "ratingCount": 640,
+      "packs": [
+        {
+          "label": "1 litre",
+          "quantity": 1000,
+          "unit": "ml",
+          "price": 17800,
+          "mrp": 21000,
+          "stock": 18
+        }
+      ],
+      "description": "Neem and pine floor cleaner for tiles, marble and mosaic.",
+      "highlights": [
+        "Neem and pine",
+        "Safe on marble",
+        "One capful per bucket"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "24 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep away from children"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "handwash",
+      "name": "Tulsi handwash",
+      "brand": "Saaf Street",
+      "category": "personal",
+      "subcategory": "Bath & hands",
+      "image": null,
+      "diet": null,
+      "keywords": [
+        "soap"
+      ],
+      "rating": 4.4,
+      "ratingCount": 715,
+      "packs": [
+        {
+          "label": "200 ml",
+          "quantity": 200,
+          "unit": "ml",
+          "price": 7900,
+          "mrp": 9500,
+          "stock": 24
+        }
+      ],
+      "description": "Mild liquid handwash with tulsi. Rinses off quickly.",
+      "highlights": [
+        "Mild on skin",
+        "Pump bottle",
+        "Tulsi scent"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "24 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "shampoo",
+      "name": "Amla shampoo",
+      "brand": "Saaf Street",
+      "category": "personal",
+      "subcategory": "Hair",
+      "image": null,
+      "diet": null,
+      "keywords": [
+        "hair"
+      ],
+      "rating": 4.2,
+      "ratingCount": 468,
+      "packs": [
+        {
+          "label": "180 ml",
+          "quantity": 180,
+          "unit": "ml",
+          "price": 16200,
+          "mrp": 19500,
+          "stock": 11
+        }
+      ],
+      "description": "Everyday shampoo with amla and bhringraj.",
+      "highlights": [
+        "For daily use",
+        "No parabens",
+        "All hair types"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "24 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    },
+    {
+      "slug": "toothpaste",
+      "name": "Clove toothpaste",
+      "brand": "Saaf Street",
+      "category": "personal",
+      "subcategory": "Oral care",
+      "image": null,
+      "diet": null,
+      "keywords": [
+        "dental",
+        "brush"
+      ],
+      "rating": 4.5,
+      "ratingCount": 1022,
+      "packs": [
+        {
+          "label": "150 g",
+          "quantity": 150,
+          "unit": "g",
+          "price": 9200,
+          "mrp": 11000,
+          "stock": 29
+        }
+      ],
+      "description": "Fluoride toothpaste with clove and mint.",
+      "highlights": [
+        "With fluoride",
+        "Clove and mint",
+        "Family pack"
+      ],
+      "facts": [
+        {
+          "term": "Shelf life",
+          "detail": "24 months"
+        },
+        {
+          "term": "Storage",
+          "detail": "Keep in a cool, dry place"
+        },
+        {
+          "term": "Country of origin",
+          "detail": "India"
+        }
+      ]
+    }
+  ]
+}

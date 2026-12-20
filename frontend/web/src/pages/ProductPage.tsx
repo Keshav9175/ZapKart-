@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowRight, Check, Zap } from 'lucide-react';
+import { getProductContent, type ProductContent } from '@/api/catalog';
 import { categories, findCategory, findProduct, products, ratingSpread, reviews } from '@/data/shop';
 import { ShopProductCard } from '@/layout/ShopProductCard';
 import { useShop } from '@/state/shop-context';
 import {
   AddToCart, Art, Breadcrumb, Button, ButtonLink, defaultPack, DescriptionList, EmptyState, isSoldOut, PackSizeSelector, Price, ProductGallery, ProductRow,
-  RatingLine, ReviewCard, ReviewSummary, SectionHeader, StickyBuyBar, unitPrice, VegMark, type Product,
+  RatingLine, ReviewCard, ReviewSummary, SectionHeader, Skeleton, StickyBuyBar, unitPrice, VegMark, type Product,
 } from '@/zapkart';
 
 /** Stock at or below this number shows "Only n left". */
@@ -84,9 +85,7 @@ function ProductView({ product: base }: { product: Product }) {
 
           <section className="mn-pdp-about" aria-labelledby="about">
             <h2 id="about">About this product</h2>
-            <p>{product.description}</p>
-            <ul>{product.highlights.map((h) => <li key={h}><Check aria-hidden />{h}</li>)}</ul>
-            <DescriptionList items={product.facts} />
+            <ProductAbout slug={product.id} />
           </section>
         </div>
 
@@ -107,5 +106,33 @@ function ProductView({ product: base }: { product: Product }) {
         </section>
       )}
     </div>
+  );
+}
+
+/** "About this product". Its text is in MongoDB, so it is loaded only when the page opens. */
+function ProductAbout({ slug }: { slug: string }) {
+  const [content, setContent] = useState<ProductContent>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    // If the shopper leaves before the answer comes, ignore it (the page is gone).
+    let active = true;
+    getProductContent(slug).then(
+      (answer) => active && setContent(answer),
+      () => active && setFailed(true),
+    );
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (failed) return <p>We couldn’t load the details. Refresh the page to try again.</p>;
+  if (!content) return <><Skeleton height={16} /><Skeleton height={16} width="70%" /></>;
+  return (
+    <>
+      {content.description && <p>{content.description}</p>}
+      {content.highlights.length > 0 && <ul>{content.highlights.map((h) => <li key={h}><Check aria-hidden />{h}</li>)}</ul>}
+      {content.facts.length > 0 && <DescriptionList items={content.facts} />}
+    </>
   );
 }
