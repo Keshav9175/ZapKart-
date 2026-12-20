@@ -16,13 +16,13 @@ export function AppCrash() {
   );
 }
 
-interface PageGuardProps { children: ReactNode; onRetry: () => void; onHome?: () => void }
+interface PageGuardProps { children: ReactNode; onRetry?: () => void; onHome?: () => void }
 
 /** When one page breaks, only that page shows the problem. The menu and top bar keep working. */
 export class PageGuard extends Component<PageGuardProps, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  retry = () => { this.props.onRetry(); this.setState({ failed: false }); };
+  retry = () => { this.props.onRetry?.(); this.setState({ failed: false }); };
   render() {
     if (!this.state.failed) return this.props.children;
     return (

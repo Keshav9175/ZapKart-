@@ -3,7 +3,7 @@ import { Navigate, NavLink, useParams } from 'react-router';
 import { Bell, Clock3, Headset, IndianRupee, KeyRound, ShieldCheck, UserRound } from 'lucide-react';
 import { ConfirmDialog } from '@admin/components/Dialogs';
 import { useUnsavedPage } from '@admin/components/Unsaved';
-import { Alert, Avatar, Button, Card, Field, Input, InputGroup, NavGroup, NavItem, PasswordInput, Skeleton, Switch, cx, useToast, type IconType } from '@/zapkart';
+import { Alert, Avatar, Button, Card, Field, Input, InputGroup, NavGroup, NavItem, PasswordInput, Switch, cx, useToast, type IconType } from '@/zapkart';
 import type { Permission } from '@admin/access/permissions';
 import { Screen } from '@admin/components/Screen';
 import type { PlatformSettings, Staff } from '@admin/data/types';
@@ -179,7 +179,7 @@ export function Settings() {
 
   const changed = changedIn(current);
   return (
-    <Screen title="Settings" needs={current.needs} skeleton={<div className="adm-settings" aria-busy="true" aria-label="Loading"><div className="adm-skeleton-card">{[72, 60, 66, 54].map((w) => <Skeleton key={w} width={`${w}%`} height={14} />)}</div><div className="mn-card adm-skeleton-card"><Skeleton width="24%" height={16} />{[0, 1, 2].map((i) => <Skeleton key={i} height={32} />)}</div></div>}>
+    <Screen title="Settings" needs={current.needs}>
       <div className={cx('adm-settings', current.id === 'roles' && 'is-wide')}>
         <nav className="adm-settings-menu" aria-label="Settings">
           {groups.map((g) => {

@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@admin/components/Dialogs';
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, Checklist, DescriptionList, List, ListItem, rupees, SegmentedControl, Stat, StatRow, Tabs, useToast } from '@/zapkart';
 import { ResourceTable, type ResourceColumn } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
-import { DetailSkeleton, NotFound, State } from '@admin/components/States';
+import { NotFound, State } from '@admin/components/States';
 import { StoreCard, StoreStatusTag, StoreSwitch, useStoreStatus } from '@admin/components/Store';
 import { useStoreActions } from '@admin/components/StoreActions';
 import { dayText } from '@admin/components/StoreFields';
@@ -30,8 +30,8 @@ const savedView = () => { try { return localStorage.getItem(VIEW_KEY) === 'cards
 const saveView = (v: string) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private window */ } };
 
 export default function Stores() {
-  const { myStores, screen } = useSession();
-  return myStores.length === 1 && screen === 'ready' ? <StoreView store={myStores[0]} /> : <StoreList />;
+  const { myStores } = useSession();
+  return myStores.length === 1 ? <StoreView store={myStores[0]} /> : <StoreList />;
 }
 
 function StoreList() {
@@ -113,7 +113,7 @@ function StoreView({ store }: { store: StoreRecord }) {
   const steps = [{ id: 'address', label: 'Address and delivery area', description: 'Done when the store was created' }, { id: 'manager', label: 'Invite a manager' }, { id: 'packer', label: 'Invite at least one packer' }, { id: 'stock', label: 'Receive the first stock' }];
   return (
     <Screen
-      title={store.name} needs="stores.view" badge={<StoreStatusTag store={store} />} back={myStores.length > 1 ? { to: '/stores', label: 'Stores' } : undefined} skeleton={<DetailSkeleton />}
+      title={store.name} needs="stores.view" badge={<StoreStatusTag store={store} />} back={myStores.length > 1 ? { to: '/stores', label: 'Stores' } : undefined}
       actions={<>{can('stores.create') && (archived ? <Button icon={RotateCcw} onClick={() => bringBack(store)}>Bring back</Button> : <Button variant="danger-ghost" icon={Archive} onClick={() => ask('archive', store)}>Archive</Button>)}{can('stores.edit') && <Button icon={Pencil} onClick={() => ask('edit', store)}>Edit store</Button>}<StoreSwitch store={store} /></>}
     >
       <div className="adm-stack">

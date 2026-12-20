@@ -3,7 +3,7 @@ import { Download, RefreshCw } from 'lucide-react';
 import { Button, Card, Delta, Person, rupees, SegmentedControl, Stat, StatRow, Table, useToast } from '@/zapkart';
 import { ResourceTable } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
-import { DashboardSkeleton, State } from '@admin/components/States';
+import { State } from '@admin/components/States';
 import { TrendChart } from '@admin/components/TrendChart';
 import { ago, dayOf } from '@admin/data/clock';
 import { history } from '@admin/data/seed';
@@ -16,7 +16,7 @@ const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
 const short = (n: number) => (n >= 100000 ? `₹${Math.round(n / 10000) / 10} L` : n >= 1000 ? `₹${Math.round(n / 1000)}k` : `₹${Math.round(n)}`);
 
 export function Reports() {
-  const { shownStores, can, screen } = useSession();
+  const { shownStores, can } = useSession();
   const { toast } = useToast();
   const [days, setDays] = useState('7');
   const [measure, setMeasure] = useState('sales');
@@ -37,10 +37,10 @@ export function Reports() {
   const t = data.now; const b = data.before;
   return (
     <Screen
-      title="Reports" needs="reports.view" skeleton={<DashboardSkeleton />}
+      title="Reports" needs="reports.view"
       actions={<><SegmentedControl aria-label="Period" value={days} onChange={setDays} options={[{ value: '7', label: '7 days' }, { value: '14', label: '14 days' }, { value: '30', label: '30 days' }]} />{can('reports.export') && <Button icon={Download} onClick={() => toast({ title: 'Report is ready', text: 'The prototype does not save a real file.', tone: 'info' })}>Download</Button>}</>}
     >
-      {screen === 'empty' || data.stores.length === 0 ? <div className="mn-card"><State art="no-data" title="No reports yet" text="Reports start after the first full day of orders." /></div> : (
+      {data.stores.length === 0 ? <div className="mn-card"><State art="no-data" title="No reports yet" text="Reports start after the first full day of orders." /></div> : (
         <div className="adm-stack">
           <StatRow>
             <Stat label="Sales" value={short(t.sales)} delta={delta(t.sales, b.sales)} foot={foot} /><Stat label="Orders" value={whole(t.orders)} delta={delta(t.orders, b.orders)} foot={foot} />

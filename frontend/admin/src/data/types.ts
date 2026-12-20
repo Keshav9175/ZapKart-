@@ -236,7 +236,11 @@ export interface SubCategory {
   categoryIds: string[];
 }
 
-export interface CatalogProduct extends Product {
+/** A size as the admin holds it. `dbId` is the database id (the API's packId); new sizes have none yet. */
+export type CatalogPack = Product['packs'][number] & { dbId?: number };
+
+export interface CatalogProduct extends Omit<Product, 'packs'> {
+  packs: CatalogPack[];
   /** live: on sale · draft: not shown to customers yet · archived: removed from every store. */
   status: 'live' | 'draft' | 'archived';
 }

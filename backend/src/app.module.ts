@@ -13,6 +13,7 @@ import { ActivityModule } from './activity/activity.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { StaffModule } from './staff/staff.module.js';
 import { StoresModule } from './stores/stores.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { StoresModule } from './stores/stores.module.js';
     SettingsModule,
     StaffModule,
     StoresModule,
+    UploadsModule,
   ],
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }], // the rate limit runs before every route

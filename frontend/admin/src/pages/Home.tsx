@@ -5,7 +5,7 @@ import { AdvanceButton, OrderAge, OrderStatusTag, PaymentTag } from '@admin/comp
 import { Attention } from '@admin/components/Attention';
 import { ProductCell, StockDialog, StockLevel, StockTag, type StockTarget } from '@admin/components/Stock';
 import { Screen } from '@admin/components/Screen';
-import { DashboardSkeleton, State } from '@admin/components/States';
+import { State } from '@admin/components/States';
 import { StoreStatusTag, StoreSwitch } from '@admin/components/Store';
 import { isActive, isLate, isSaleToday, itemCount, lineInfo, orderTotal, stockLevel } from '@admin/data/rules';
 import { isReplyLate, urgency, waitingFix } from '@admin/data/support';
@@ -17,13 +17,11 @@ import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 import { useState } from 'react';
 
-const none: Order[] = [];
 
-/** Orders of the stores in view. Empty when previewing the empty state. */
+/** Orders of the stores in view. */
 function useMyOrders() {
   const { orders } = useAdmin();
-  const { shownStores, screen } = useSession();
-  if (screen === 'empty') return none;
+  const { shownStores } = useSession();
   const ids = shownStores.map((s) => s.id);
   return orders.filter((o) => ids.includes(o.storeId));
 }
@@ -36,11 +34,11 @@ const percent = (value: number, before: number, moreIsGood = true): StatProps['d
 function SalesStats() {
   const { settings } = useAdmin();
   const now = useNow();
-  const { shownStores, screen } = useSession();
+  const { shownStores } = useSession();
   const t = useStoreTotals(shownStores.map((s) => s.id));
   const active = useMyOrders().filter(isActive);
   const late = active.filter((o) => isLate(o, now, settings)).length;
-  const zero = screen === 'empty';
+  const zero = t.orders === 0;
   return (
     <StatRow>
       <Stat label="Orders today" icon={ReceiptText} value={zero ? 0 : t.orders} delta={!zero && t.before.orders > 0 && percent(t.orders, t.before.orders)} foot={zero ? 'No orders yet' : 'vs last Tuesday by now'} />
@@ -52,12 +50,12 @@ function SalesStats() {
 }
 
 function HourlyOrders() {
-  const { shownStores, screen } = useSession();
+  const { shownStores } = useSession();
   const { perHour } = useStoreTotals(shownStores.map((s) => s.id));
   const name = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
   return (
     <Card as="section" title="Orders by hour" titleAs="h2">
-      {screen === 'empty' ? <State art="no-data" title="No orders yet today" text="The chart fills up as orders come in." />
+      {perHour.every((h) => h.orders === 0) ? <State art="no-data" title="No orders yet today" text="The chart fills up as orders come in." />
         : <ColumnChart aria-label="Orders by hour today" height={160} color="primary" format={(n) => plural(n, 'order')} data={perHour.map((h, i) => ({ label: name(h.hour), value: h.orders, muted: i === perHour.length - 1 }))} />}
     </Card>
   );
@@ -178,9 +176,9 @@ function PackingHome() {
 
 function StockHome() {
   const { inventory, products, stores } = useAdmin();
-  const { shownStores, screen, can } = useSession();
+  const { shownStores, can } = useSession();
   const [target, setTarget] = useState<StockTarget | null>(null);
-  const all = screen === 'empty' ? [] : shownStores.flatMap((s) => Object.entries(inventory[s.id] ?? {}).flatMap(([sku, record]) => {
+  const all = shownStores.flatMap((s) => Object.entries(inventory[s.id] ?? {}).flatMap(([sku, record]) => {
     const [pid, kid] = sku.split('/');
     const product = products.find((p) => p.id === pid);
     const pack = product?.packs.find((k) => k.id === kid);
@@ -213,9 +211,8 @@ function StockHome() {
 
 function CatalogHome() {
   const { products, inventory } = useAdmin();
-  const { screen } = useSession();
   const go = useNavigate();
-  const list = screen === 'empty' ? [] : products.filter((p) => p.status !== 'archived');
+  const list = products.filter((p) => p.status !== 'archived');
   const noPhoto = list.filter((p) => !p.image);
   const drafts = list.filter((p) => p.status === 'draft');
   const gone = list.filter((p) => p.status === 'live' && Object.values(inventory).filter((shelf) => p.packs.every((k) => !shelf[`${p.id}/${k.id}`]?.stock)).length >= 2);
@@ -265,7 +262,7 @@ export default function Home() {
   return (
     <Screen
       title={`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${user.name.split(' ')[0]}`}
-      badge={store && role.home === 'store' ? <StoreStatusTag store={store} /> : undefined} actions={store && role.home === 'store' ? <StoreSwitch store={store} /> : undefined} skeleton={<DashboardSkeleton />}
+      badge={store && role.home === 'store' ? <StoreStatusTag store={store} /> : undefined} actions={store && role.home === 'store' ? <StoreSwitch store={store} /> : undefined}
     >
       <div className="adm-stack"><Layout /></div>
     </Screen>

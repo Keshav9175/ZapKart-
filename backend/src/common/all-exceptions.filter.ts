@@ -40,6 +40,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const message =
         status === 429 ? 'Too many tries. Wait a minute and try again.'
         : status === 404 ? 'This address does not exist.'
+        : status === 413 ? 'This file is too big. Use a photo under 2 MB.'
         : status === 400 && typeof raw === 'string' && raw.includes('JSON') ? 'The request body is not valid JSON.'
         : typeof raw === 'string' ? raw
         : 'Something is wrong with the request.';

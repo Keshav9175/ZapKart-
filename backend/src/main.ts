@@ -1,14 +1,16 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { UploadsService } from './uploads/uploads.service.js';
 import type { Env } from './config/env.js';
 
-const app = await NestFactory.create(AppModule);
+const app = await NestFactory.create<NestExpressApplication>(AppModule);
 const config: ConfigService<Env, true> = app.get(ConfigService);
 
 app.setGlobalPrefix('api/v1');
@@ -17,6 +19,20 @@ app.enableShutdownHooks();
 // Security headers on every answer: no framing by other sites, no MIME sniffing, HTTPS hints, and more.
 app.use(helmet());
 app.use(cookieParser()); // read cookies, like the login refresh cookie
+
+// Uploaded photos at /uploads/products/<name>.webp (outside /api/v1). Read-only files, nothing else.
+app.useStaticAssets(app.get(UploadsService).root, {
+  prefix: '/uploads/',
+  index: false, // never list a folder
+  dotfiles: 'deny',
+  fallthrough: false, // a missing photo is a plain 404, not passed on to the API
+  setHeaders: (res) => {
+    // helmet allows same-site use only. The website and admin run on other ports, so allow them to show it.
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    // Names are random and never reused, so browsers may keep a photo for a year.
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  },
+});
 
 // Every error leaves the API in the same shape: { code, message, field? }.
 app.useGlobalFilters(new AllExceptionsFilter());

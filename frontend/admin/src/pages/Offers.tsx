@@ -7,7 +7,7 @@ import { digits, LimitFields, MomentFields, OfferPreview, OfferStatusTag, useOff
 import { PagedTable } from '@admin/components/PagedTable';
 import { ResourceTable } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
-import { DetailSkeleton, LoadError, NotFound, type StateProps } from '@admin/components/States';
+import { NotFound, type StateProps } from '@admin/components/States';
 import { differs, useUnsavedPage } from '@admin/components/Unsaved';
 import { ago, dayOf } from '@admin/data/clock';
 import { blankOffer, offerDates, offerErrors, offerMoment, offerStatus, offerStatusInfo, usesText, type OfferErrors, type OfferUse } from '@admin/data/offers';
@@ -63,18 +63,18 @@ export function OfferDetail() {
   const { id } = useParams();
   const { stores, categories, customers } = useAdmin();
   const { offers, usesOf, statusOf } = useOffers();
-  const { can, screen } = useSession();
+  const { can } = useSession();
   const now = useNow();
   const go = useNavigate();
   const { menu, dialogs, edit, toggle, canEdit, running, may } = useOfferActions(() => go('/offers'));
   const offer = offers.find((o) => o.id === id);
-  if (!offer || screen === 'empty') return <Screen title="Offer not found" needs="offers.view" back={back}><NotFound what="offer" back="/offers" backLabel="See all offers" /></Screen>;
+  if (!offer) return <Screen title="Offer not found" needs="offers.view" back={back}><NotFound what="offer" back="/offers" backLabel="See all offers" /></Screen>;
   const list = usesOf(offer);
   const sales = list.reduce((n, u) => n + u.total, 0);
   const names = (ids: string[] | undefined, all: { id: string; name: string }[], none: string) => (ids?.length ? ids.map((x) => all.find((s) => s.id === x)?.name ?? x).join(', ') : none);
   return (
     <Screen
-      title={offer.code} badge={<OfferStatusTag offer={offer} />} needs="offers.view" back={back} skeleton={<DetailSkeleton />}
+      title={offer.code} badge={<OfferStatusTag offer={offer} />} needs="offers.view" back={back}
       actions={may && <>{running(offer) && <Button icon={offer.paused ? Play : Pause} onClick={() => toggle(offer)}>{offer.paused ? 'Resume' : 'Pause'}</Button>}{canEdit(offer) && <Button icon={Pencil} onClick={() => edit(offer)}>Edit offer</Button>}{menu(offer, true)}</>}
     >
       <div className="adm-stack">
@@ -126,12 +126,10 @@ export function OfferEdit() {
   const { id } = useParams();
   const [search] = useSearchParams();
   const { offers, usesOf } = useOffers();
-  const { screen } = useSession();
   const offer = offers.find((o) => o.id === id);
   const from = offers.find((o) => o.id === search.get('copy'));
   // An offer that was used is edited in the side panel of its own page
   if (id && (!offer || usesOf(offer).length > 0)) return <Screen title="Offer not found" needs="offers.edit" back={back}><NotFound what="offer" back="/offers" backLabel="See all offers" /></Screen>;
-  if (screen === 'loading' || screen === 'error') return <Screen title={offer?.code ?? 'Add offer'} needs="offers.edit" back={back}>{screen === 'loading' ? <DetailSkeleton /> : <LoadError page />}</Screen>;
   return <OfferForm key={`${id}-${from?.id}`} offer={offer} from={from} />;
 }
 

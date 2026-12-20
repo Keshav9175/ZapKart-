@@ -6,9 +6,6 @@ import { defaultRoles, type Permission, type Role } from '@admin/access/permissi
 import type { Staff, StoreRecord } from '@admin/data/types';
 import { useAdmin } from './AdminData';
 
-/** What the current screen should pretend, so every state can be looked at. */
-export type ScreenState = 'ready' | 'loading' | 'empty' | 'error' | 'offline' | 'crash';
-
 export interface SessionValue {
   user: Staff;
   role: Role;
@@ -24,8 +21,6 @@ export interface SessionValue {
   store: StoreRecord | undefined;
   inScope: (storeId: string) => boolean;
   logOut: () => void;
-  screen: ScreenState;
-  setScreen: (s: ScreenState) => void;
 }
 
 /** checking: asking the API if the browser is still logged in · offline: no answer · out: show the login page · in: logged in. */
@@ -44,8 +39,6 @@ export interface AuthValue {
   check: () => void;
   storeId: string;
   setStoreId: (id: string) => void;
-  screen: ScreenState;
-  setScreen: (s: ScreenState) => void;
 }
 
 /** The API's staff member, in the shape the design's screens use. */
@@ -99,11 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('checking');
   const [me, setMeState] = useState<Me | null>(null);
   const [storeId, setStoreId] = useState('all');
-  const [screen, setScreen] = useState<ScreenState>('ready');
   const lastRefresh = useRef(0);
 
   const setMe = useCallback((next: Me) => { setMeState(next); lastRefresh.current = Date.now(); }, []);
-  const end = useCallback(() => { setMeState(null); setStatus('out'); setStoreId('all'); setScreen('ready'); }, []);
+  const end = useCallback(() => { setMeState(null); setStatus('out'); setStoreId('all'); }, []);
 
   /** Swap the refresh cookie for a new access token. Logged out when the cookie is missing, expired or revoked. */
   const check = useCallback(() => {
@@ -126,30 +118,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [status, check]);
 
   const value = useMemo<AuthValue>(() => ({
-    status, me, setMe, check, storeId, setStoreId, screen, setScreen,
+    status, me, setMe, check, storeId, setStoreId,
     logIn: async (email, password) => {
       const found = await auth.logIn(email, password);
-      setMe(found); setStoreId('all'); setScreen('ready'); setStatus('in');
+      setMe(found); setStoreId('all'); setStatus('in');
     },
     logOut: () => { void auth.logOut().catch(() => undefined); end(); },
-  }), [status, me, setMe, check, end, storeId, screen]);
+  }), [status, me, setMe, check, end, storeId]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 
 export function SessionProvider({ user, role, children }: { user: Staff; role: Role; children: ReactNode }) {
   const { stores } = useAdmin();
-  const { storeId: picked, setStoreId, logOut, screen, setScreen } = useAuth();
+  const { storeId: picked, setStoreId, logOut } = useAuth();
   const value = useMemo<SessionValue>(() => {
     const myStores = role.scope === 'all' ? stores : stores.filter((s) => user.storeIds.includes(s.id));
     const storeId = myStores.length === 1 ? myStores[0].id : myStores.some((s) => s.id === picked) ? picked : 'all';
     const shownStores = storeId === 'all' ? myStores : myStores.filter((s) => s.id === storeId);
     return {
-      user, role, myStores, storeId, setStoreId, shownStores, logOut, screen, setScreen,
+      user, role, myStores, storeId, setStoreId, shownStores, logOut,
       store: storeId === 'all' ? undefined : shownStores[0],
       can: (p) => role.permissions.includes(p),
       inScope: (id) => myStores.some((s) => s.id === id),
     };
-  }, [user, role, stores, picked, setStoreId, logOut, screen, setScreen]);
+  }, [user, role, stores, picked, setStoreId, logOut]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 

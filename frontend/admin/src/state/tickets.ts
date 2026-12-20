@@ -9,11 +9,11 @@ const none: Ticket[] = [];
 /** Tickets this person may see, for the store in view. Tickets without a store show only when all stores are in view. */
 export function useMyTickets(): Ticket[] {
   const { tickets } = useAdmin();
-  const { shownStores, storeId, role, can, screen } = useSession();
+  const { shownStores, storeId, role, can } = useSession();
   return useMemo(() => {
-    if (screen === 'empty' || !can('tickets.view')) return none;
+    if (!can('tickets.view')) return none;
     return tickets.filter((t) => (t.storeId ? shownStores.some((s) => s.id === t.storeId) : role.scope === 'all' && storeId === 'all'));
-  }, [tickets, shownStores, storeId, role, can, screen]);
+  }, [tickets, shownStores, storeId, role, can]);
 }
 
 export const openCount = (list: Ticket[]) => list.filter(isOpen).length;

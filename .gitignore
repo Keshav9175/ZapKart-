@@ -28,3 +28,6 @@ Thumbs.db
 # TypeScript and Vite caches
 *.tsbuildinfo
 .vite/
+
+# Photos uploaded through the admin panel (local copies; S3 later)
+backend/uploads/

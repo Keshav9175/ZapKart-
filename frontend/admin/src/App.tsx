@@ -24,6 +24,7 @@ import { Settings } from '@admin/pages/Settings';
 import Stores, { StoreDetail } from '@admin/pages/Stores';
 import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
 import { getPublicSettings, getSettings, useFailure } from '@admin/api/access';
+import { getAdminCatalog } from '@admin/api/catalog';
 import { listPartners, listStock, listStores, toInventory } from '@admin/api/stores';
 import { AuthProvider, SessionProvider, toRole, toStaff, useAuth, useSession } from '@admin/state/Session';
 
@@ -60,34 +61,37 @@ function SettingsSync() {
 }
 
 /**
- * After logging in: the stores this person may see, and (if their role allows) the businesses and the stock.
- * Pages wait for them, so nothing shows an empty store list for a moment.
+ * After logging in: the stores this person may see, and (if their role allows) the businesses, the stock
+ * and the whole catalogue (drafts and archived products too). Pages wait for them, so nothing shows an
+ * empty list for a moment.
  */
 function StoresGate({ children }: { children: ReactNode }) {
-  const { replaceStores, replacePartners, replaceInventory } = useAdmin();
+  const { replaceStores, replacePartners, replaceInventory, replaceCatalog } = useAdmin();
   const { can } = useSession();
   const failed = useFailure();
   const owners = can('partners.view');
   const stock = can('inventory.view');
+  const products = can('products.view');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [stores, partners, rows] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : []]);
+      const [stores, partners, rows, catalog] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null]);
       replaceStores(stores);
       replacePartners(partners);
       replaceInventory(toInventory(rows, stores));
+      if (catalog) replaceCatalog(catalog); // without products.view, the website's live products stay
       setState('ready');
     } catch (error) {
       if (failed(error)) setState('error'); // '' = the login ended, the login page takes over
     }
-  }, [owners, stock, failed, replaceStores, replacePartners, replaceInventory]);
+  }, [owners, stock, products, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog]);
   useEffect(() => { void load(); }, [load]);
-  if (state === 'loading') return <PageLoader scope="page" label="Loading stores" />;
+  if (state === 'loading') return <PageLoader scope="page" label="Loading stores and products" />;
   if (state === 'error') {
     return (
       <main id="main" className="mn-container py-16">
-        <EmptyState art={<Art name="load-error" />} title="We couldn’t load the stores" text="Check that the backend is running, then try again." actions={<Button variant="primary" size="lg" onClick={() => void load()}>Try again</Button>} />
+        <EmptyState art={<Art name="load-error" />} title="We couldn’t load the stores and products" text="Check that the backend is running, then try again." actions={<Button variant="primary" size="lg" onClick={() => void load()}>Try again</Button>} />
       </main>
     );
   }
