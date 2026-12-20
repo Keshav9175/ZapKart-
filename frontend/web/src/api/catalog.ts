@@ -48,3 +48,16 @@ export const getCatalog = () => api<{ categories: ApiCategory[]; products: ApiPr
 
 /** "About this product" text, loaded when a product page opens. */
 export const getProductContent = (slug: string) => api<ProductContent>(`/products/${encodeURIComponent(slug)}/content`);
+
+/** Fees and order rules from GET /settings (set by the admin). Money in paise. */
+export interface ApiShopRules {
+  freeDeliveryFrom: number;
+  deliveryFee: number;
+  handlingFee: number;
+  minimumOrder: number;
+  maxPerItem: number;
+  deliverWithin: number | null;
+  cashOnDelivery: boolean;
+}
+
+export const getShopRules = () => api<ApiShopRules>('/settings');

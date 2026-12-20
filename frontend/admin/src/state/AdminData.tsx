@@ -83,6 +83,8 @@ export interface AdminDataValue {
   deleteRole: (id: string, by: string) => void;
   setBlocked: (customerId: string, blocked: boolean, by: string) => void;
   saveSettings: (settings: PlatformSettings, by: string) => void;
+  /** Settings the API sent: replaces the sample values without writing to the sample activity log. */
+  replaceSettings: (change: Partial<PlatformSettings>) => void;
 }
 
 let firstPayouts: PayoutRecord[] | undefined;
@@ -134,6 +136,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [activity, setActivity] = useState(initialActivity);
   const [settings, setSettings] = useState(initialSettings);
+  // Kept the same between renders, so code that loads settings when it changes runs only once
+  const replaceSettings = useCallback((change: Partial<PlatformSettings>) => setSettings((s) => ({ ...s, ...change })), []);
   const [offers, setOffers] = useState(initialOffers);
   const [payouts, setPayouts] = useState(seedPay);
   const seq = useRef(0);
@@ -394,8 +398,9 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         setSettings(next);
         log(by, 'Changed platform settings', 'settings');
       },
+      replaceSettings,
     };
-  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log]);
+  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings]);
 
   return <AdminDataCtx.Provider value={value}><NowCtx.Provider value={now}>{children}</NowCtx.Provider></AdminDataCtx.Provider>;
 }

@@ -1,15 +1,18 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
-import { Bell, Clock3, Headset, IndianRupee, KeyRound, ShieldCheck, Upload, UserRound } from 'lucide-react';
+import { Bell, Clock3, Headset, IndianRupee, KeyRound, ShieldCheck, UserRound } from 'lucide-react';
 import { ConfirmDialog } from '@admin/components/Dialogs';
 import { useUnsavedPage } from '@admin/components/Unsaved';
-import { Avatar, Button, Card, Field, Input, InputGroup, NavGroup, NavItem, PasswordInput, Skeleton, Switch, cx, useToast, type IconType } from '@/zapkart';
+import { Alert, Avatar, Button, Card, Field, Input, InputGroup, NavGroup, NavItem, PasswordInput, Skeleton, Switch, cx, useToast, type IconType } from '@/zapkart';
 import type { Permission } from '@admin/access/permissions';
 import { Screen } from '@admin/components/Screen';
 import type { PlatformSettings, Staff } from '@admin/data/types';
 import { accessChanged, RoleList, type AccessDraft } from './Roles';
+import { saveSettings, useTeam } from '@admin/api/access';
 import { useAdmin } from '@admin/state/AdminData';
-import { useSession } from '@admin/state/Session';
+import { useAuth, useSession } from '@admin/state/Session';
+import { ApiError } from '@/api/client';
+import * as auth from '@admin/api/auth';
 
 type SectionId = 'profile' | 'password' | 'fees' | 'orders' | 'support' | 'alerts' | 'roles';
 interface Section { id: SectionId; label: string; icon: IconType; needs?: Permission; keys?: (keyof PlatformSettings)[] }
@@ -40,17 +43,22 @@ type Me = Pick<Staff, 'name' | 'phone' | 'photo'>;
 
 export function Settings() {
   const { section } = useParams();
-  const { settings, roles, saveSettings, saveStaff } = useAdmin();
+  const { settings, replaceSettings } = useAdmin();
+  const { setMe: gotMe, logOut } = useAuth();
   const { user, role, myStores, can } = useSession();
+  // Roles from the API, only for people who may change them
+  const team = useTeam(can('roles.manage'));
+  const roles = team.roles;
   const { toast } = useToast();
   // Edits live here, so moving between sections never loses them
   const [edit, setEdit] = useState<Partial<PlatformSettings>>({});
   const [me, setMe] = useState<Partial<Me>>({});
   const [access, setAccess] = useState<AccessDraft>(null);
-  const [photoError, setPhotoError] = useState('');
   const [pass, setPass] = useState({ now: '', next: '' });
   const [passError, setPassError] = useState('');
-  const file = useRef<HTMLInputElement>(null);
+  const [passNowError, setPassNowError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
   const kept = { ...settings, ...edit }, mine = { ...user, ...me };
   const { dialog } = useUnsavedPage(accessChanged(roles, access) || pass.now !== '' || pass.next !== '' || (Object.keys(edit) as (keyof PlatformSettings)[]).some((k) => kept[k] !== settings[k]) || (Object.keys(me) as (keyof Me)[]).some((k) => mine[k] !== user[k]), /^\/settings(\/[^/]*)?$/);
@@ -69,7 +77,7 @@ export function Settings() {
 
   const errors: Partial<Record<keyof PlatformSettings | 'name' | 'phone', string>> = {
     name: person.name.trim() ? undefined : 'Write your name.',
-    phone: person.phone.length === 10 ? undefined : 'Write all 10 digits.',
+    phone: person.phone === '' || /^[6-9]\d{9}$/.test(person.phone) ? undefined : 'Write all 10 digits of a mobile number.',
     freeDeliveryFrom: d.freeDeliveryFrom < d.minimumOrder ? `Must be ₹${d.minimumOrder} or more.` : undefined,
     packWithin: d.packWithin < 1 ? 'Must be at least 1 min.' : undefined,
     replyMoving: d.replyMoving < 1 ? 'Must be at least 1 min.' : undefined, replyDelivered: d.replyDelivered < 1 ? 'Must be at least 1 min.' : undefined, replyOther: d.replyOther < 1 ? 'Must be at least 1 hour.' : undefined,
@@ -78,27 +86,51 @@ export function Settings() {
   const wrong = current.id === 'profile' ? !!(errors.name || errors.phone) : current.id === 'password' ? !pass.now || !pass.next : !!current.keys?.some((k) => errors[k]);
 
   const undo = () => {
-    if (current.id === 'profile') { setMe({}); setPhotoError(''); } else if (current.id === 'password') { setPass({ now: '', next: '' }); setPassError(''); } else setEdit((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !current.keys?.includes(k as keyof PlatformSettings))));
+    setSaveError('');
+    if (current.id === 'profile') setMe({}); else if (current.id === 'password') { setPass({ now: '', next: '' }); setPassError(''); setPassNowError(''); } else setEdit((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !current.keys?.includes(k as keyof PlatformSettings))));
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (wrong || !changedIn(current)) return;
-    if (questions[current.id]) setAsk(true); else save();
+    if (questions[current.id]) setAsk(true); else void save();
   };
-  const save = () => {
+  /** The login ran out or was turned off while this page was open: back to the login page. */
+  const failed = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) { logOut(); return; }
+    setSaveError(error instanceof Error ? error.message : 'Something went wrong. Try again.');
+  };
+  const save = async () => {
     if (current.id === 'profile') {
-      saveStaff({ ...user, ...person, name: person.name.trim() }, user.name);
-      toast({ title: 'Profile saved' });
+      // Saved by the API. Its answer becomes the new "me", so the top bar shows the new name at once
+      setBusy(true); setSaveError('');
+      try {
+        gotMe(await auth.updateProfile({ name: person.name.trim(), phone: person.phone || null }));
+        toast({ title: 'Profile saved' });
+        undo();
+      } catch (error) { failed(error); } finally { setBusy(false); }
     } else if (current.id === 'password') {
-      const problem = pass.next.length < 8 ? 'Use at least 8 characters.' : pass.next === pass.now ? 'Use a password that is different from the current one.' : '';
+      const problem = auth.passwordProblem(pass.next) || (pass.next === pass.now ? 'Use a password that is different from the current one.' : '');
       if (problem) { setPassError(problem); return; }
-      toast({ title: 'Password changed' });
+      setBusy(true); setSaveError('');
+      try {
+        // The API logs out every other device and gives this one a new session
+        gotMe(await auth.changePassword(pass.now, pass.next));
+        toast({ title: 'Password changed', text: 'You were logged out on every other device.' });
+        undo();
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'WRONG_PASSWORD') setPassNowError(error.message);
+        else failed(error);
+      } finally { setBusy(false); }
     } else {
       // Only this section is saved. Edits waiting in other sections stay as they are
-      saveSettings({ ...settings, ...Object.fromEntries((current.keys ?? []).map((k) => [k, d[k]])) }, user.name);
-      toast({ title: `${current.label} saved` });
+      setBusy(true); setSaveError('');
+      try {
+        const next = { ...settings, ...Object.fromEntries((current.keys ?? []).map((k) => [k, d[k]])) };
+        replaceSettings(await saveSettings(next, settings)); // the server's answer becomes the new values
+        toast({ title: `${current.label} saved`, text: 'Every store uses the new values now.' });
+        undo();
+      } catch (error) { failed(error); } finally { setBusy(false); }
     }
-    undo();
   };
 
   const num = (key: 'deliveryFee' | 'freeDeliveryFrom' | 'handlingFee' | 'minimumOrder' | 'packWithin' | 'deliverWithin' | 'replyMoving' | 'replyDelivered' | 'replyOther' | 'refundLimit' | 'commission', label: string, unit: '₹' | 'min' | 'hours' | '%') => (
@@ -107,23 +139,11 @@ export function Settings() {
     </Field>
   );
   const toggle = (key: 'cashOnDelivery' | 'autoPause' | 'alertLate' | 'alertStock' | 'alertRefund' | 'dailyEmail', label: string) => <Switch label={label} checked={d[key]} onChange={(e) => setEdit({ ...edit, [key]: e.target.checked })} />;
-  const pickPhoto = (f?: File) => {
-    if (!f) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { setPhotoError('Choose a PNG or JPG image.'); return; }
-    setPhotoError('');
-    setMe({ ...me, photo: URL.createObjectURL(f) });
-  };
-
   const forms: Record<Exclude<SectionId, 'roles'>, ReactNode> = {
     profile: (
       <>
-        <div className="adm-my-photo">
-          <Avatar name={user.name} src={person.photo} size="xl" />
-          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
-          <Button icon={Upload} onClick={() => file.current?.click()}>Upload photo</Button>
-          {person.photo && <Button variant="ghost" onClick={() => setMe({ ...me, photo: undefined })}>Remove</Button>}
-          {photoError && <span className="adm-bad" role="alert">{photoError}</span>}
-        </div>
+        {/* Photo upload comes with file storage, in a later phase */}
+        <div className="adm-my-photo"><Avatar name={user.name} src={person.photo} size="xl" /></div>
         <div className="mn-form-grid">
           <Field label="Full name" error={errors.name}><Input autoComplete="name" value={person.name} onChange={(e) => setMe({ ...me, name: e.target.value })} /></Field>
           <Field label="Mobile number" error={errors.phone}><InputGroup before="+91" inputMode="tel" autoComplete="tel-national" value={person.phone} onChange={(e) => setMe({ ...me, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} /></Field>
@@ -135,8 +155,8 @@ export function Settings() {
     ),
     password: (
       <div className="mn-form-grid">
-        <Field label="Current password"><PasswordInput autoComplete="current-password" value={pass.now} onChange={(e) => setPass({ ...pass, now: e.target.value })} /></Field>
-        <Field label="New password" error={passError || undefined}><PasswordInput autoComplete="new-password" value={pass.next} onChange={(e) => { setPass({ ...pass, next: e.target.value }); setPassError(''); }} /></Field>
+        <Field label="Current password" error={passNowError || undefined}><PasswordInput autoComplete="current-password" value={pass.now} onChange={(e) => { setPass({ ...pass, now: e.target.value }); setPassNowError(''); }} /></Field>
+        <Field label="New password" hint="At least 10 characters." error={passError || undefined}><PasswordInput autoComplete="new-password" value={pass.next} onChange={(e) => { setPass({ ...pass, next: e.target.value }); setPassError(''); }} /></Field>
       </div>
     ),
     fees: <div className="mn-form-grid">{num('deliveryFee', 'Delivery fee', '₹')}{num('freeDeliveryFrom', 'Free delivery from', '₹')}{num('handlingFee', 'Handling fee', '₹')}{num('minimumOrder', 'Smallest order', '₹')}{num('commission', 'Commission from stores', '%')}</div>,
@@ -171,16 +191,17 @@ export function Settings() {
             );
           })}
         </nav>
-        {current.id === 'roles' ? <div className="adm-settings-main"><RoleList draft={access} setDraft={setAccess} /></div> : <form noValidate onSubmit={submit}>
+        {current.id === 'roles' ? <div className="adm-settings-main"><RoleList draft={access} setDraft={setAccess} team={team} /></div> : <form noValidate onSubmit={submit}>
           <Card
             as="section" title={current.label} titleAs="h2"
-            footer={<div className="adm-settings-foot"><Button disabled={!changed} onClick={undo}>Discard</Button><Button type="submit" variant="primary" disabled={!changed || wrong}>Save</Button></div>}
+            footer={<div className="adm-settings-foot"><Button disabled={!changed} onClick={undo}>Discard</Button><Button type="submit" variant="primary" loading={busy} disabled={!changed || wrong}>Save</Button></div>}
           >
+            {saveError && <Alert tone="danger" title={saveError} />}
             {forms[current.id]}
           </Card>
         </form>}
       </div>
-      <ConfirmDialog open={ask} onClose={() => setAsk(false)} icon={current.icon} danger={false} title={questions[current.id]?.title ?? ''} text={questions[current.id]?.text} confirm="Save" cancel="Go back" onConfirm={save} />
+      <ConfirmDialog open={ask} onClose={() => setAsk(false)} icon={current.icon} danger={false} title={questions[current.id]?.title ?? ''} text={questions[current.id]?.text} confirm="Save" cancel="Go back" onConfirm={() => void save()} />
       {dialog}
     </Screen>
   );

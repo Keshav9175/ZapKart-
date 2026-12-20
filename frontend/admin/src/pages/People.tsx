@@ -11,6 +11,9 @@ import { Screen } from '@admin/components/Screen';
 import { ago } from '@admin/data/clock';
 import { isSaleToday, orderTotal, staffStatusInfo } from '@admin/data/rules';
 import type { Customer, Staff as StaffMember } from '@admin/data/types';
+import type { Role } from '@admin/access/permissions';
+import { ApiError } from '@/api/client';
+import { inviteStaff, resendInvite, updateStaff, useFailure, useTeam, type RoleRow, type StaffRow } from '@admin/api/access';
 import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 
@@ -73,24 +76,44 @@ export function Shoppers() {
 
 /* ------------------------------------------------------------------- Staff */
 
+/** Roles this person may hand out: never above their own permissions, super admin only by a super admin. */
+function givable(roles: RoleRow[], me: Role) {
+  return roles.filter((r) => (me.scope === 'all' || (r.scope === 'store' && r.id !== me.id && r.id !== 'store-owner'))
+    && (r.id !== 'super-admin' || me.id === 'super-admin')
+    && r.permissions.every((p) => me.permissions.includes(p)));
+}
+
 export function Staff() {
-  const { staff, roles, stores, saveStaff } = useAdmin();
-  const { can, role, user, shownStores, storeId } = useSession();
+  // People and roles come from the API. Stores are still sample data until the Stores phase
+  const { roles, staff, loading, failed, reload } = useTeam();
+  const { can, role, user, storeId } = useSession();
   const { toast } = useToast();
+  const failure = useFailure();
   const [open, setOpen] = useOpen();
   const [invite, setInvite] = useState(false);
   const [off, setOff] = useState(false);
-  const rows = staff.filter((s) => (role.scope === 'all' && storeId === 'all') || s.storeIds.some((id) => shownStores.some((x) => x.id === id)));
+  const rows = storeId === 'all' ? staff : staff.filter((s) => s.storeIds.includes(storeId));
   const picked = rows.find((s) => s.id === open);
   const roleOf = (s: StaffMember) => roles.find((r) => r.id === s.roleId);
-  const place = (s: StaffMember) => (roleOf(s)?.scope === 'all' ? 'All stores' : s.storeIds.map((id) => stores.find((x) => x.id === id)?.name).join(', ') || 'No store');
+  const place = (s: StaffRow) => (roleOf(s)?.scope === 'all' ? 'All stores' : s.storeNames.join(', ') || 'No store');
   // A manager can look after people below them, never themselves or another manager
-  const mayEdit = (s: StaffMember) => can('staff.manage') && s.id !== user.id && (role.scope === 'all' || (roleOf(s)?.scope === 'store' && s.roleId !== role.id && s.roleId !== 'store-owner'));
+  const mayEdit = (s: StaffMember) => can('staff.manage') && s.id !== user.id && (role.scope === 'all' || (roleOf(s)?.scope === 'store' && s.roleId !== role.id && s.roleId !== 'store-owner'))
+    && (s.roleId !== 'super-admin' || role.id === 'super-admin');
+  const turnOff = async () => {
+    if (!picked) return;
+    try {
+      await updateStaff(picked.dbId, { status: 'off' });
+      toast({ title: `${picked.name} can’t log in any more`, text: 'They were logged out everywhere.', tone: 'info' });
+      setOpen(null);
+      void reload();
+    } catch (error) { const text = failure(error); if (text) toast({ title: 'Not changed', text, tone: 'danger' }); }
+  };
   const inviteButton = <Button variant="primary" icon={UserPlus} onClick={() => setInvite(true)}>Invite person</Button>;
   return (
     <Screen title={role.scope === 'store' ? 'My team' : 'Staff'} needs="staff.view" actions={can('staff.manage') && inviteButton}>
       <ResourceTable
-        uses={[roles, stores, user]} label="Staff" noun="people" rows={rows} rowKey={(s) => s.id} onRowClick={(s) => setOpen(s.id)} empty={{ art: 'no-team', title: 'No one here yet', text: 'Invite people and choose what they can do.', actions: can('staff.manage') && inviteButton }}
+        uses={[roles, user]} label="Staff" noun="people" rows={rows} rowKey={(s) => s.id} onRowClick={(s) => setOpen(s.id)} empty={{ art: 'no-team', title: 'No one here yet', text: 'Invite people and choose what they can do.', actions: can('staff.manage') && inviteButton }}
+        source={{ loading, failed, retry: () => void reload() }}
         search={{ placeholder: 'Search by name or email', text: (s) => `${s.name} ${s.email}` }}
         filters={[{ id: 'role', label: 'Role', options: roles.filter((r) => role.scope === 'all' || r.scope === 'store').map((r) => ({ value: r.id, label: r.name })), test: (s, v) => s.roleId === v }, { id: 'status', label: 'Status', options: Object.entries(staffStatusInfo).map(([value, i]) => ({ value, label: i.label })), test: (s, v) => s.status === v }]}
         columns={[
@@ -101,57 +124,100 @@ export function Staff() {
           { key: 'lastSeen', header: 'Last seen', hide: 'tablet', render: (s) => <span className="u-muted">{s.lastSeen}</span> },
         ]}
       />
-      {picked && <StaffDrawer key={picked.id} person={picked} editable={mayEdit(picked)} onClose={() => setOpen(null)} onOff={() => setOff(true)} />}
-      {invite && <StaffDrawer onClose={() => setInvite(false)} editable />}
-      <ConfirmDialog open={off} onClose={() => setOff(false)} icon={UserX} title={`Turn off access for ${picked?.name}?`} confirm="Turn off access" text="They are logged out right away. Their past work stays in the activity log." onConfirm={() => { if (picked) { saveStaff({ ...picked, status: 'off', onShift: false }, user.name); toast({ title: `${picked.name} can’t log in any more`, tone: 'info' }); setOpen(null); } }} />
+      {picked && <StaffDrawer key={picked.id} person={picked} roles={roles} staff={staff} editable={mayEdit(picked)} onClose={() => setOpen(null)} onOff={() => setOff(true)} onSaved={reload} />}
+      {invite && <StaffDrawer roles={roles} staff={staff} onClose={() => setInvite(false)} editable onSaved={reload} />}
+      <ConfirmDialog open={off} onClose={() => setOff(false)} icon={UserX} title={`Turn off access for ${picked?.name}?`} confirm="Turn off access" text="They are logged out right away. Their past work stays in the activity log." onConfirm={() => void turnOff()} />
     </Screen>
   );
 }
 
-function StaffDrawer({ person, editable, onClose, onOff }: { person?: StaffMember; editable: boolean; onClose: () => void; onOff?: () => void }) {
-  const { roles, staff, saveStaff } = useAdmin();
+interface StaffDrawerProps {
+  person?: StaffRow;
+  roles: RoleRow[];
+  staff: StaffRow[];
+  editable: boolean;
+  onClose: () => void;
+  onOff?: () => void;
+  /** Reload the list after a change, so it shows what the server saved. */
+  onSaved: () => void;
+}
+
+function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onSaved }: StaffDrawerProps) {
   const { role: me, myStores, user } = useSession();
   const { toast } = useToast();
-  // People can only hand out roles at or below their own reach
-  const choices = roles.filter((r) => me.scope === 'all' || (r.scope === 'store' && r.id !== me.id && r.id !== 'store-owner'));
-  const [d, setD] = useState<StaffMember>(() => person ?? { id: `n${staff.length}`, name: '', email: '', phone: '', roleId: (choices.find((r) => r.id === 'packer') ?? choices[choices.length - 1]).id, storeIds: myStores.length === 1 ? [myStores[0].id] : [], status: 'invited', lastSeen: 'Invited today' });
+  const failure = useFailure();
+  // Store roles need a store from the database. Stores come in the next phase, so only
+  // roles that work across every store can be given for now.
+  const choices = givable(roles, me).filter((r) => r.scope === 'all' || r.id === person?.roleId);
+  const waiting = givable(roles, me).filter((r) => r.scope === 'store' && r.id !== person?.roleId);
+  const [d, setD] = useState<StaffMember>(() => person ?? { id: 'new', name: '', email: '', phone: '', roleId: (choices.find((r) => r.id !== 'super-admin') ?? choices[0])?.id ?? '', storeIds: [], status: 'invited', lastSeen: 'Invited today' });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
   const chosen = roles.find((r) => r.id === d.roleId);
   const [start] = useState(d);
   const [askRole, setAskRole] = useState(false);
   const { close, dialog } = useUnsavedPanel(editable && differs(d, start), onClose);
   const set = (p: Partial<StaffMember>) => { setD({ ...d, ...p }); setErrors({}); };
+
+  /** Runs one request, shows its error in the panel, and reloads the list when it worked. */
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try { await work(); onSaved(); } catch (error) {
+      const text = failure(error);
+      if (error instanceof ApiError && error.code === 'EMAIL_TAKEN') setErrors({ email: 'This person already has an account.' });
+      else if (text) setErrors({ top: text });
+    } finally { setBusy(false); }
+  };
+
   const save = (sure: boolean) => {
     const e: Record<string, string> = {};
-    if (!d.name.trim()) e.name = 'Write their name.';
-    if (!/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Write a full email, like name@zapkart.example.';
-    else if (staff.some((s) => s.id !== d.id && s.email.toLowerCase() === d.email.toLowerCase())) e.email = 'This person already has an account.';
-    if (chosen?.scope === 'store' && d.storeIds.length === 0) e.stores = 'Choose at least one store.';
+    if (d.name.trim().length < 2) e.name = 'Write their full name.';
+    if (!/^\S+@\S+\.\S+$/.test(d.email.trim())) e.email = 'Write a full email, like name@zapkart.example.';
+    else if (!person && staff.some((s) => s.email.toLowerCase() === d.email.trim().toLowerCase())) e.email = 'This person already has an account.';
+    if (!chosen) e.role = 'Choose a role.';
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length || !chosen) return;
     if (person && person.status !== 'off' && person.roleId !== d.roleId && !sure) { setAskRole(true); return; }
-    saveStaff({ ...d, name: d.name.trim(), storeIds: chosen?.scope === 'all' ? [] : d.storeIds }, user.name);
-    toast(person ? { title: 'Changes saved', text: d.name } : { title: 'Invite sent', text: `${d.name} gets an email to set a password.` });
-    onClose();
+    void run(async () => {
+      if (!person) {
+        const { inviteSent } = await inviteStaff({ name: d.name.trim(), email: d.email.trim(), roleId: chosen.dbId, storeIds: [] });
+        toast(inviteSent ? { title: 'Invite sent', text: `${d.name.trim()} gets an email to set a password.` } : { title: 'Invite saved, email not sent', text: 'Open the person and choose “Send again”.', tone: 'warning' });
+      } else {
+        await updateStaff(person.dbId, { ...(d.name.trim() !== person.name && { name: d.name.trim() }), ...(d.roleId !== person.roleId && { roleId: chosen.dbId }) });
+        toast({ title: 'Changes saved', text: d.name.trim() });
+      }
+      onClose();
+    });
   };
+  const turnOn = () => person && void run(async () => {
+    await updateStaff(person.dbId, { status: 'active' });
+    toast({ title: `${person.name} can log in again` });
+    onClose();
+  });
+  const sendAgain = () => person && void run(async () => {
+    const { inviteSent } = await resendInvite(person.dbId);
+    toast(inviteSent ? { title: 'Invite sent again', text: person.email } : { title: 'Email not sent', text: 'Try again in a minute.', tone: 'warning' });
+  });
+  const changed = !person || differs(d, start);
   return (
     <><Drawer open onClose={close} title={person?.name ?? 'Invite person'} leading={person && <Person name={person.name} label="" size="sm" />}
-      footer={editable ? <><Button variant="primary" icon={person ? undefined : Send} onClick={() => save(false)}>{person ? 'Save changes' : 'Send invite'}</Button>
-        {person?.status === 'active' && onOff && <Button variant="danger-ghost" onClick={onOff}>Turn off access</Button>}
-        {person?.status === 'off' && <Button onClick={() => { saveStaff({ ...person, status: 'active' }, user.name); toast({ title: `${person.name} can log in again` }); onClose(); }}>Turn on access</Button>}
-        {person?.status === 'invited' && <Button onClick={() => toast({ title: 'Invite sent again', text: person.email })}>Send again</Button>}</> : undefined}>
+      footer={editable ? <><Button variant="primary" icon={person ? undefined : Send} loading={busy} disabled={!changed} onClick={() => save(false)}>{person ? 'Save changes' : 'Send invite'}</Button>
+        {person?.status === 'active' && onOff && <Button variant="danger-ghost" disabled={busy} onClick={onOff}>Turn off access</Button>}
+        {person?.status === 'off' && <Button disabled={busy} onClick={turnOn}>Turn on access</Button>}
+        {person?.status === 'invited' && <Button disabled={busy} onClick={sendAgain}>Send again</Button>}</> : undefined}>
       <fieldset className="adm-form adm-drawer" disabled={!editable}>
+        {errors.top && <Alert tone="danger" title={errors.top} />}
         {person && !editable && <Alert tone="neutral" title={person.id === user.id ? 'This is you' : 'You can’t change this person'} text={person.id === user.id ? 'Someone else has to change your role or store.' : 'Ask a super admin.'} />}
         <Field label="Name" required error={errors.name}><Input value={d.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label="Work email" required error={errors.email}><Input type="email" value={d.email} disabled={!!person} onChange={(e) => set({ email: e.target.value })} /></Field>
-        <Field label="Role" group><RadioGroup value={d.roleId} onChange={(roleId) => set({ roleId })} options={(editable ? choices : roles.filter((r) => r.id === d.roleId)).map((r) => ({ value: r.id, label: r.name, description: r.description }))} disabled={!editable} /></Field>
+        <Field label="Role" group error={errors.role}><RadioGroup value={d.roleId} onChange={(roleId) => set({ roleId })} options={(editable ? choices : roles.filter((r) => r.id === d.roleId)).map((r) => ({ value: r.id, label: r.name, description: r.description }))} disabled={!editable} /></Field>
+        {editable && waiting.length > 0 && <Alert tone="info" title="Store roles come with stores" text={`${waiting.map((r) => r.name).join(', ')} work at chosen stores. You can give these roles once stores are added in the next step.`} />}
         {chosen?.scope === 'store' ? (
-          <Field label="Works at" group error={errors.stores}><div className="adm-checks">{myStores.map((s) => <Checkbox key={s.id} label={s.name} checked={d.storeIds.includes(s.id)} disabled={!editable || myStores.length === 1} onChange={(e) => set({ storeIds: e.target.checked ? [...d.storeIds, s.id] : d.storeIds.filter((x) => x !== s.id) })} />)}</div></Field>
+          <Field label="Works at" group error={errors.stores}><div className="adm-checks">{myStores.map((s) => <Checkbox key={s.id} label={s.name} checked={d.storeIds.includes(s.id)} disabled onChange={() => undefined} />)}</div></Field>
         ) : <p className="adm-result"><ShieldCheck aria-hidden />This role works across every store.</p>}
       </fieldset>
     </Drawer>
-      <ConfirmDialog open={askRole} onClose={() => setAskRole(false)} icon={ShieldCheck} danger={false} title={`Make ${person?.name} ${/^[aeiou]/i.test(chosen?.name ?? '') ? 'an' : 'a'} ${chosen?.name.toLowerCase()}?`} confirm="Change role" cancel="Go back" text="What they can see and do changes right away." onConfirm={() => save(true)} />
+      <ConfirmDialog open={askRole} onClose={() => setAskRole(false)} icon={ShieldCheck} danger={false} title={`Give ${person?.name} the ${chosen?.name} role?`} confirm="Change role" cancel="Go back" text="What they can see and do changes right away." onConfirm={() => save(true)} />
       {dialog}</>
   );
 }
-

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { Button, Card, Delta, Person, rupees, SegmentedControl, Stat, StatRow, Table, useToast } from '@/zapkart';
 import { ResourceTable } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
@@ -8,8 +8,9 @@ import { TrendChart } from '@admin/components/TrendChart';
 import { ago, dayOf } from '@admin/data/clock';
 import { history } from '@admin/data/seed';
 import { change } from '@admin/state/metrics';
-import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
+import { listActivity, useFailure, useLoad, useRealNow } from '@admin/api/access';
+import type { Activity } from '@admin/data/types';
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
 const short = (n: number) => (n >= 100000 ? `₹${Math.round(n / 10000) / 10} L` : n >= 1000 ? `₹${Math.round(n / 1000)}k` : `₹${Math.round(n)}`);
@@ -65,19 +66,37 @@ export function Reports() {
 const areas = { orders: 'Orders', support: 'Support', inventory: 'Inventory', products: 'Products', offers: 'Offers', payouts: 'Payouts', stores: 'Stores', staff: 'Staff and roles', settings: 'Settings' };
 
 export function ActivityLog() {
-  const { activity, stores } = useAdmin();
-  const now = useNow();
+  // Entries come from the API (MongoDB), newest first, 100 at a time
   const { storeId } = useSession();
+  const now = useRealNow();
+  const failure = useFailure();
+  const { toast } = useToast();
+  const first = useLoad(() => listActivity());
+  const [older, setOlder] = useState<{ items: Activity[]; nextBefore: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const items = [...(first.data?.items ?? []), ...(older?.items ?? [])];
+  const nextBefore = older ? older.nextBefore : first.data?.nextBefore ?? null;
+  const loadOlder = async () => {
+    if (!nextBefore) return;
+    setBusy(true);
+    try {
+      const page = await listActivity(nextBefore);
+      setOlder({ items: [...(older?.items ?? []), ...page.items], nextBefore: page.nextBefore });
+    } catch (error) { const text = failure(error); if (text) toast({ title: 'Couldn’t load older entries', text, tone: 'danger' }); } finally { setBusy(false); }
+  };
+  const reload = () => { setOlder(null); void first.reload(); };
   return (
-    <Screen title="Activity log" needs="activity.view" width="default">
+    <Screen title="Activity log" needs="activity.view" width="default" actions={<Button icon={RefreshCw} onClick={reload}>Refresh</Button>}>
       <ResourceTable
-        uses={[stores, now]} label="Activity" noun="entries" rows={storeId === 'all' ? activity : activity.filter((a) => a.storeId === storeId)} rowKey={(a) => a.id} empty={{ art: 'no-orders', title: 'Nothing has happened yet', text: 'Changes your team makes show up here.' }}
+        uses={[now]} label="Activity" noun="entries" rows={storeId === 'all' ? items : items.filter((a) => a.storeId === storeId)} rowKey={(a) => a.id} empty={{ art: 'no-orders', title: 'Nothing has happened yet', text: 'Changes your team makes show up here.' }}
+        source={{ loading: first.loading && !first.data, failed: !!first.error && !first.data, retry: reload }}
         search={{ placeholder: 'Search people or changes', text: (a) => `${a.who} ${a.text}` }} filters={[{ id: 'area', label: 'Area', options: Object.entries(areas).map(([value, label]) => ({ value, label })), test: (a, v) => a.area === v }]}
         columns={[
           { key: 'who', header: 'Who', hide: 'phone', render: (a) => <Person name={a.who} size="sm" /> }, { key: 'text', header: 'What', width: '46%', className: 'adm-wrap adm-read', render: (a) => <><span className="adm-only-phone"><strong>{a.who}</strong> </span>{a.text}</> },
-          { key: 'store', header: 'Store', hide: 'tablet', render: (a) => <span className="u-muted">{stores.find((s) => s.id === a.storeId)?.name ?? 'All stores'}</span> }, { key: 'at', header: 'When', align: 'right', render: (a) => <span className="u-muted">{ago(a.at, now)}</span> },
+          { key: 'store', header: 'Store', hide: 'tablet', render: (a) => <span className="u-muted">{a.storeId ? `Store ${a.storeId}` : 'All stores'}</span> }, { key: 'at', header: 'When', align: 'right', render: (a) => <span className="u-muted">{ago(a.at, now)}</span> },
         ]}
       />
+      {nextBefore && <div className="adm-more"><Button loading={busy} onClick={() => void loadOlder()}>Load older entries</Button></div>}
     </Screen>
   );
 }

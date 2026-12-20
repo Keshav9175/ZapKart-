@@ -1,7 +1,7 @@
 import { Apple, Candy, Coffee, Croissant, Milk, Package, Popcorn, SoapDispenserDroplet, Soup, SprayCan, Wheat } from 'lucide-react';
-import { getCatalog, type ApiCategory, type ApiProduct } from '@/api/catalog';
+import { getCatalog, getShopRules, type ApiCategory, type ApiProduct } from '@/api/catalog';
 import type { IconType } from '@/zapkart/core/types';
-import type { Category, Product } from '@/zapkart/store/types';
+import type { BillRules, Category, Product } from '@/zapkart/store/types';
 
 /** The database keeps an icon's name ("milk"). These are the icons it can name. Unknown names get a box. */
 const icons: Record<string, IconType> = {
@@ -61,12 +61,30 @@ const toProduct = (p: ApiProduct): Product => ({
   facts: [],
 });
 
+/** Fees and order rules, in rupees like the rest of the website. */
+export interface ShopRules {
+  billRules: BillRules;
+  minOrder: number;
+  maxPerItem: number;
+}
+
 /** Filled once by loadCatalog(), before the website starts. data/shop.ts reads it. */
-export const catalog = { loaded: false, categories: [] as Category[], products: [] as Product[] };
+export const catalog = {
+  loaded: false,
+  categories: [] as Category[],
+  products: [] as Product[],
+  rules: { billRules: { freeDeliveryFrom: 0, deliveryFee: 0, handlingFee: 0 }, minOrder: 0, maxPerItem: 1 } as ShopRules,
+};
 
 export async function loadCatalog() {
-  const data = await getCatalog();
+  // Both at the same time: products, and the fees and rules the admin set in Settings
+  const [data, rules] = await Promise.all([getCatalog(), getShopRules()]);
   catalog.categories = data.categories.map(toCategory);
   catalog.products = data.products.map(toProduct);
+  catalog.rules = {
+    billRules: { freeDeliveryFrom: rules.freeDeliveryFrom / 100, deliveryFee: rules.deliveryFee / 100, handlingFee: rules.handlingFee / 100 },
+    minOrder: rules.minimumOrder / 100,
+    maxPerItem: rules.maxPerItem,
+  };
   catalog.loaded = true;
 }

@@ -37,8 +37,6 @@ export const initialStaff: Staff[] = [
   person('so4', 'Nisha Shah', 'store-owner', ['hebbal'], { email: 'nisha@lakeview.example', phone: '9845012304', status: 'invited', lastSeen: 'Invited 12 Dec' }),
 ];
 
-/** People you can log in as while trying the prototype. */
-export const demoAccounts = ['s01', 'so2', 's02', 's08', 's03', 's04', 's05', 's06', 's07'];
 
 const customer = (id: string, name: string, area: string, line: string, joined: string, pastOrders: number, pastSpend: number, rest: Partial<Customer> = {}): Customer => ({
   id, name, area, address: `${line}, ${area}`, joined, pastOrders, pastSpend,

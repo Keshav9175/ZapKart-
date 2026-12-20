@@ -49,6 +49,8 @@ export interface ResourceTableProps<T> {
   wide?: boolean;
   /** Replaces the table, for a board or a grid that shares the same search and filters. */
   render?: (rows: T[]) => ReactNode;
+  /** Rows coming from the API: still loading, or the request failed (with a way to try again). */
+  source?: { loading: boolean; failed: boolean; retry: () => void };
 }
 
 const ALL = 'all';
@@ -58,7 +60,7 @@ const ALL = 'all';
  * moments a list can be in (loading, empty, nothing found, failed).
  */
 export function ResourceTable<T>({
-  label, noun, rows: given, columns, rowKey, search, filters = [], defaultFilters = {}, defaultSort, onRowClick, rowClassName, bulkActions, tools, empty, render, wide, view, uses,
+  label, noun, rows: given, columns, rowKey, search, filters = [], defaultFilters = {}, defaultSort, onRowClick, rowClassName, bulkActions, tools, empty, render, wide, view, uses, source,
 }: ResourceTableProps<T>) {
   const { screen } = useSession();
   const [query, setQuery] = useState('');
@@ -71,8 +73,8 @@ export function ResourceTable<T>({
   if (shownView !== view) { setShownView(view); setPage(1); setSelected([]); }
 
   const rows = screen === 'empty' ? [] : given;
-  const loading = screen === 'loading';
-  const failed = screen === 'error';
+  const loading = screen === 'loading' || !!source?.loading;
+  const failed = screen === 'error' || !!source?.failed;
   const active = filters.filter((f) => (picked[f.id] ?? ALL) !== ALL);
 
   const found = useMemo(() => {
@@ -144,7 +146,7 @@ export function ResourceTable<T>({
           <Table
             caption={label} columns={cols} rows={failed || loading ? [] : shown} rowKey={(r) => rowKey(r)} wrap="flush" manualSort sort={sort}
             onSortChange={(s) => { setSort(s); setPage(1); }} loading={loading} loadingRows={8} selectable={!!bulkActions} selected={selected} onSelectedChange={setSelected}
-            onRowClick={onRowClick} rowClassName={rowClassName} error={failed ? <LoadError what={noun} /> : undefined} empty={nothing}
+            onRowClick={onRowClick} rowClassName={rowClassName} error={failed ? <LoadError what={noun} onRetry={source?.failed ? source.retry : undefined} /> : undefined} empty={nothing}
           />
           {!loading && !failed && found.length > 0 && (
             <div className="adm-list-foot">

@@ -581,3 +581,6 @@
   .adm-kinds { grid-template-columns: minmax(0, 1fr); }
   .mn-table th:first-child[style*="%"] { width: 36% !important; }
 }
+
+/* "Load older entries" under a list that loads in pages */
+.adm-more { display: flex; justify-content: center; margin-top: 16px; }
