@@ -1,10 +1,10 @@
-import { lazy } from 'react';
+import { lazy, useMemo } from 'react';
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router';
-import { ZapKartProvider } from '@/zapkart';
+import { Art, Button, EmptyState, PageLoader, ZapKartProvider } from '@/zapkart';
 import { AppFrame } from '@admin/components/AppFrame';
 import { Screen } from '@admin/components/Screen';
 import { NotFound } from '@admin/components/States';
-import { Login } from '@admin/pages/Account';
+import { LinkWhileLoggedIn, Login } from '@admin/pages/Account';
 import { AppCrash } from '@admin/components/Crash';
 import Home from '@admin/pages/Home';
 import Inventory from '@admin/pages/Inventory';
@@ -22,17 +22,33 @@ import Products, { ProductEdit } from '@admin/pages/Products';
 import { RoleEdit } from '@admin/pages/Roles';
 import { Settings } from '@admin/pages/Settings';
 import Stores, { StoreDetail } from '@admin/pages/Stores';
-import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
-import { AuthProvider, SessionProvider, useAuth } from '@admin/state/Session';
+import { AdminDataProvider } from '@admin/state/AdminData';
+import { AuthProvider, SessionProvider, toRole, toStaff, useAuth } from '@admin/state/Session';
 
 const Components = lazy(() => import('@admin/pages/Components'));
 
-/** One app for everyone. Who is logged in decides what it shows. */
+/** No answer from the API while checking the login. */
+function CantReach({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main id="main" className="mn-container py-16">
+      <EmptyState
+        art={<Art name="load-error" />}
+        title="Can’t reach the ZapKart API"
+        text="Check that the backend is running, then try again."
+        actions={<Button variant="primary" size="lg" onClick={onRetry}>Try again</Button>}
+      />
+    </main>
+  );
+}
+
+/** One app for everyone. Who is logged in (from the API) decides what it shows. */
 function Pages() {
-  const { staff, roles } = useAdmin();
-  const { userId } = useAuth();
-  const user = staff.find((s) => s.id === userId && s.status === 'active');
-  const role = roles.find((r) => r.id === user?.roleId);
+  const { status, me, check } = useAuth();
+  // Rebuilt only when the API sends a new "me", so pages don't redraw for nothing
+  const user = useMemo(() => (me ? toStaff(me) : null), [me]);
+  const role = useMemo(() => (me ? toRole(me) : null), [me]);
+  if (status === 'checking') return <PageLoader scope="page" label="Loading ZapKart Admin" />;
+  if (status === 'offline') return <CantReach onRetry={check} />;
   if (!user || !role) return <Login />;
   return (
     <SessionProvider user={user} role={role}>
@@ -68,6 +84,9 @@ function Pages() {
           <Route path="settings/roles/new" element={<RoleEdit />} />
           <Route path="settings/roles/:id" element={<RoleEdit />} />
           <Route path="profile" element={<Navigate to="/settings/profile" replace />} />
+          <Route path="set-password" element={<LinkWhileLoggedIn />} />
+          <Route path="reset-password" element={<LinkWhileLoggedIn />} />
+          <Route path="forgot" element={<LinkWhileLoggedIn />} />
           <Route path="*" element={<Screen title="Page not found"><NotFound /></Screen>} />
         </Route>
       </Routes>
