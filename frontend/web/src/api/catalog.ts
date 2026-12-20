@@ -61,3 +61,21 @@ export interface ApiShopRules {
 }
 
 export const getShopRules = () => api<ApiShopRules>('/settings');
+
+/** A store as GET /stores sends it. `open` = taking orders right now. Times are "06:00" (India time). */
+export interface ApiStore {
+  id: string;
+  name: string;
+  pincodes: string[];
+  etaMinutes: number;
+  open: boolean;
+  opensAt: string;
+  closesAt: string;
+  unavailable: string[];
+}
+
+/** Every store shoppers can see (stores being set up or archived are left out). */
+export const getStores = () => api<ApiStore[]>('/stores');
+
+/** How many of each pack one store has. `packId` is the database id of the pack; 0 = sold out. */
+export const getStoreStock = (slug: string) => api<{ store: string; items: { packId: number; stock: number }[] }>(`/stores/${encodeURIComponent(slug)}/stock`);

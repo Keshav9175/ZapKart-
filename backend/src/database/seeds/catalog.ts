@@ -48,6 +48,7 @@ export async function seed(knex: Knex): Promise<void> {
   // One transaction: if any insert fails, MySQL undoes all of them. Never half a catalogue.
   await knex.transaction(async (trx) => {
     // 1. Empty the catalogue. Children first: a pack can't exist without its product.
+    await trx('inventory').del(); // stock rows point at packs; the stores seed fills them again
     await trx('product_packs').del();
     await trx('products').del();
     await trx('subcategory_categories').del();

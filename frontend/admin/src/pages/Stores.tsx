@@ -6,7 +6,7 @@ import { Alert, Avatar, Badge, Button, ButtonLink, Card, Checklist, DescriptionL
 import { ResourceTable, type ResourceColumn } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
 import { DetailSkeleton, NotFound, State } from '@admin/components/States';
-import { StoreCard, StoreStatusTag, StoreSwitch } from '@admin/components/Store';
+import { StoreCard, StoreStatusTag, StoreSwitch, useStoreStatus } from '@admin/components/Store';
 import { useStoreActions } from '@admin/components/StoreActions';
 import { dayText } from '@admin/components/StoreFields';
 import { addressText } from '@admin/data/address';
@@ -15,6 +15,7 @@ import { RateText } from '@admin/components/Payout';
 import { maskAccount } from '@admin/data/storeForm';
 import type { StoreRecord } from '@admin/data/types';
 import { useStoreNumbers, useStoreTotals } from '@admin/state/metrics';
+import { useTeam } from '@admin/api/access';
 import { useAdmin } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 
@@ -91,10 +92,15 @@ export function StoreDetail() {
 }
 
 function StoreView({ store }: { store: StoreRecord }) {
-  const { staff, roles, inventory, partners, setStoreStatus } = useAdmin();
-  const { can, user, myStores } = useSession();
+  const { staff: sample, roles: sampleRoles, inventory, partners } = useAdmin();
+  const { can, myStores } = useSession();
+  // The real team from the API (staff.view). Without that permission, the sample list is all there is.
+  const real = useTeam(can('staff.view'));
+  const staff = real.ready ? real.staff : sample;
+  const roles = real.ready ? real.roles : sampleRoles;
   const { toast } = useToast();
-  const { ask, bringBack, sendLogin, panels } = useStoreActions();
+  const change = useStoreStatus();
+  const { ask, bringBack, sendLogin, canSendLogin, panels } = useStoreActions();
   const [opening, setOpening] = useState(false);
   const today = useStoreTotals([store.id]);
   const team = staff.filter((s) => s.storeIds.includes(store.id) && s.status !== 'off');
@@ -129,8 +135,8 @@ function StoreView({ store }: { store: StoreRecord }) {
             <DescriptionList items={[{ term: 'Address', detail: addressText(store.address) }, { term: 'Hours', detail: `${clockTime(store.opensAt)} to ${clockTime(store.closesAt)}, every day` }, { term: 'Delivers within', detail: `${store.radiusKm} km` }, { term: 'PIN codes', detail: store.pincodes.join(', ') || 'None yet' }, { term: 'Promised time', detail: `${store.etaMinutes} min` }, { term: 'Phone', detail: store.phone }]} />
           </Card>
           {owner && (
-            <Card as="section" title="Owner" titleAs="h2" actions={can('partners.manage') && <>{owner.status === 'invited' && <Button size="sm" variant="ghost" onClick={() => sendLogin(store)}>Send login again</Button>}<Button size="sm" variant="ghost" onClick={() => ask('owner', store)}>Edit owner</Button></>}>
-              <DescriptionList items={[{ term: 'Business', detail: `${owner.name}, ${owner.kind.toLowerCase()}` }, { term: 'Owner', detail: owner.owner }, { term: 'Login', detail: owner.status === 'invited' ? <Badge tone="primary">Invited</Badge> : <Badge tone="success">Active</Badge> }, { term: 'Email', detail: owner.email }, { term: 'Phone', detail: owner.phone }, { term: 'GST number', detail: owner.gst }, { term: 'PAN', detail: owner.pan }, { term: 'Food licence', detail: `${owner.fssai}, until ${dayText(owner.fssaiTill)}` }, { term: 'Bank account', detail: owner.bank.ifsc ? `${maskAccount(owner.bank.account)}, ${owner.bank.ifsc}` : <>{maskAccount(owner.bank.account)}, <span className="adm-bad">IFSC missing</span></> }, { term: 'Commission', detail: <RateText partner={owner} /> }]} />
+            <Card as="section" title="Owner" titleAs="h2" actions={can('partners.manage') && <>{canSendLogin(store) && <Button size="sm" variant="ghost" onClick={() => void sendLogin(store)}>{owner.login === 'none' ? 'Send login' : 'Send login again'}</Button>}<Button size="sm" variant="ghost" onClick={() => ask('owner', store)}>Edit owner</Button></>}>
+              <DescriptionList items={[{ term: 'Business', detail: `${owner.name}, ${owner.kind.toLowerCase()}` }, { term: 'Owner', detail: owner.owner }, { term: 'Login', detail: owner.login === 'none' ? <Badge>No login yet</Badge> : owner.login === 'off' ? <Badge tone="warning">Access off</Badge> : owner.status === 'invited' ? <Badge tone="primary">Invited</Badge> : <Badge tone="success">Active</Badge> }, { term: 'Email', detail: owner.email }, { term: 'Phone', detail: owner.phone }, { term: 'GST number', detail: owner.gst }, { term: 'PAN', detail: owner.pan }, { term: 'Food licence', detail: `${owner.fssai}, until ${dayText(owner.fssaiTill)}` }, { term: 'Bank account', detail: owner.bank.ifsc ? `${maskAccount(owner.bank.account)}, ${owner.bank.ifsc}` : <>{maskAccount(owner.bank.account)}, <span className="adm-bad">IFSC missing</span></> }, { term: 'Commission', detail: <RateText partner={owner} /> }]} />
             </Card>
           )}
           </div>
@@ -139,7 +145,7 @@ function StoreView({ store }: { store: StoreRecord }) {
           </Card>
         </div>
       </div>
-      <ConfirmDialog open={opening} onClose={() => setOpening(false)} icon={Rocket} danger={false} title={`Make ${store.name} active?`} confirm="Make active" cancel="Not yet" text="Shoppers nearby can see it and place orders right away." onConfirm={() => { setStoreStatus(store.id, 'open', user.name); toast({ title: `${store.name} is active` }); }} />
+      <ConfirmDialog open={opening} onClose={() => setOpening(false)} icon={Rocket} danger={false} title={`Make ${store.name} active?`} confirm="Make active" cancel="Not yet" text="Shoppers nearby can see it and place orders right away." onConfirm={() => { void change(store, 'open').then((ok) => ok && toast({ title: `${store.name} is active` })); }} />
       {panels}
     </Screen>
   );

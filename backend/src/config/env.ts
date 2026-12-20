@@ -18,6 +18,12 @@ export const envSchema = z.object({
   MAIL_DELIVERY: z.enum(['gmail', 'log']).default('gmail'),
   // The Gmail account that sends the login codes.
   GMAIL_USER: z.email('must be a Gmail address, like zapkart.mail@gmail.com'),
+  // Locks (encrypts) store owners' bank account numbers. 32 random bytes, written as base64 (44 characters).
+  // Make one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+  // Keep it safe: without this exact key, saved account numbers can't be read again.
+  DATA_KEY: z
+    .string()
+    .refine((value) => /^[A-Za-z0-9+/]{43}=$/.test(value) && Buffer.from(value, 'base64').length === 32, 'must be 32 random bytes in base64 (44 characters, ending in =)'),
   // Google shows the App password as "abcd efgh ijkl mnop". The spaces are removed here.
   GMAIL_APP_PASSWORD: z
     .string()

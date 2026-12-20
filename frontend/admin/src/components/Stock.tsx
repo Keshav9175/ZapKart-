@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Minus, PackagePlus, Pencil } from 'lucide-react';
-import { Button, cx, Field, Modal, NumberStepper, ProductImage, RadioGroup, SegmentedControl, Status, useToast, type Pack } from '@/zapkart';
+import { Alert, Button, cx, Field, Modal, NumberStepper, ProductImage, RadioGroup, SegmentedControl, Status, useToast, type Pack } from '@/zapkart';
 import { stockInfo, stockLevel } from '@admin/data/rules';
 import type { CatalogProduct, StockRecord } from '@admin/data/types';
+import { changeStock, toStock, type StockChangeKind } from '@admin/api/stores';
+import { useFailure } from '@admin/api/access';
 import { useAdmin } from '@admin/state/AdminData';
-import { useSession } from '@admin/state/Session';
 
 /** Photo, name and one quiet line. The same cell in every list. */
 export function ProductCell({ product, meta, size = 'md' }: { product: CatalogProduct; meta?: React.ReactNode; size?: 'md' | 'lg' }) {
@@ -57,9 +58,12 @@ export function StockDialog({ target, onClose }: { target: StockTarget | null; o
 }
 
 function StockForm({ target: { storeId, product, pack }, onClose }: { target: StockTarget; onClose: () => void }) {
-  const { inventory, setStock, setReorderAt, stores } = useAdmin();
-  const { user } = useSession();
+  const { inventory, putStock, stores } = useAdmin();
   const { toast } = useToast();
+  const failed = useFailure();
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
+  const store = stores.find((s) => s.id === storeId);
   const sku = `${product.id}/${pack.id}`;
   const record = inventory[storeId][sku];
   const [mode, setMode] = useState<Mode>('receive');
@@ -70,20 +74,33 @@ function StockForm({ target: { storeId, product, pack }, onClose }: { target: St
   const error = mode === 'remove' && amount > record.stock ? `Only ${record.stock} on the shelf.` : undefined;
 
   const pick = (m: Mode) => { setMode(m); setAmount(m === 'count' ? record.stock : m === 'remove' ? Math.min(1, record.stock) : Math.max(record.reorderAt * 4 - record.stock, 1)); };
-  const save = () => {
-    if (error) return;
+  // The server does the maths (and refuses a removal bigger than the shelf), then sends the row back.
+  const save = async () => {
+    if (error || saving || !store?.dbId || record.packId == null) return;
     const name = `${product.name}, ${pack.label}`;
-    const text = mode === 'receive' ? `Received ${amount} × ${name}` : mode === 'remove' ? `Removed ${amount} × ${name}: ${reason.toLowerCase()}` : `Corrected the count of ${name} from ${record.stock} to ${amount}`;
-    if (next !== record.stock) setStock(storeId, sku, next, { by: user.name, text });
-    if (reorder !== record.reorderAt) setReorderAt(storeId, sku, reorder);
-    toast({ title: 'Stock updated', text: `${name}: ${next} left`, action: 'Undo', onAction: () => setStock(storeId, sku, record.stock, { by: user.name, text: `Undid a stock change for ${name}` }) });
-    onClose();
+    const change = next !== record.stock ? { kind: mode as StockChangeKind, amount, reason: mode === 'remove' ? reason : undefined } : undefined;
+    const reorderAt = reorder !== record.reorderAt ? reorder : undefined;
+    if (!change && reorderAt === undefined) { onClose(); return; }
+    setSaving(true); setProblem('');
+    try {
+      const row = await changeStock(store.dbId, record.packId, { change, reorderAt });
+      putStock(storeId, sku, toStock(row));
+      const undo = async () => {
+        try { putStock(storeId, sku, toStock(await changeStock(store.dbId!, record.packId!, { change: { kind: 'count', amount: record.stock }, undo: true }))); }
+        catch (e) { const m = failed(e); if (m) toast({ title: 'Couldn’t undo', text: m, tone: 'danger' }); }
+      };
+      toast({ title: 'Stock updated', text: `${name}: ${row.stock} left`, ...(change ? { action: 'Undo', onAction: () => void undo() } : {}) });
+      onClose();
+    } catch (e) {
+      setProblem(failed(e));
+      setSaving(false);
+    }
   };
 
   return (
     <Modal
-      open onClose={onClose} title="Update stock" description={`${stores.find((s) => s.id === storeId)?.name} store`}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save} disabled={!!error}>Save stock</Button></>}
+      open onClose={onClose} title="Update stock" description={`${store?.name} store`}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void save()} disabled={!!error} loading={saving}>Save stock</Button></>}
     >
       <ProductCell size="lg" product={product} meta={`${pack.label} · ${record.stock} on the shelf now`} />
       <SegmentedControl className="adm-seg-full" aria-label="What happened" options={modes} value={mode} onChange={(v) => pick(v as Mode)} />
@@ -98,6 +115,7 @@ function StockForm({ target: { storeId, product, pack }, onClose }: { target: St
           <Field label="Why" group full><RadioGroup direction="horizontal" value={reason} onChange={setReason} options={removeReasons.map((r) => ({ value: r, label: r }))} /></Field>
         )}
       </div>
+      {problem && <Alert tone="danger">{problem}</Alert>}
       {!error && <p className="adm-result" role="status">New stock: <strong className="u-num">{next}</strong></p>}
     </Modal>
   );

@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router';
 import { Art, Button, EmptyState, PageLoader, ZapKartProvider } from '@/zapkart';
 import { AppFrame } from '@admin/components/AppFrame';
@@ -23,7 +23,8 @@ import { RoleEdit } from '@admin/pages/Roles';
 import { Settings } from '@admin/pages/Settings';
 import Stores, { StoreDetail } from '@admin/pages/Stores';
 import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
-import { getPublicSettings, getSettings } from '@admin/api/access';
+import { getPublicSettings, getSettings, useFailure } from '@admin/api/access';
+import { listPartners, listStock, listStores, toInventory } from '@admin/api/stores';
 import { AuthProvider, SessionProvider, toRole, toStaff, useAuth, useSession } from '@admin/state/Session';
 
 const Components = lazy(() => import('@admin/pages/Components'));
@@ -58,6 +59,41 @@ function SettingsSync() {
   return null;
 }
 
+/**
+ * After logging in: the stores this person may see, and (if their role allows) the businesses and the stock.
+ * Pages wait for them, so nothing shows an empty store list for a moment.
+ */
+function StoresGate({ children }: { children: ReactNode }) {
+  const { replaceStores, replacePartners, replaceInventory } = useAdmin();
+  const { can } = useSession();
+  const failed = useFailure();
+  const owners = can('partners.view');
+  const stock = can('inventory.view');
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const load = useCallback(async () => {
+    setState('loading');
+    try {
+      const [stores, partners, rows] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : []]);
+      replaceStores(stores);
+      replacePartners(partners);
+      replaceInventory(toInventory(rows, stores));
+      setState('ready');
+    } catch (error) {
+      if (failed(error)) setState('error'); // '' = the login ended, the login page takes over
+    }
+  }, [owners, stock, failed, replaceStores, replacePartners, replaceInventory]);
+  useEffect(() => { void load(); }, [load]);
+  if (state === 'loading') return <PageLoader scope="page" label="Loading stores" />;
+  if (state === 'error') {
+    return (
+      <main id="main" className="mn-container py-16">
+        <EmptyState art={<Art name="load-error" />} title="We couldn’t load the stores" text="Check that the backend is running, then try again." actions={<Button variant="primary" size="lg" onClick={() => void load()}>Try again</Button>} />
+      </main>
+    );
+  }
+  return children;
+}
+
 /** One app for everyone. Who is logged in (from the API) decides what it shows. */
 function Pages() {
   const { status, me, check } = useAuth();
@@ -70,6 +106,7 @@ function Pages() {
   return (
     <SessionProvider user={user} role={role}>
       <SettingsSync />
+      <StoresGate>
       <Routes>
         <Route element={<AppFrame />}>
           <Route index element={<Home />} />
@@ -108,6 +145,7 @@ function Pages() {
           <Route path="*" element={<Screen title="Page not found"><NotFound /></Screen>} />
         </Route>
       </Routes>
+      </StoresGate>
     </SessionProvider>
   );
 }

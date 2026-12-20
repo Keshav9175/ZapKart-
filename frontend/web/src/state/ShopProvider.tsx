@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { getStoreStock } from '@/api/catalog';
+import { catalog } from '@/data/catalog';
 import { coupons, TODAY } from '@/data/offers';
-import { billRules, findCategory, findProduct, maxPerItem, places, storeFor, stores } from '@/data/shop';
+import { billRules, findCategory, findProduct, maxPerItem, noStore, places, storeFor, stores } from '@/data/shop';
 import { computeBill } from '@/zapkart/store/format';
 import { couponProblem, shownCoupons } from '@/zapkart/store/offers';
 import type { CartLine, DeliveryLocation, Pack, Product, StoreBranch } from '@/zapkart/store/types';
@@ -27,7 +29,24 @@ function startPlace(): DeliveryLocation {
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [location, setLocation] = useState<DeliveryLocation>(startPlace);
-  const [store, setStore] = useState<StoreBranch>(() => storeFor(location.pincode) ?? stores[0]);
+  const [store, setStore] = useState<StoreBranch>(() => storeFor(location.pincode) ?? stores[0] ?? noStore);
+  // "productSlug/packKey" → units, for the store it was loaded for. Numbers of another store are never used.
+  const [loaded, setLoaded] = useState<{ storeId: string; units: Map<string, number> } | null>(null);
+  const stock = loaded?.storeId === store.id ? loaded.units : null;
+
+  // The chosen store's stock: loaded when the store changes, and again when the shopper comes back to the tab.
+  useEffect(() => {
+    if (!store.id) return;
+    let live = true;
+    const load = () => getStoreStock(store.id).then(
+      ({ items }) => { if (live) setLoaded({ storeId: store.id, units: new Map(items.flatMap((i) => { const key = catalog.packs.get(i.packId); return key ? [[key, i.stock] as const] : []; })) }); },
+      () => { /* keep the last numbers; the server checks stock again at checkout */ },
+    );
+    void load();
+    const again = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', again);
+    return () => { live = false; document.removeEventListener('visibilitychange', again); };
+  }, [store.id]);
   const [code, setCoupon] = useState<string | null>(null);
   const coupon = coupons.find((c) => c.code === code);
   const [newShopper, setNewShopper] = useState<boolean>();
@@ -41,10 +60,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const inStore = useCallback(
     (product: Product): Product => {
       const late = changed.includes(product.id) ? LATE[product.id] : undefined;
-      if (store.unavailable.includes(product.id) || gone.includes(product.id) || (late && late.price === undefined)) return { ...product, packs: product.packs.map((p) => ({ ...p, stock: 0 })) };
-      return late ? { ...product, packs: product.packs.map((p) => ({ ...p, price: late.price! })) } : product;
+      if (!store.id || store.unavailable.includes(product.id) || gone.includes(product.id) || (late && late.price === undefined)) return { ...product, packs: product.packs.map((p) => ({ ...p, stock: 0 })) };
+      // A pack the store has no row for counts as sold out.
+      const counted = stock ? { ...product, packs: product.packs.map((p) => ({ ...p, stock: stock.get(`${product.id}/${p.id}`) ?? 0 })) } : product;
+      return late ? { ...counted, packs: counted.packs.map((p) => ({ ...p, price: late.price! })) } : counted;
     },
-    [store, changed, gone],
+    [store, changed, gone, stock],
   );
 
   const lines = useMemo<CartLine[]>(
