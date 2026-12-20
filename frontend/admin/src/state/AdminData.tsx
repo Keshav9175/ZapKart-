@@ -69,13 +69,18 @@ export interface AdminDataValue {
   putStock: (storeId: string, sku: string, record: StockRecord) => void;
   putHidden: (storeId: string, skus: string[], hidden: boolean) => void;
 
-  saveProduct: (product: CatalogProduct, by: string) => void;
-  setProductStatus: (ids: string[], status: CatalogProduct['status'], by: string) => void;
-  saveCategory: (category: Category, by: string) => void;
-  moveCategory: (id: string, step: -1 | 1) => void;
-  deleteCategory: (id: string, by: string) => void;
-  saveSubCategory: (sub: SubCategory, by: string) => void;
-  deleteSubCategory: (id: string, by: string) => void;
+  /* Products and categories come from the API too (StoresGate in App.tsx loads them). Pages send a change
+     to the API, then put the server's answer here. The server writes the activity log. */
+  replaceCatalog: (catalog: { products: CatalogProduct[]; categories: Category[]; subCategories: SubCategory[] }) => void;
+  /** Adds or replaces products (matched by slug). */
+  putProducts: (products: CatalogProduct[]) => void;
+  /** The full list, in the website's order. */
+  replaceCategories: (categories: Category[]) => void;
+  putCategory: (category: Category) => void;
+  removeCategory: (id: string) => void;
+  /** `before` = its name before a rename, so products in it show the new name. */
+  putSubCategory: (sub: SubCategory, beforeName?: string) => void;
+  removeSubCategory: (id: string) => void;
 
   saveStaff: (person: Staff, by: string) => void;
   saveRole: (role: Role, by: string) => void;
@@ -150,6 +155,24 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     skus.forEach((sku) => { if (shelf[sku]) shelf[sku] = { ...shelf[sku], hidden }; });
     return { ...inv, [storeId]: shelf };
   }), []);
+  const replaceCatalog = useCallback((c: { products: CatalogProduct[]; categories: Category[]; subCategories: SubCategory[] }) => {
+    setProducts(c.products);
+    setCategories(c.categories);
+    setSubCategories(c.subCategories);
+  }, []);
+  const putProducts = useCallback((list: CatalogProduct[]) => setProducts((now) => {
+    const fresh = list.filter((p) => !now.some((x) => x.id === p.id));
+    return [...fresh, ...now.map((x) => list.find((p) => p.id === x.id) ?? x)];
+  }), []);
+  const replaceCategories = useCallback((list: Category[]) => setCategories(list), []);
+  const putCategory = useCallback((category: Category) => setCategories((list) => (list.some((c) => c.id === category.id) ? list.map((c) => (c.id === category.id ? category : c)) : [...list, category])), []);
+  const removeCategory = useCallback((id: string) => setCategories((list) => list.filter((c) => c.id !== id)), []);
+  const putSubCategory = useCallback((sub: SubCategory, beforeName?: string) => {
+    setSubCategories((list) => (list.some((s) => s.id === sub.id) ? list.map((s) => (s.id === sub.id ? sub : s)) : [...list, sub]));
+    // Products keep the sub-category's name, so a rename reaches them here (the database links them by id)
+    if (beforeName && beforeName !== sub.name) setProducts((list) => list.map((p) => (p.subcategory === beforeName && sub.categoryIds.includes(p.categoryId) ? { ...p, subcategory: sub.name } : p)));
+  }, []);
+  const removeSubCategory = useCallback((id: string) => setSubCategories((list) => list.filter((s) => s.id !== id)), []);
   const [offers, setOffers] = useState(initialOffers);
   const [payouts, setPayouts] = useState(seedPay);
   const seq = useRef(0);
@@ -297,49 +320,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         log(by, `${did} (${id})`, 'payouts');
       },
 
-      saveProduct: (product, by) => {
-        const isNew = !products.some((p) => p.id === product.id);
-        setProducts((list) => (isNew ? [product, ...list] : upsert(list, product)));
-        // Every store gets an empty shelf for a new pack size
-        setInventory((inv) => Object.fromEntries(Object.entries(inv).map(([storeId, shelf]) => [storeId, {
-          ...Object.fromEntries(product.packs.map((k) => [`${product.id}/${k.id}`, { stock: 0, reorderAt: 5, hidden: false }])), ...shelf,
-        }])));
-        log(by, `${isNew ? 'Added' : 'Updated'} ${product.name}`, 'products');
-      },
-      setProductStatus: (ids, status, by) => {
-        setProducts((list) => list.map((p) => (ids.includes(p.id) ? { ...p, status } : p)));
-        const what = ids.length > 1 ? `${ids.length} products` : products.find((p) => p.id === ids[0])?.name ?? 'a product';
-        log(by, `${{ live: 'Put on sale', draft: 'Moved to draft', archived: 'Archived' }[status]}: ${what}`, 'products');
-      },
-      saveCategory: (category, by) => {
-        const isNew = !categories.some((c) => c.id === category.id);
-        setCategories((list) => (isNew ? [...list, category] : upsert(list, category)));
-        log(by, `${isNew ? 'Added' : 'Updated'} the category ${category.name}`, 'products');
-      },
-      moveCategory: (id, step) => setCategories((list) => {
-        const i = list.findIndex((c) => c.id === id);
-        const j = i + step;
-        if (i < 0 || j < 0 || j >= list.length) return list;
-        const next = [...list];
-        [next[i], next[j]] = [next[j], next[i]];
-        return next;
-      }),
-      deleteCategory: (id, by) => {
-        log(by, `Deleted the category ${categories.find((c) => c.id === id)?.name ?? id}`, 'products');
-        setCategories((list) => list.filter((c) => c.id !== id));
-      },
-      saveSubCategory: (sub, by) => {
-        const before = subCategories.find((s) => s.id === sub.id);
-        setSubCategories((list) => upsert(list, sub));
-        // Products follow when the name changes
-        if (before && before.name !== sub.name) setProducts((list) => list.map((p) => (p.subcategory === before.name && before.categoryIds.includes(p.categoryId) ? { ...p, subcategory: sub.name } : p)));
-        log(by, `${before ? 'Updated' : 'Added'} the sub-category ${sub.name}`, 'products');
-      },
-      deleteSubCategory: (id, by) => {
-        log(by, `Deleted the sub-category ${subCategories.find((s) => s.id === id)?.name ?? id}`, 'products');
-        setSubCategories((list) => list.filter((s) => s.id !== id));
-      },
-
       saveStaff: (person, by) => {
         const before = staff.find((s) => s.id === person.id);
         setStaff((list) => upsert(list, person));
@@ -368,8 +348,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         log(by, 'Changed platform settings', 'settings');
       },
       replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
+      replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory,
     };
-  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden]);
+  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
+    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory]);
 
   return <AdminDataCtx.Provider value={value}><NowCtx.Provider value={now}>{children}</NowCtx.Provider></AdminDataCtx.Provider>;
 }

@@ -27,9 +27,8 @@ export function useAlerts(): AlertItem[] {
   const { orders, inventory, products, staff, settings, customers, stores } = useAdmin();
   const tickets = useMyTickets();
   const now = useNow();
-  const { shownStores, can, screen } = useSession();
+  const { shownStores, can } = useSession();
   return useMemo(() => {
-    if (screen === 'empty') return [];
     const list: AlertItem[] = [];
     for (const store of shownStores) {
       const mine = orders.filter((o) => o.storeId === store.id);
@@ -46,7 +45,8 @@ export function useAlerts(): AlertItem[] {
       mine.filter((o) => o.payment.state === 'refund-requested' && !waitingFix(o) && !openTicketOf(tickets, o.id)).forEach((o) => list.push({ id: `refund-${o.id}`, icon: RotateCcw, tone: 'warning', text: `Refund asked for ${o.id}`, meta: customers.find((c) => c.id === o.customerId)?.name, at: o.events.at(-1)?.at ?? o.placedAt, to: `/orders/${o.id}`, needs: 'orders.refund' }));
       if (store.status === 'paused') list.push({ id: `paused-${store.id}`, icon: Store, tone: 'warning', text: `${store.name} is inactive`, meta: store.pauseReason, at: now - 28 * MINUTE, to: `/stores/${store.id}`, needs: 'stores.view' });
       if (!isRunning(store)) continue;
-      const gone = Object.entries(inventory[store.id] ?? {}).filter(([, r]) => stockLevel(r) === 'out').map(([sku]) => products.find((p) => p.id === sku.split('/')[0])?.name);
+      // Only products on sale count: drafts and archived ones are not sold
+      const gone = Object.entries(inventory[store.id] ?? {}).filter(([, r]) => stockLevel(r) === 'out').map(([sku]) => products.find((p) => p.id === sku.split('/')[0])).filter((p) => p?.status === 'live').map((p) => p!.name);
       if (gone.length) list.push({ id: `out-${store.id}-${gone.length}`, icon: gone.length > 3 ? PackageX : Warehouse, tone: 'danger', text: `${plural(gone.length, 'item')} out of stock${at}`, meta: [...new Set(gone)].slice(0, 3).join(', '), at: now - 34 * MINUTE, to: '/inventory?level=out', needs: 'inventory.view' });
     }
     const named = (id: string) => customers.find((c) => c.id === id)?.name;
@@ -63,7 +63,7 @@ export function useAlerts(): AlertItem[] {
     if (invited.length) list.push({ id: `invited-${invited.length}`, icon: UserPlus, tone: 'neutral', text: `${plural(invited.length, 'invite')} not accepted yet`, meta: invited.map((s) => s.name).join(', '), at: now - 60 * 20 * MINUTE, to: '/staff', needs: 'staff.manage' });
     const rank = { danger: 0, warning: 1, neutral: 2, primary: 2, success: 3, ai: 3 };
     return list.filter((a) => can(a.needs)).sort((a, b) => rank[a.tone ?? 'neutral'] - rank[b.tone ?? 'neutral'] || Number(b.id.startsWith('late')) - Number(a.id.startsWith('late')) || a.at - b.at);
-  }, [orders, inventory, products, staff, now, settings, customers, shownStores, can, screen, tickets, stores]);
+  }, [orders, inventory, products, staff, now, settings, customers, shownStores, can, tickets, stores]);
 }
 
 /** The bell in the top bar. */

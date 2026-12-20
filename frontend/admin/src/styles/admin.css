@@ -200,6 +200,14 @@
 .adm-pack > .mn-btn { margin-top: 26px; }
 .adm-photo { width: 100%; max-width: 200px; margin: 0 auto 16px; border-radius: var(--r-lg); }
 .adm-photo svg { width: 40px; height: 40px; }
+/* An uploaded photo with its Change / Remove buttons sitting on its top-right corner */
+.adm-photo-frame { position: relative; width: 100%; max-width: 200px; margin: 0 auto; }
+.adm-photo-frame .adm-photo { margin: 0; }
+.adm-photo-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+.adm-photo-actions .mn-btn { box-shadow: 0 1px 3px rgb(0 0 0 / .16); }
+/* "Photo not added": a little space from the drop area above it (product page) or the Name field below it (category form) */
+.adm-photo-problem { margin-top: 12px; }
+.adm-cat-photo + .adm-photo-problem { margin: -8px 0 20px; }
 
 /* Orders ------------------------------------------------------------------- */
 .adm-age { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-secondary); font-variant-numeric: tabular-nums; font-weight: var(--fw-regular); white-space: nowrap; }
@@ -382,16 +390,6 @@
   .adm-art-trend { stroke-dashoffset: 0; }
 }
 
-/* Prototype preview (not part of the product) ------------------------------ */
-.adm-proto-open.mn-btn { color: var(--fg-secondary); }
-@keyframes adm-in { from { opacity: 0; } }
-.adm-proto { position: fixed; right: 24px; top: 68px; z-index: 900; width: min(320px, calc(100vw - 32px)); padding: 12px 16px 16px; border-radius: var(--r-xl); background: var(--bg-raised); box-shadow: var(--sh-xl); border: 1px solid var(--border); animation: adm-in var(--dur) var(--ease-out); }
-.adm-proto header { display: flex; align-items: center; justify-content: space-between; }
-.adm-proto header strong { font-weight: var(--fw-semibold); }
-.adm-proto-label { margin: 12px 0 6px; color: var(--fg-secondary); }
-.adm-proto-person { display: flex; align-items: center; gap: 8px; }
-.adm-proto-person > :last-child { flex: 1; min-width: 0; }
-
 /* Component page ----------------------------------------------------------- */
 #root > .mn-page { height: auto; }
 .adm-part { margin-top: 32px; }
@@ -411,8 +409,6 @@
 @media (max-width: 640px) {
   .adm-page { padding: 12px max(0px, 16px - var(--scrollbar, 0px)) 16px 16px; }
   .adm-page:has(> .adm-list) { padding-bottom: 16px; }
-  .adm-proto-open.mn-btn > span { display: none; }
-  .adm-proto { right: 16px; }
   .adm-search { width: 32px; padding: 0; justify-content: center; }
   .adm-search span:nth-child(2) { display: none; }
   .adm-picker .mn-btn { max-width: 168px; }
@@ -431,7 +427,7 @@
   .adm-step-text strong { font-size: var(--fs-xs); line-height: 1rem; }
   .adm-steps li + li::before { right: calc(50% + 18px); left: calc(-50% + 18px); }
 }
-@media (prefers-reduced-motion: reduce) { .adm-proto, .adm-nav-tip { animation: none; } .adm-nav, .adm-nav * { transition: none !important; } .adm-stock-bar i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .adm-nav-tip { animation: none; } .adm-nav, .adm-nav * { transition: none !important; } .adm-stock-bar i { transition: none; } }
 
 /* Table rows are 40px: small image, name and size on one line, so about ten rows fit without scrolling */
 .adm-list--rows .mn-table td { height: 40px; padding-block: 4px; }

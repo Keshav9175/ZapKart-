@@ -5,7 +5,7 @@ import { Alert, Avatar, Button, Card, Chat, ChatDay, Checkbox, Composer, cx, Des
 import { OrderStatusTag, PaymentTag } from '@admin/components/Order';
 import { ApprovalAlert, FixRows } from '@admin/components/Refund';
 import { Screen } from '@admin/components/Screen';
-import { DetailSkeleton, NotFound } from '@admin/components/States';
+import { NotFound } from '@admin/components/States';
 import { ProductCell } from '@admin/components/Stock';
 import { ReplyTime, TicketRows, TicketStatusTag, useTicketActions } from '@admin/components/Ticket';
 import { useUnsavedPage } from '@admin/components/Unsaved';
@@ -118,14 +118,14 @@ export default function SupportTicket() {
 function TicketPage({ id }: { id: string }) {
   const { tickets, orders, customers, staff, stores } = useAdmin();
   const now = useNow();
-  const { inScope, can, role, screen } = useSession();
+  const { inScope, can, role } = useSession();
   const { panels, ask, may } = useTicketActions();
   const [draft, setDraft] = useState(blank);
   const { dialog } = useUnsavedPage(draft.reply.trim() !== '' || draft.note.trim() !== '' || draft.photos.length > 0);
   const ticket = tickets.find((t) => t.id === id);
   const back = { to: '/support', label: 'Support' };
   // Another store's ticket looks exactly like one that does not exist
-  if (!ticket || screen === 'empty' || (ticket.storeId ? !inScope(ticket.storeId) : role.scope !== 'all')) return <Screen title="Ticket not found" needs="tickets.view" back={back}><NotFound what="ticket" back="/support" backLabel="See all tickets" /></Screen>;
+  if (!ticket || (ticket.storeId ? !inScope(ticket.storeId) : role.scope !== 'all')) return <Screen title="Ticket not found" needs="tickets.view" back={back}><NotFound what="ticket" back="/support" backLabel="See all tickets" /></Screen>;
 
   const order = orders.find((o) => o.id === ticket.orderId);
   const customer = customers.find((c) => c.id === ticket.customerId);
@@ -139,7 +139,7 @@ function TicketPage({ id }: { id: string }) {
 
   return (
     <Screen
-      title={problemInfo[ticket.problem].label} badge={<><span className="adm-title-id u-num">{ticket.id}</span><TicketStatusTag status={ticket.status} /></>} needs="tickets.view" back={back} skeleton={<DetailSkeleton />}
+      title={problemInfo[ticket.problem].label} badge={<><span className="adm-title-id u-num">{ticket.id}</span><TicketStatusTag status={ticket.status} /></>} needs="tickets.view" back={back}
       actions={<>
         {m.store && <Button icon={Store} onClick={() => ask('store', ticket)}>Ask the store</Button>}
         {m.reply && <Button icon={CircleCheck} variant="primary" disabled={!m.solve} title={m.solve ? undefined : 'An admin has to answer the request first'} onClick={() => ask('solve', ticket)}>Mark as solved</Button>}

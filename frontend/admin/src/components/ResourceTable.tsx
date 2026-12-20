@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { BulkBar, Button, Chip, cx, MenuSelect, Pagination, SearchInput, Table, type TableColumn, type TableSort } from '@/zapkart';
-import { useSession } from '@admin/state/Session';
 import { LoadError, State, type StateProps } from './States';
 
 export interface ResourceColumn<T> extends TableColumn<T> {
@@ -62,7 +61,6 @@ const ALL = 'all';
 export function ResourceTable<T>({
   label, noun, rows: given, columns, rowKey, search, filters = [], defaultFilters = {}, defaultSort, onRowClick, rowClassName, bulkActions, tools, empty, render, wide, view, uses, source,
 }: ResourceTableProps<T>) {
-  const { screen } = useSession();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Record<string, string>>(defaultFilters);
   const [chosenSort, setSort] = useState<TableSort | null>();
@@ -72,9 +70,9 @@ export function ResourceTable<T>({
   const [shownView, setShownView] = useState(view);
   if (shownView !== view) { setShownView(view); setPage(1); setSelected([]); }
 
-  const rows = screen === 'empty' ? [] : given;
-  const loading = screen === 'loading' || !!source?.loading;
-  const failed = screen === 'error' || !!source?.failed;
+  const rows = given;
+  const loading = !!source?.loading;
+  const failed = !!source?.failed;
   const active = filters.filter((f) => (picked[f.id] ?? ALL) !== ALL);
 
   const found = useMemo(() => {

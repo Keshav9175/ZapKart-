@@ -28,21 +28,24 @@ export class ApiError extends Error {
 }
 
 interface Options {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** An object is sent as JSON. FormData (a file upload) is sent as it is. */
   body?: unknown;
 }
 
 export async function api<T>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
   let response: Response;
+  // For a file upload the browser writes the Content-Type itself (it includes the parts' boundary)
+  const isForm = body instanceof FormData;
   try {
     response = await fetch(API_URL + path, {
       method,
       credentials: 'include',
       headers: {
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     // fetch only throws when there is no answer at all: no internet, or the API is not running.

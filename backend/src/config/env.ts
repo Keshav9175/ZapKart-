@@ -14,6 +14,10 @@ export const envSchema = z.object({
     .transform((list) => list.split(',').map((url) => url.trim())),
   // The admin dashboard's address. Invite and password-reset emails link here.
   ADMIN_URL: z.url().default('http://localhost:5174'),
+  // This API's own address, as browsers reach it. Uploaded photos get addresses that start with it.
+  PUBLIC_API_URL: z.url().default('http://localhost:8080').transform((url) => url.replace(/\/+$/, '')),
+  // Where uploaded photos are kept on this computer (relative to the backend folder). Later: S3.
+  UPLOADS_DIR: z.string().min(1).default('uploads'),
   // gmail = really send emails. log = only print them in the terminal (for tests, so no real mail goes out).
   MAIL_DELIVERY: z.enum(['gmail', 'log']).default('gmail'),
   // The Gmail account that sends the login codes.

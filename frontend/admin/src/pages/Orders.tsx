@@ -8,7 +8,7 @@ import { ApprovalAlert, FixRows } from '@admin/components/Refund';
 import { TicketRows } from '@admin/components/Ticket';
 import { ResourceTable, type ResourceColumn } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
-import { DetailSkeleton, NotFound } from '@admin/components/States';
+import { NotFound } from '@admin/components/States';
 import { ProductCell } from '@admin/components/Stock';
 import { ago, timeOf } from '@admin/data/clock';
 import { flow, isActive, isLate, itemCount, lineInfo, orderTotal, statusInfo } from '@admin/data/rules';
@@ -80,11 +80,11 @@ export function OrderDetail() {
   const { id } = useParams();
   const { findOrder, customers, stores, products, settings, tickets } = useAdmin();
   const now = useNow();
-  const { inScope, can, screen } = useSession();
+  const { inScope, can } = useSession();
   const order = findOrder(id);
   const back = { to: '/orders', label: 'Orders' };
   // Another store's order looks exactly like an order that does not exist
-  if (!order || !inScope(order.storeId) || screen === 'empty') return <Screen title={can('orders.view') ? 'Order not found' : 'Order'} needs="orders.view" back={back}><NotFound what="order" back="/orders" backLabel="See all orders" /></Screen>;
+  if (!order || !inScope(order.storeId)) return <Screen title={can('orders.view') ? 'Order not found' : 'Order'} needs="orders.view" back={back}><NotFound what="order" back="/orders" backLabel="See all orders" /></Screen>;
   const customer = shopperOf(customers, order.customerId, order.storeId);
   const bill = orderTotal(order, products, settings);
   const store = stores.find((s) => s.id === order.storeId);
@@ -92,7 +92,7 @@ export function OrderDetail() {
   const about = can('tickets.view') ? tickets.filter((t) => t.orderId === order.id || t.id === order.replaces?.ticketId) : [];
   return (
     <Screen
-      title={order.id} badge={<><OrderStatusTag status={order.status} />{order.replaces && <ReplacementTag />}</>} needs="orders.view" back={back} skeleton={<DetailSkeleton />}
+      title={order.id} badge={<><OrderStatusTag status={order.status} />{order.replaces && <ReplacementTag />}</>} needs="orders.view" back={back}
       actions={<><OrderProblemButtons order={order} /><AdvanceButton order={order} variant="primary" /></>}
     >
       <div className="adm-stack">

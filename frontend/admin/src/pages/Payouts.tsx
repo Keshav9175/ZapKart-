@@ -6,7 +6,7 @@ import { PagedTable } from '@admin/components/PagedTable';
 import { MissingBankAlert, PayoutStatusTag, PayoutSum, usePayoutActions } from '@admin/components/Payout';
 import { ResourceTable } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
-import { DetailSkeleton, NotFound, type StateProps } from '@admin/components/States';
+import { NotFound, type StateProps } from '@admin/components/States';
 import { dayText } from '@admin/components/StoreFields';
 import { ago, dayOf } from '@admin/data/clock';
 import { money, weekText, type Payout, type PayoutStatus } from '@admin/data/payouts';
@@ -72,14 +72,14 @@ export function PayoutDetail() {
   const { id } = useParams();
   const all = usePayouts();
   const { stores } = useAdmin();
-  const { can, screen } = useSession();
+  const { can } = useSession();
   const now = useNow();
   const { dialogs, ask, can: may, ready, statement, owner } = usePayoutActions();
   const [list, setList] = useState('orders');
   const p = all.find((x) => x.id === id);
   const title = owner ? 'My payouts' : 'Payouts';
   const back = { to: '/payouts', label: title };
-  if (!p || screen === 'empty') return <Screen title="Payout not found" needs="payouts.view" back={back}><NotFound what="payout" back="/payouts" backLabel="See all payouts" /></Screen>;
+  if (!p) return <Screen title="Payout not found" needs="payouts.view" back={back}><NotFound what="payout" back="/payouts" backLabel="See all payouts" /></Screen>;
   const storeName = (x: string) => stores.find((s) => s.id === x)?.name ?? x;
   const many = p.stores.length > 1;
   const order = (x: string) => (can('orders.view') ? <Link className="u-num" to={`/orders/${x}`}>{x}</Link> : <span className="u-num">{x}</span>);
@@ -87,7 +87,7 @@ export function PayoutDetail() {
   const storeCol = many ? [{ key: 'store', header: 'Store', className: 'adm-hide-phone', render: (o: { storeId: string }) => storeName(o.storeId) }] : [];
   return (
     <Screen
-      title={owner ? weekText(p.week) : `${p.partner.name}, ${weekText(p.week)}`} badge={<PayoutStatusTag payout={p} />} needs="payouts.view" back={back} skeleton={<DetailSkeleton />}
+      title={owner ? weekText(p.week) : `${p.partner.name}, ${weekText(p.week)}`} badge={<PayoutStatusTag payout={p} />} needs="payouts.view" back={back}
       actions={<>
         <Button icon={Download} onClick={() => statement(p)}>Download statement</Button>
         {may.adjust(p) && <Button icon={Diff} onClick={() => ask('adjust', p)}>Add adjustment</Button>}

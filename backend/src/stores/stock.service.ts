@@ -32,6 +32,7 @@ export class StockService {
     return this.db('inventory as i')
       .join('product_packs as k', 'k.id', 'i.pack_id')
       .join('products as p', 'p.id', 'i.product_id')
+      .where('k.active', true) // sizes no longer sold keep their rows (past orders), but don't show
       .select('i.store_id', 'i.pack_id', 'i.product_id', 'p.slug', 'k.label', 'p.name', 'i.stock', 'i.reorder_at', 'i.hidden');
   }
 
@@ -63,7 +64,7 @@ export class StockService {
     if (!canSeeStore(viewer, storeId)) throw noStore();
     const store = await this.db('stores').where({ id: storeId }).first<{ name: string } | undefined>('name');
     if (!store) throw noStore();
-    const pack = await this.db('product_packs').where({ id: packId }).first<{ product_id: number } | undefined>('product_id');
+    const pack = await this.db('product_packs').where({ id: packId, active: true }).first<{ product_id: number } | undefined>('product_id');
     if (!pack) throw new NotFoundException({ code: 'NO_PACK', message: 'This pack does not exist.' });
 
     // A pack added after the store opened may have no row yet: start it at 0

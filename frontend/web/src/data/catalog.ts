@@ -17,6 +17,9 @@ const icons: Record<string, IconType> = {
   'soap-dispenser-droplet': SoapDispenserDroplet,
 };
 
+/** The icon for a name the database keeps ("milk"). Unknown or empty names get a box. */
+export const iconFor = (name: string | null | undefined): IconType => (name && icons[name]) || Package;
+
 /** Stock is per store: ShopProvider loads the chosen store's numbers. Until they arrive, a pack counts as in stock. */
 const UNTIL_STOCK_LOADS = 99;
 
@@ -30,7 +33,7 @@ const toCategory = (c: ApiCategory): Category => ({
   name: c.name,
   shortName: c.shortName ?? c.name,
   image: c.image ?? '',
-  icon: (c.icon && icons[c.icon]) || Package,
+  icon: iconFor(c.icon),
   tint: c.tint ?? 'oat',
   subcategories: c.subcategories,
 });

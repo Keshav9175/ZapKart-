@@ -9,7 +9,6 @@ import { useSession } from '@admin/state/Session';
 import { problemInfo } from '@admin/data/support';
 import { useMyTickets } from '@admin/state/tickets';
 import { AlertsBell } from './Alerts';
-import { PrototypePanel } from './PrototypePanel';
 import { StorePicker } from './StorePicker';
 
 /** Everything this person can jump to. Records they may not see never show up. */
@@ -51,7 +50,6 @@ export function TopBar() {
         }
         actions={
           <>
-            <PrototypePanel />
             <StorePicker />
             <AlertsBell />
             <Dropdown align="end" trigger={<Button variant="ghost" className="adm-me" aria-label={`Account: ${user.name}, ${role.name}`}><Avatar name={user.name} src={user.photo} size="sm" /><span className="adm-me-text"><strong>{user.name}</strong><span>{role.name}</span></span></Button>}>

@@ -661,6 +661,8 @@ svg.lucide, .mn-icon { width: 16px; height: 16px; flex: none; stroke-width: 1.85
 .mn-modal-title { font-size: var(--fs-h5); line-height: 1.5rem; font-weight: var(--fw-semibold); margin: 0; letter-spacing: var(--tracking-snug); }
 .mn-modal-desc { color: var(--fg-secondary); font-size: var(--fs-sm); line-height: 1.25rem; margin: 4px 0 0; }
 .mn-modal-body { padding: 16px 20px; overflow: auto; }
+/* A message with no body: keep the text off the footer's line (yes/no dialogs drop that line and need nothing) */
+.mn-modal-header + .mn-modal-footer:not([style]) { margin-top: 16px; }
 .mn-modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); }
 .mn-close { margin-left: auto; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--fg-tertiary); cursor: pointer; flex: none; }
 .mn-close:hover { background: var(--bg-hover); color: var(--fg); }

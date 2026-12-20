@@ -153,7 +153,7 @@ function RoleForm({ role, roles, staff }: { role?: RoleRow; roles: RoleRow[]; st
   const nav = visibleNavigation(d.permissions);
   return (
     <Screen
-      title={role?.name ?? 'Create role'} needs="roles.manage" back={{ to: '/settings/roles', label: 'Roles' }} skeleton={<DetailSkeleton />} badge={locked && <Badge icon={Lock}>Fixed</Badge>}
+      title={role?.name ?? 'Create role'} needs="roles.manage" back={{ to: '/settings/roles', label: 'Roles' }} badge={locked && <Badge icon={Lock}>Fixed</Badge>}
       actions={!locked && <>{role && !role.builtIn && <Button variant="danger-ghost" icon={Trash2} onClick={() => setAsk(true)}>Delete role</Button>}<Button variant="primary" loading={busy} onClick={() => save(false)}>{role ? 'Save role' : 'Create role'}</Button></>}
     >
       <div className="adm-two adm-two--side">
