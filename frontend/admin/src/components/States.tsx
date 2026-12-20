@@ -39,12 +39,12 @@ export function NotFound({ what = 'page', back = '/', backLabel = 'Go to home' }
   );
 }
 
-export function LoadError({ page, what = 'this page' }: { page?: boolean; what?: string }) {
+export function LoadError({ page, what = 'this page', onRetry }: { page?: boolean; what?: string; onRetry?: () => void }) {
   const { setScreen } = useSession();
   return (
     <State
       page={page} art="load-error" title={`We couldn’t load ${what}`} text="Check your internet and try again. Nothing you saved is lost."
-      actions={<Button variant="primary" icon={RefreshCw} onClick={() => setScreen('ready')}>Try again</Button>}
+      actions={<Button variant="primary" icon={RefreshCw} onClick={onRetry ?? (() => setScreen('ready'))}>Try again</Button>}
     />
   );
 }

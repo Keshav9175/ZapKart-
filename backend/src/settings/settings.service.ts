@@ -24,6 +24,52 @@ const columns: Record<keyof Settings, string> = {
 
 const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value);
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
+const minutes = (m: number) => (m >= 60 && m % 60 === 0 ? `${m / 60} ${m === 60 ? 'hour' : 'hours'}` : `${m} min`);
+
+/** Names the admin screens use, so the activity log reads like the screen. */
+const labels: Record<keyof Settings, string> = {
+  freeDeliveryFrom: 'free delivery from',
+  deliveryFee: 'delivery fee',
+  handlingFee: 'handling fee',
+  minimumOrder: 'smallest order',
+  maxPerItem: 'most of one item per order',
+  packWithin: 'pack within',
+  deliverWithin: 'late after',
+  cashOnDelivery: 'cash on delivery',
+  autoPause: 'making a store inactive when too many orders are waiting',
+  alerts: 'alerts',
+  replyTargets: 'reply times',
+  refundLimit: 'refund approval limit',
+  commission: 'commission from stores',
+};
+const alertNames: Record<string, string> = {
+  late: 'Tell store managers about late orders',
+  stock: 'Tell stock keepers when a product runs out',
+  refund: 'Tell support about refund requests',
+  dailyEmail: 'Email managers a daily summary at 7 am',
+};
+const replyNames: Record<string, string> = { moving: 'Order on its way', delivered: 'Order delivered', other: 'Everything else' };
+
+/** Plain-English log lines for one changed setting, e.g. "Changed delivery fee from ₹25 to ₹30". */
+function describe(key: keyof Settings, before: unknown, after: unknown): string[] {
+  const name = labels[key];
+  if (typeof after === 'boolean') return [`Turned ${after ? 'on' : 'off'} ${name}`];
+  if (key === 'alerts' || key === 'replyTargets') {
+    const was = (before ?? {}) as Record<string, unknown>;
+    const now = after as Record<string, unknown>;
+    return Object.keys(now)
+      .filter((k) => was[k] !== now[k])
+      .map((k) => (key === 'alerts'
+        ? `Turned ${now[k] ? 'on' : 'off'} the alert “${alertNames[k] ?? k}”`
+        : `Changed the reply time for “${replyNames[k] ?? k}” from ${minutes(Number(was[k]))} to ${minutes(Number(now[k]))}`));
+  }
+  const money = ['freeDeliveryFrom', 'deliveryFee', 'handlingFee', 'minimumOrder', 'refundLimit'].includes(key);
+  const show = (v: unknown) => (money ? rupees(v as number)
+    : key === 'packWithin' || key === 'deliverWithin' ? minutes(v as number)
+    : key === 'commission' ? `${v}%`
+    : String(v));
+  return [`Changed ${name} from ${show(before)} to ${show(after)}`];
+}
 
 /**
  * The one settings row. Read on almost every cart and order, so it is kept in memory
@@ -81,9 +127,7 @@ export class SettingsService {
     // One readable log line per changed setting.
     for (const key of Object.keys(changes) as (keyof Settings)[]) {
       if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
-      const money = ['freeDeliveryFrom', 'deliveryFee', 'handlingFee', 'minimumOrder', 'refundLimit'].includes(key);
-      const show = (v: unknown) => (money ? rupees(v as number) : typeof v === 'object' ? JSON.stringify(v) : String(v));
-      await this.activity.log({ by: by, area: 'settings', text: `Changed ${key} from ${show(before[key])} to ${show(after[key])}` });
+      for (const text of describe(key, before[key], after[key])) await this.activity.log({ by, area: 'settings', text });
     }
     return after;
   }

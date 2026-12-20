@@ -7,16 +7,6 @@ import type { HeroSlide } from '@/zapkart/store/Promo';
 import { discountPercent, isSoldOut, rupees } from '@/zapkart/store/format';
 import { catalog } from './catalog';
 
-/* -------------------------------------------------------------- Shop rules */
-
-export const billRules: BillRules = { freeDeliveryFrom: 199, deliveryFee: 25, handlingFee: 5 };
-
-/** Most units of one pack a customer can order at once. */
-export const maxPerItem = 10;
-
-/** Smallest order in rupees, before delivery and handling. */
-export const minOrder = 49;
-
 /* -------------------------------------------------------------- Categories */
 
 const photo = (name: string) => `images/products/${name}.webp`;
@@ -25,6 +15,15 @@ const cutout = (name: string) => `images/cutouts/${name}.webp`;
 
 // Categories and products come from the API now (see data/catalog.ts and main.tsx).
 if (!catalog.loaded) throw new Error('data/shop.ts was imported before the catalogue loaded. Import it only after loadCatalog().');
+
+/* Shop rules: set by the admin in Settings, loaded with the catalogue (GET /settings). */
+export const billRules: BillRules = catalog.rules.billRules;
+
+/** Most units of one pack a customer can order at once. */
+export const maxPerItem = catalog.rules.maxPerItem;
+
+/** Smallest order in rupees, before delivery and handling. */
+export const minOrder = catalog.rules.minOrder;
 
 export const categories: Category[] = catalog.categories;
 export const products: Product[] = catalog.products;

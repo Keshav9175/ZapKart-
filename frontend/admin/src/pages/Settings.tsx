@@ -8,6 +8,7 @@ import type { Permission } from '@admin/access/permissions';
 import { Screen } from '@admin/components/Screen';
 import type { PlatformSettings, Staff } from '@admin/data/types';
 import { accessChanged, RoleList, type AccessDraft } from './Roles';
+import { saveSettings, useTeam } from '@admin/api/access';
 import { useAdmin } from '@admin/state/AdminData';
 import { useAuth, useSession } from '@admin/state/Session';
 import { ApiError } from '@/api/client';
@@ -42,9 +43,12 @@ type Me = Pick<Staff, 'name' | 'phone' | 'photo'>;
 
 export function Settings() {
   const { section } = useParams();
-  const { settings, roles, saveSettings } = useAdmin();
+  const { settings, replaceSettings } = useAdmin();
   const { setMe: gotMe, logOut } = useAuth();
   const { user, role, myStores, can } = useSession();
+  // Roles from the API, only for people who may change them
+  const team = useTeam(can('roles.manage'));
+  const roles = team.roles;
   const { toast } = useToast();
   // Edits live here, so moving between sections never loses them
   const [edit, setEdit] = useState<Partial<PlatformSettings>>({});
@@ -119,9 +123,13 @@ export function Settings() {
       } finally { setBusy(false); }
     } else {
       // Only this section is saved. Edits waiting in other sections stay as they are
-      saveSettings({ ...settings, ...Object.fromEntries((current.keys ?? []).map((k) => [k, d[k]])) }, user.name);
-      toast({ title: `${current.label} saved` });
-      undo();
+      setBusy(true); setSaveError('');
+      try {
+        const next = { ...settings, ...Object.fromEntries((current.keys ?? []).map((k) => [k, d[k]])) };
+        replaceSettings(await saveSettings(next, settings)); // the server's answer becomes the new values
+        toast({ title: `${current.label} saved`, text: 'Every store uses the new values now.' });
+        undo();
+      } catch (error) { failed(error); } finally { setBusy(false); }
     }
   };
 
@@ -183,7 +191,7 @@ export function Settings() {
             );
           })}
         </nav>
-        {current.id === 'roles' ? <div className="adm-settings-main"><RoleList draft={access} setDraft={setAccess} /></div> : <form noValidate onSubmit={submit}>
+        {current.id === 'roles' ? <div className="adm-settings-main"><RoleList draft={access} setDraft={setAccess} team={team} /></div> : <form noValidate onSubmit={submit}>
           <Card
             as="section" title={current.label} titleAs="h2"
             footer={<div className="adm-settings-foot"><Button disabled={!changed} onClick={undo}>Discard</Button><Button type="submit" variant="primary" loading={busy} disabled={!changed || wrong}>Save</Button></div>}

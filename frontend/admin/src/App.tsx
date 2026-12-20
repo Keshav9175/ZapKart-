@@ -1,4 +1,4 @@
-import { lazy, useMemo } from 'react';
+import { lazy, useEffect, useMemo } from 'react';
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router';
 import { Art, Button, EmptyState, PageLoader, ZapKartProvider } from '@/zapkart';
 import { AppFrame } from '@admin/components/AppFrame';
@@ -22,8 +22,9 @@ import Products, { ProductEdit } from '@admin/pages/Products';
 import { RoleEdit } from '@admin/pages/Roles';
 import { Settings } from '@admin/pages/Settings';
 import Stores, { StoreDetail } from '@admin/pages/Stores';
-import { AdminDataProvider } from '@admin/state/AdminData';
-import { AuthProvider, SessionProvider, toRole, toStaff, useAuth } from '@admin/state/Session';
+import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
+import { getPublicSettings, getSettings } from '@admin/api/access';
+import { AuthProvider, SessionProvider, toRole, toStaff, useAuth, useSession } from '@admin/state/Session';
 
 const Components = lazy(() => import('@admin/pages/Components'));
 
@@ -41,6 +42,22 @@ function CantReach({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/**
+ * After logging in: fees and order rules from the API replace the sample values, so every
+ * screen that works out a bill uses the real ones. Managers get every setting, others the public ones.
+ */
+function SettingsSync() {
+  const { replaceSettings } = useAdmin();
+  const { can } = useSession();
+  const all = can('settings.manage');
+  useEffect(() => {
+    let live = true;
+    (all ? getSettings() : getPublicSettings()).then((s) => { if (live) replaceSettings(s); }).catch(() => undefined); // sample values stay if it fails
+    return () => { live = false; };
+  }, [all, replaceSettings]);
+  return null;
+}
+
 /** One app for everyone. Who is logged in (from the API) decides what it shows. */
 function Pages() {
   const { status, me, check } = useAuth();
@@ -52,6 +69,7 @@ function Pages() {
   if (!user || !role) return <Login />;
   return (
     <SessionProvider user={user} role={role}>
+      <SettingsSync />
       <Routes>
         <Route element={<AppFrame />}>
           <Route index element={<Home />} />
