@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { BriefcaseBusiness, Clock3, MapPin, Pause, Play, UserRound } from 'lucide-react';
 import { Badge, Button, MetaRow, rupees, Status, useToast } from '@/zapkart';
 import { clockTime, isRunning, storeStatusInfo } from '@admin/data/rules';
 import type { StoreRecord } from '@admin/data/types';
 import { useStoreNumbers } from '@admin/state/metrics';
+import { setStoreStatus, type StoreAction } from '@admin/api/stores';
+import { useFailure } from '@admin/api/access';
 import { useAdmin } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 import { ReasonDialog } from './Dialogs';
@@ -14,31 +16,49 @@ export function StoreStatusTag({ store }: { store: StoreRecord }) {
   return <Status tone={info.tone}>{info.label}</Status>;
 }
 
+/**
+ * Changes a store's status through the API (open, pause, archive, restore).
+ * The screen changes only after the server says yes; a refusal shows as a red toast.
+ */
+export function useStoreStatus() {
+  const { putStore } = useAdmin();
+  const { toast } = useToast();
+  const failed = useFailure();
+  return useCallback(async (store: StoreRecord, action: StoreAction, reason?: string): Promise<StoreRecord | null> => {
+    if (!store.dbId) return null;
+    try {
+      const next = await setStoreStatus(store.dbId, action, reason);
+      putStore(next);
+      return next;
+    } catch (e) {
+      const message = failed(e);
+      if (message) toast({ title: `Couldn’t change ${store.name}`, text: message, tone: 'danger' });
+      return null;
+    }
+  }, [putStore, toast, failed]);
+}
+
 export function PauseDialog({ store, open, onClose }: { store: StoreRecord; open: boolean; onClose: () => void }) {
-  const { setStoreStatus } = useAdmin();
-  const { user } = useSession();
+  const change = useStoreStatus();
   const { toast } = useToast();
   return (
     <ReasonDialog
       open={open} onClose={onClose} icon={Pause} danger={false} title={`Make ${store.name} inactive?`} label="Why is it inactive?" confirm="Make inactive"
       text="Shoppers near this store can’t place new orders until you make it active. Orders already placed still need to be packed."
       reasons={['Too many orders', 'Not enough staff', 'Power cut', 'Heavy rain']}
-      onConfirm={(r) => { setStoreStatus(store.id, 'paused', user.name, r); toast({ title: `${store.name} is inactive`, text: r, tone: 'info' }); }}
+      onConfirm={(r) => { void change(store, 'pause', r).then((ok) => ok && toast({ title: `${store.name} is inactive`, text: r, tone: 'info' })); }}
     />
   );
 }
 
 /** Pause or resume new orders for one store. */
 export function StoreSwitch({ store, size }: { store: StoreRecord; size?: 'sm' | 'md' }) {
-  const { setStoreStatus } = useAdmin();
-  const { user, can } = useSession();
+  const change = useStoreStatus();
+  const { can } = useSession();
   const { toast } = useToast();
   const [ask, setAsk] = useState(false);
   if (!can('stores.open') || !isRunning(store)) return null;
-  const resume = () => {
-    setStoreStatus(store.id, 'open', user.name);
-    toast({ title: `${store.name} is active` });
-  };
+  const resume = () => { void change(store, 'open').then((ok) => ok && toast({ title: `${store.name} is active` })); };
   return (
     <>
       {store.status === 'open'

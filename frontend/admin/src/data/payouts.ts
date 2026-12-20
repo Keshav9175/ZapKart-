@@ -42,7 +42,7 @@ export const money = (n: number) => (n < 0 ? `−${rupees(-n)}` : rupees(n || 0)
 export const signed = (n: number) => (n > 0 ? `+${rupees(n)}` : money(n));
 
 /** What has to be filled in before money can be sent. */
-export const bankMissing = (p: Partner) => [!p.bank.holder && 'name on the account', !p.bank.account && 'account number', !p.bank.ifsc && 'IFSC', !p.files.cheque && 'cancelled cheque'].filter((x): x is string => !!x);
+export const bankMissing = (p: Partner) => [!p.bank.holder && 'name on the account', !p.bank.account && 'account number', !p.bank.ifsc && 'IFSC'].filter((x): x is string => !!x);
 
 export const rateOf = (p: Partner, s: PlatformSettings) => p.commission ?? s.commission;
 

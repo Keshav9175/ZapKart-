@@ -1,7 +1,7 @@
 import { Apple, Candy, Coffee, Croissant, Milk, Package, Popcorn, SoapDispenserDroplet, Soup, SprayCan, Wheat } from 'lucide-react';
-import { getCatalog, getShopRules, type ApiCategory, type ApiProduct } from '@/api/catalog';
+import { getCatalog, getShopRules, getStores, type ApiCategory, type ApiProduct, type ApiStore } from '@/api/catalog';
 import type { IconType } from '@/zapkart/core/types';
-import type { BillRules, Category, Product } from '@/zapkart/store/types';
+import type { BillRules, Category, Product, StoreBranch } from '@/zapkart/store/types';
 
 /** The database keeps an icon's name ("milk"). These are the icons it can name. Unknown names get a box. */
 const icons: Record<string, IconType> = {
@@ -17,8 +17,8 @@ const icons: Record<string, IconType> = {
   'soap-dispenser-droplet': SoapDispenserDroplet,
 };
 
-/** Stock is per store and comes with the stores. Until then every pack counts as in stock. */
-const IN_STOCK_FOR_NOW = 99;
+/** Stock is per store: ShopProvider loads the chosen store's numbers. Until they arrive, a pack counts as in stock. */
+const UNTIL_STOCK_LOADS = 99;
 
 /** "1 kg" → "1-kg". The design's sample orders name packs this way. Orders will switch to the database id. */
 const packKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -53,12 +53,23 @@ const toProduct = (p: ApiProduct): Product => ({
     unit: k.unit,
     price: k.price / 100, // paise → rupees, because the website shows rupees everywhere
     mrp: k.mrp / 100,
-    stock: IN_STOCK_FOR_NOW,
+    stock: UNTIL_STOCK_LOADS,
   })),
   // The product page loads these itself (from MongoDB), only when it opens.
   description: '',
   highlights: [],
   facts: [],
+});
+
+/** "06:00" → "6 am", "18:30" → "6:30 pm": how the website shows when a closed store opens. */
+const clock = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  const hour = h % 12 || 12;
+  return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
+};
+
+const toStore = (s: ApiStore): StoreBranch => ({
+  id: s.id, name: s.name, pincodes: s.pincodes, etaMinutes: s.etaMinutes, open: s.open, opensAt: clock(s.opensAt), unavailable: s.unavailable,
 });
 
 /** Fees and order rules, in rupees like the rest of the website. */
@@ -74,13 +85,18 @@ export const catalog = {
   categories: [] as Category[],
   products: [] as Product[],
   rules: { billRules: { freeDeliveryFrom: 0, deliveryFee: 0, handlingFee: 0 }, minOrder: 0, maxPerItem: 1 } as ShopRules,
+  stores: [] as StoreBranch[],
+  /** Database pack id → "productSlug/packKey", the way the website names a pack. Turns stock rows into packs. */
+  packs: new Map<number, string>(),
 };
 
 export async function loadCatalog() {
-  // Both at the same time: products, and the fees and rules the admin set in Settings
-  const [data, rules] = await Promise.all([getCatalog(), getShopRules()]);
+  // All at the same time: products, the fees and rules the admin set in Settings, and the stores
+  const [data, rules, stores] = await Promise.all([getCatalog(), getShopRules(), getStores()]);
   catalog.categories = data.categories.map(toCategory);
   catalog.products = data.products.map(toProduct);
+  catalog.packs = new Map(data.products.flatMap((p) => p.packs.map((k) => [k.id, `${p.id}/${packKey(k.label)}`] as const)));
+  catalog.stores = stores.map(toStore);
   catalog.rules = {
     billRules: { freeDeliveryFrom: rules.freeDeliveryFrom / 100, deliveryFee: rules.deliveryFee / 100, handlingFee: rules.handlingFee / 100 },
     minOrder: rules.minimumOrder / 100,

@@ -50,19 +50,17 @@ export function paperErrors(d: Partner, today: string): Errors {
   if (!/^\d{14}$/.test(d.fssai)) e.fssai = 'A food licence number has 14 digits.';
   if (!d.fssaiTill) e.fssaiTill = 'Choose the date.';
   else if (d.fssaiTill < today) e.fssaiTill = 'This licence has ended. Ask for a new one.';
-  if (!d.files.gst) e.gstFile = 'Add the file.';
-  if (!d.files.pan) e.panFile = 'Add the file.';
-  if (!d.files.fssai) e.fssaiFile = 'Add the file.';
   return e;
 }
 
-export function bankErrors(d: Partner, again: string): Errors {
+/** `keepSaved`: a business that already has an account on file may leave the number empty to keep it. */
+export function bankErrors(d: Partner, again: string, keepSaved = false): Errors {
   const e: Errors = {};
   if (!d.bank.holder.trim()) e.holder = 'Write the name on the account.';
-  if (!/^\d{9,18}$/.test(d.bank.account)) e.account = 'An account number has 9 to 18 digits.';
+  if (keepSaved && !d.bank.account && !again) { /* keeps the saved number */ }
+  else if (!/^\d{9,18}$/.test(d.bank.account)) e.account = 'An account number has 9 to 18 digits.';
   else if (again !== d.bank.account) e.again = 'The two account numbers are different.';
   if (!/^[A-Z]{4}0[A-Z\d]{6}$/.test(d.bank.ifsc)) e.ifsc = 'Check the IFSC. It looks like HDFC0001234.';
-  if (!d.files.cheque) e.chequeFile = 'Add the file.';
   return e;
 }
 
@@ -73,6 +71,7 @@ export function storeErrors(d: StoreRecord, stores: StoreRecord[]): Errors {
   if (!d.name.trim()) e.name = 'Write the store name.';
   else if (others.some((s) => s.name.toLowerCase() === d.name.trim().toLowerCase())) e.name = 'A store with this name already exists.';
   if (!d.phone.trim()) e.phone = 'Write the store’s phone number.';
+  else if (!/^\d{10,12}$/.test(d.phone.replace(/\s/g, ''))) e.phone = 'Write a phone number with 10 to 12 digits.';
   const a = d.address;
   if (!a.building.trim()) e.building = 'Write the shop number or building.';
   if (!a.street.trim()) e.street = 'Write the street or road.';
@@ -80,7 +79,6 @@ export function storeErrors(d: StoreRecord, stores: StoreRecord[]): Errors {
   if (!/^[1-9]\d{5}$/.test(a.pin)) e.pin = 'A PIN code has 6 digits.';
   if (!a.city.trim()) e.city = 'Write the city.';
   if (!a.state) e.state = 'Choose the state.';
-  if (!d.id && !d.proof) e.proof = 'Add the file.';
   if (d.closesAt <= d.opensAt) e.hours = 'Closing time must be after opening time.';
   if (d.pincodes.length === 0) e.pins = 'Add at least one PIN code.';
   else if (taken) e.pins = `${taken.name} already delivers to one of these PIN codes.`;

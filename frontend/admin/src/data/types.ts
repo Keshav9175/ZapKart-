@@ -7,7 +7,12 @@ export type PartnerStatus = 'active' | 'invited';
 
 /** A business that sells through ZapKart. It owns one or more stores. */
 export interface Partner {
+  /** Short name, "fresh-basket". */
   id: string;
+  /** The id in the database (API). */
+  dbId?: number;
+  /** The owner's admin login. none: not made yet (sample businesses). */
+  login?: 'none' | 'invited' | 'active' | 'off';
   /** Business name. */
   name: string;
   /** "Sole owner", "Private limited". */
@@ -21,6 +26,7 @@ export interface Partner {
   /** Food licence number and the day it ends, "2027-06-30". */
   fssai: string;
   fssaiTill: string;
+  /** From the API, account is only the last 4 digits: the full number never leaves the server. */
   bank: { holder: string; account: string; ifsc: string };
   /** File names of the papers they gave. */
   files: { gst?: string; pan?: string; fssai?: string; cheque?: string };
@@ -45,7 +51,10 @@ export interface StoreAddress {
 }
 
 export interface StoreRecord {
+  /** Short name, "indiranagar". */
   id: string;
+  /** The id in the database (API). */
+  dbId?: number;
   /** The business that owns it. */
   partnerId: string;
   /** Area name: "Indiranagar". */
@@ -204,6 +213,8 @@ export interface Ticket {
 /* --------------------------------------------------------------- Inventory */
 
 export interface StockRecord {
+  /** The pack's id in the database (API). */
+  packId?: number;
   stock: number;
   /** Refill when stock is at or below this. */
   reorderAt: number;

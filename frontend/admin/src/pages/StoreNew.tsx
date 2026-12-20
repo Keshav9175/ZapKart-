@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Mail } from 'lucide-react';
 import { Alert, Button, ButtonLink, Checkbox, DescriptionList, Field, FormWizard, RadioGroup, Select } from '@/zapkart';
@@ -7,16 +7,24 @@ import { State } from '@admin/components/States';
 import { BankFields, BusinessFields, dayKey, dayText, PaperFields, StoreFields } from '@admin/components/StoreFields';
 import { differs, useUnsavedPage } from '@admin/components/Unsaved';
 import { addressText } from '@admin/data/address';
-import { START } from '@admin/data/clock';
+import { createPartner, createStore, listStock, partnerBody, storeBody, toInventory } from '@admin/api/stores';
+import { useFailure } from '@admin/api/access';
 import { clockTime } from '@admin/data/rules';
-import { bankErrors, businessErrors, makeId, maskAccount, newOwner, newStore, paperErrors, storeErrors, type Errors } from '@admin/data/storeForm';
+import { bankErrors, businessErrors, maskAccount, newOwner, newStore, paperErrors, storeErrors, type Errors } from '@admin/data/storeForm';
+import type { Partner } from '@admin/data/types';
 import { useAdmin } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 
 /** Bring a store on board: who owns it, their papers and bank, then the store. The owner gets a login by email. */
 export default function StoreNew() {
-  const { partners, stores, staff, savePartner, saveStore, saveStaff } = useAdmin();
-  const { user, can } = useSession();
+  const { partners, stores, putPartner, putStore, replaceInventory } = useAdmin();
+  const { can } = useSession();
+  const failed = useFailure();
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
+  const busy = useRef(false);
+  /** The new business, once the server saved it. A retry after a failed store save uses it instead of adding it again. */
+  const savedBusiness = useRef<Partner | null>(null);
   const go = useNavigate();
   const mayAdd = can('partners.manage');
   const [start] = useState(() => ({ who: mayAdd ? 'new' : 'known', known: '', owner: newOwner(), again: '', store: newStore() }));
@@ -30,16 +38,42 @@ export default function StoreNew() {
   const owner = fresh ? d.owner : partners.find((p) => p.id === d.known);
   const check = (e: Errors) => { setErrors(e); return Object.keys(e).length ? 'Check the fields marked in red.' : null; };
 
-  const finish = () => {
-    if (!owner) return;
-    const id = makeId(d.store.name, stores);
-    const name = d.store.name.trim();
-    const partnerId = fresh ? makeId(owner.name, partners) : owner.id;
-    if (fresh) savePartner({ ...owner, id: partnerId, name: owner.name.trim(), owner: owner.owner.trim() }, user.name);
-    saveStore({ ...d.store, id, name, partnerId }, user.name);
-    const account = staff.find((s) => s.roleId === 'store-owner' && s.email === owner.email);
-    saveStaff(account ? { ...account, storeIds: [...account.storeIds, id] } : { id: `so-${partnerId}`, name: owner.owner.trim(), email: owner.email, phone: owner.phone, roleId: 'store-owner', storeIds: [id], status: 'invited', lastSeen: 'Invited today' }, user.name);
-    setMade({ id, text: account ? `${owner.owner} sees it with their usual login. Next, add a team and stock.` : `We sent a login to ${owner.email}. Next, add a team and stock.` });
+  /**
+   * 1. A new business is saved first (the server also makes the owner's login and emails it).
+   * 2. Then the store, which starts "setting up" with an empty shelf for every product.
+   * If step 2 fails, the business is already saved and kept in savedBusiness, so trying again doesn't add it twice.
+   * (The form itself stays the same: changing "who" here would remove steps while the wizard is on the last one.)
+   */
+  const finish = async () => {
+    if (!owner || busy.current) return;
+    busy.current = true; setSaving(true); setProblem('');
+    let business = owner;
+    let mailed: boolean | null = null;
+    try {
+      if (fresh && savedBusiness.current) {
+        business = savedBusiness.current; mailed = true;
+      } else if (fresh) {
+        const made = await createPartner(partnerBody(owner));
+        business = made.partner; mailed = made.inviteSent;
+        savedBusiness.current = business;
+        putPartner(business);
+      }
+      if (!business.dbId) throw new Error('This business has no record yet. Reload the page and try again.');
+      const store = await createStore(business.dbId, storeBody(d.store));
+      putStore(store);
+      try { replaceInventory(toInventory(await listStock(), [...stores, store])); } catch { /* the shelf shows after a reload */ }
+      setMade({
+        id: store.id,
+        text: mailed === null ? `${business.owner} sees it with their usual login. Next, add a team and stock.`
+          : mailed ? `We sent a login to ${business.email}. Next, add a team and stock.`
+          : `The login for ${business.email} is made, but the email didn’t go. Send it again from the store page. Next, add a team and stock.`,
+      });
+    } catch (e) {
+      const message = failed(e);
+      if (message) setProblem(business !== owner ? `${business.name} is saved, but the store isn’t: ${message}` : message);
+    } finally {
+      busy.current = false; setSaving(false);
+    }
   };
 
   const back = { to: '/stores', label: 'Stores' };
@@ -54,8 +88,10 @@ export default function StoreNew() {
   return (
     <Screen title="Add store" needs="stores.create" back={back} width="narrow">
       {dialog}
-      <div className="mn-card adm-wizard">
-        <FormWizard finishLabel={fresh ? 'Add store and send login' : 'Add store'} onFinish={finish} steps={[
+      {problem && <Alert tone="danger" title="Couldn’t add the store" text={problem} />}
+      {saving && <Alert tone="info" title="Adding the store…" text="This takes a moment." />}
+      <div className="mn-card adm-wizard" aria-busy={saving}>
+        <FormWizard finishLabel={fresh ? 'Add store and send login' : 'Add store'} onFinish={() => void finish()} steps={[
           {
             title: 'Owner', validate: () => (fresh ? check(businessErrors(d.owner, partners)) : check(owner ? {} : { known: 'Choose a business.' })), content: (
               <div className="adm-stack">
@@ -66,14 +102,14 @@ export default function StoreNew() {
             ),
           },
           ...(fresh ? [
-            { title: 'Documents', validate: () => check(paperErrors(d.owner, dayKey(new Date(START)))), content: <PaperFields value={d.owner} errors={errors} onChange={(next) => set({ owner: next })} /> },
+            { title: 'Documents', validate: () => check(paperErrors(d.owner, dayKey(new Date()))), content: <PaperFields value={d.owner} errors={errors} onChange={(next) => set({ owner: next })} /> },
             { title: 'Bank', validate: () => check(bankErrors(d.owner, d.again)), content: <BankFields value={d.owner} errors={errors} onChange={(next) => set({ owner: next })} again={d.again} onAgain={(again) => set({ again })} /> },
           ] : []),
           { title: 'Store', validate: () => check(storeErrors(s, stores)), content: <StoreFields value={s} errors={errors} onChange={(store) => set({ store })} /> },
           {
             title: 'Review', validate: () => (fresh && !agreed ? 'The owner has to agree to the seller terms first.' : null), content: owner && (
               <div className="adm-stack">
-                {fresh ? <Alert tone="neutral" icon={Mail} title={`A login goes to ${owner.email}`} text="The email has a link to set their own password. The link works for 3 days." />
+                {fresh ? <Alert tone="neutral" icon={Mail} title={`A login goes to ${owner.email}`} text="The email has a link to set their own password. The link works for 7 days." />
                   : <Alert tone="neutral" icon={Mail} title={`${owner.owner} keeps the same login`} text="The new store shows up in their account." />}
                 <h4 className="adm-sub">Owner</h4>
                 <DescriptionList items={[

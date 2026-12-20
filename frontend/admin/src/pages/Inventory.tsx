@@ -9,6 +9,8 @@ import { Screen } from '@admin/components/Screen';
 import { ProductCell, StockDialog, StockLevel, StockTag, type StockTarget } from '@admin/components/Stock';
 import { isRunning, stockLevel } from '@admin/data/rules';
 import type { StockRecord } from '@admin/data/types';
+import { hideStock } from '@admin/api/stores';
+import { useFailure } from '@admin/api/access';
 import { useAdmin } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 
@@ -24,8 +26,9 @@ const rowOf = (row: Row) => {
 };
 
 export default function Inventory() {
-  const { inventory, products, categories, stores, setHidden } = useAdmin();
-  const { shownStores, can, user } = useSession();
+  const { inventory, products, categories, stores, putHidden } = useAdmin();
+  const { shownStores, can } = useSession();
+  const failed = useFailure();
   const { toast } = useToast();
   const [params, setParams] = useSearchParams();
   const level = params.get('level') ?? 'all';
@@ -45,9 +48,20 @@ export default function Inventory() {
   const at = (l: string) => (l === 'all' ? rows : rows.filter((r) => stockLevel(r.record) === l));
   const skusAt = new Set(at(level).map((r) => r.sku));
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? '';
-  const hide = (list: Row[], hidden: boolean) => {
-    for (const s of live) { const skus = list.filter((r) => r.storeId === s.id).map((r) => r.sku); if (skus.length) setHidden(s.id, skus, hidden, user.name); }
-    toast({ title: hidden ? `${plural(list.length, 'item')} hidden from shoppers` : `Shoppers can buy ${plural(list.length, 'item')} again` });
+  // One request per store. Each store's rows change on screen only after the server said yes.
+  const hide = async (list: Row[], hidden: boolean) => {
+    try {
+      for (const s of live) {
+        const mine = list.filter((r) => r.storeId === s.id && r.record.packId != null);
+        if (!mine.length || !s.dbId) continue;
+        await hideStock(s.dbId, mine.map((r) => r.record.packId!), hidden);
+        putHidden(s.id, mine.map((r) => r.sku), hidden);
+      }
+      toast({ title: hidden ? `${plural(list.length, 'item')} hidden from shoppers` : `Shoppers can buy ${plural(list.length, 'item')} again` });
+    } catch (e) {
+      const message = failed(e);
+      if (message) toast({ title: hidden ? 'Couldn’t hide them' : 'Couldn’t show them', text: message, tone: 'danger' });
+    }
   };
 
   const columns: ResourceColumn<Row>[] = [
@@ -62,7 +76,7 @@ export default function Inventory() {
           {can('inventory.adjust') && <Button size="sm" onClick={() => setTarget(r)}>Update</Button>}
           {can('inventory.hide') && (
             <RowMenu label={`More for ${r.product.name}`}>
-              {r.record.hidden ? <MenuItem icon={Eye} onClick={() => hide([r], false)}>Show to shoppers</MenuItem> : <MenuItem icon={EyeOff} onClick={() => setHiding({ list: [r] })}>Hide from shoppers</MenuItem>}
+              {r.record.hidden ? <MenuItem icon={Eye} onClick={() => void hide([r], false)}>Show to shoppers</MenuItem> : <MenuItem icon={EyeOff} onClick={() => setHiding({ list: [r] })}>Hide from shoppers</MenuItem>}
             </RowMenu>
           )}
         </span>
@@ -72,7 +86,7 @@ export default function Inventory() {
 
   const bulk = (pick: (keys: string[]) => Row[]) => (can('inventory.hide') ? (keys: string[], clear: () => void) => {
     const list = pick(keys);
-    return <><Button size="sm" variant="ghost" icon={EyeOff} onClick={() => setHiding({ list, clear })}>Hide</Button><Button size="sm" variant="ghost" icon={Eye} onClick={() => { hide(list, false); clear(); }}>Show</Button></>;
+    return <><Button size="sm" variant="ghost" icon={EyeOff} onClick={() => setHiding({ list, clear })}>Hide</Button><Button size="sm" variant="ghost" icon={Eye} onClick={() => { void hide(list, false); clear(); }}>Show</Button></>;
   } : undefined);
   const search = { placeholder: 'Search products', text: (r: { product: Row['product'] }) => `${r.product.name} ${r.product.brand ?? ''} ${r.product.keywords?.join(' ') ?? ''}` };
   const categoryFilter = { id: 'category', label: 'Category', options: categories.map((c) => ({ value: c.id, label: c.name })), test: (r: { product: Row['product'] }, v: string) => r.product.categoryId === v };
@@ -108,7 +122,7 @@ export default function Inventory() {
         open={!!hiding} onClose={() => setHiding(null)} icon={EyeOff} danger={false} cancel="Go back" confirm="Hide from shoppers"
         title={hiding?.list.length === 1 ? `Hide ${hiding.list[0].product.name} ${hiding.list[0].pack.label}?` : `Hide ${plural(hiding?.list.length ?? 0, 'item')}?`}
         text={`Shoppers of ${new Set(hiding?.list.map((r) => r.storeId)).size === 1 ? storeName(hiding?.list[0].storeId ?? '') : 'these stores'} can’t buy ${hiding?.list.length === 1 ? 'it' : 'them'} until you show ${hiding?.list.length === 1 ? 'it' : 'them'} again.`}
-        onConfirm={() => { if (hiding) { hide(hiding.list, true); hiding.clear?.(); } }}
+        onConfirm={() => { if (hiding) { void hide(hiding.list, true); hiding.clear?.(); } }}
       />
       <StockDialog target={target} onClose={() => setTarget(null)} />
     </Screen>

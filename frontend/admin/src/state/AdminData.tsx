@@ -4,13 +4,11 @@ import { type Category } from '@/zapkart';
 import { defaultRoles, type Role } from '@admin/access/permissions';
 import { START } from '@admin/data/clock';
 import { initialCustomers, initialStaff, riders } from '@admin/data/people';
-import { initialActivity, initialProducts, initialSettings, pastOrder, seedInventory } from '@admin/data/seed';
+import { initialActivity, initialProducts, initialSettings, pastOrder } from '@admin/data/seed';
 import { initialOffers } from '@admin/data/offers';
 import { seedPayouts } from '@admin/data/payouts';
-import { initialPartners } from '@admin/data/partners';
-import { initialStores } from '@admin/data/stores';
 import { seedSupport } from '@admin/data/ticketSeed';
-import type { Activity, ActivityArea, CatalogProduct, Customer, Fix, Inventory, Offer, Order, OrderLine, OrderStatus, Partner, PayoutRecord, PlatformSettings, Staff, StoreRecord, StoreStatus, SubCategory, Ticket, TicketMessage } from '@admin/data/types';
+import type { Activity, ActivityArea, CatalogProduct, Customer, Fix, Inventory, Offer, Order, OrderLine, OrderStatus, Partner, PayoutRecord, PlatformSettings, Staff, StockRecord, StoreRecord, SubCategory, Ticket, TicketMessage } from '@admin/data/types';
 import { nextStatus, statusInfo } from '@admin/data/rules';
 import { fixText, settle, valueOf } from '@admin/data/support';
 import { AdminDataCtx, NowCtx } from './contexts';
@@ -61,14 +59,15 @@ export interface AdminDataValue {
   solveTicket: (ticketId: string, by: string) => void;
   reopenTicket: (ticketId: string, by: string) => void;
 
-  setStock: (storeId: string, sku: string, stock: number, why: { by: string; text: string }) => void;
-  setReorderAt: (storeId: string, sku: string, reorderAt: number) => void;
-  setHidden: (storeId: string, skus: string[], hidden: boolean, by: string) => void;
-
-  setStoreStatus: (id: string, status: StoreStatus, by: string, reason?: string) => void;
-  saveStore: (store: StoreRecord, by: string) => void;
-
-  savePartner: (partner: Partner, by: string) => void;
+  /* Stores, businesses and stock come from the API (StoresGate in App.tsx). Pages send changes
+     to the API, then put the server's answer here, so every screen shows it at once. */
+  replaceStores: (stores: StoreRecord[]) => void;
+  putStore: (store: StoreRecord) => void;
+  replacePartners: (partners: Partner[]) => void;
+  putPartner: (partner: Partner) => void;
+  replaceInventory: (inventory: Inventory) => void;
+  putStock: (storeId: string, sku: string, record: StockRecord) => void;
+  putHidden: (storeId: string, skus: string[], hidden: boolean) => void;
 
   saveProduct: (product: CatalogProduct, by: string) => void;
   setProductStatus: (ids: string[], status: CatalogProduct['status'], by: string) => void;
@@ -122,13 +121,15 @@ function seedSubCategories(): SubCategory[] {
 export function AdminDataProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(START);
   const clock = useRef(START);
-  const [partners, setPartners] = useState(initialPartners);
-  const [stores, setStores] = useState(initialStores);
+  // Filled from the API after login. Sample orders and tickets still point at the sample stores' names,
+  // which the database seed uses too (npm run db:seed).
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [stores, setStores] = useState<StoreRecord[]>([]);
   const [staff, setStaff] = useState(initialStaff);
   const [roles, setRoles] = useState(defaultRoles);
   const [orders, setOrders] = useState(() => seed().orders);
   const [tickets, setTickets] = useState(() => seed().tickets);
-  const [inventory, setInventory] = useState(seedInventory);
+  const [inventory, setInventory] = useState<Inventory>({});
   const [products, setProducts] = useState(initialProducts);
   const [plainCategories, setCategories] = useState<Category[]>(initialCategories);
   const [subCategories, setSubCategories] = useState(seedSubCategories);
@@ -138,6 +139,17 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(initialSettings);
   // Kept the same between renders, so code that loads settings when it changes runs only once
   const replaceSettings = useCallback((change: Partial<PlatformSettings>) => setSettings((s) => ({ ...s, ...change })), []);
+  const replaceStores = useCallback((list: StoreRecord[]) => setStores(list), []);
+  const putStore = useCallback((store: StoreRecord) => setStores((list) => (list.some((s) => s.id === store.id) ? list.map((s) => (s.id === store.id ? store : s)) : [...list, store])), []);
+  const replacePartners = useCallback((list: Partner[]) => setPartners(list), []);
+  const putPartner = useCallback((partner: Partner) => setPartners((list) => upsert(list, partner)), []);
+  const replaceInventory = useCallback((inv: Inventory) => setInventory(inv), []);
+  const putStock = useCallback((storeId: string, sku: string, record: StockRecord) => setInventory((inv) => ({ ...inv, [storeId]: { ...inv[storeId], [sku]: record } })), []);
+  const putHidden = useCallback((storeId: string, skus: string[], hidden: boolean) => setInventory((inv) => {
+    const shelf = { ...inv[storeId] };
+    skus.forEach((sku) => { if (shelf[sku]) shelf[sku] = { ...shelf[sku], hidden }; });
+    return { ...inv, [storeId]: shelf };
+  }), []);
   const [offers, setOffers] = useState(initialOffers);
   const [payouts, setPayouts] = useState(seedPay);
   const seq = useRef(0);
@@ -160,7 +172,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AdminDataValue>(() => {
     const findOrder = (id: string | undefined) => orders.find((o) => o.id === id) ?? pastOrder(id);
-    const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? id;
     const moveStock = (storeId: string, lines: OrderLine[], way: 1 | -1) => setInventory((inv) => {
       const shelf = { ...inv[storeId] };
       lines.forEach((l) => {
@@ -286,48 +297,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         log(by, `${did} (${id})`, 'payouts');
       },
 
-      setStock: (storeId, sku, stock, { by, text }) => {
-        setInventory((inv) => ({ ...inv, [storeId]: { ...inv[storeId], [sku]: { ...inv[storeId][sku], stock: Math.max(0, stock) } } }));
-        log(by, text, 'inventory', storeId);
-      },
-      setReorderAt: (storeId, sku, reorderAt) => setInventory((inv) => ({ ...inv, [storeId]: { ...inv[storeId], [sku]: { ...inv[storeId][sku], reorderAt } } })),
-      setHidden: (storeId, skus, hidden, by) => {
-        setInventory((inv) => {
-          const shelf = { ...inv[storeId] };
-          skus.forEach((s) => { shelf[s] = { ...shelf[s], hidden }; });
-          return { ...inv, [storeId]: shelf };
-        });
-        const first = products.find((p) => p.id === skus[0]?.split('/')[0])?.name ?? 'an item';
-        log(by, `${hidden ? 'Hid' : 'Showed'} ${skus.length > 1 ? `${skus.length} items` : first} ${hidden ? 'from' : 'to'} shoppers`, 'inventory', storeId);
-      },
-
-      setStoreStatus: (id, status, by, reason) => {
-        const was = stores.find((s) => s.id === id)?.status;
-        setStores((list) => list.map((s) => (s.id === id ? { ...s, status, pauseReason: status === 'paused' ? reason : undefined, before: status === 'closed' ? s.status : undefined } : s)));
-        // Opening a store means its owner is on board
-        const owner = stores.find((s) => s.id === id)?.partnerId;
-        if (status === 'open') setPartners((list) => list.map((p) => (p.id === owner && p.status === 'invited' ? { ...p, status: 'active' } : p)));
-        const did = status === 'closed' ? `Archived the store ${storeName(id)}` : was === 'closed' ? `Brought back the store ${storeName(id)}`
-          : status === 'paused' ? `Made ${storeName(id)} inactive: ${(reason ?? 'no reason given').toLowerCase()}` : `Made ${storeName(id)} active`;
-        log(by, did, 'stores', id);
-      },
-      saveStore: (store, by) => {
-        const isNew = !stores.some((s) => s.id === store.id);
-        setStores((list) => (isNew ? [...list, store] : upsert(list, store)));
-        if (isNew) {
-          setInventory((inv) => ({ ...inv, [store.id]: Object.fromEntries(products.flatMap((p) => p.packs.map((k) => [`${p.id}/${k.id}`, { stock: 0, reorderAt: 5, hidden: false }]))) }));
-        }
-        log(by, isNew ? `Created the store ${store.name}` : `Updated details of ${store.name}`, 'stores', store.id);
-      },
-
-      savePartner: (partner, by) => {
-        const old = partners.find((p) => p.id === partner.id);
-        // Their login keeps the same name, email and phone
-        if (old) setStaff((list) => list.map((s) => (s.roleId === 'store-owner' && s.email === old.email ? { ...s, name: partner.owner, email: partner.email, phone: partner.phone } : s)));
-        setPartners((list) => upsert(list, partner));
-        log(by, old ? `Updated owner details of ${partner.name}` : `Added the business ${partner.name}`, 'stores');
-      },
-
       saveProduct: (product, by) => {
         const isNew = !products.some((p) => p.id === product.id);
         setProducts((list) => (isNew ? [product, ...list] : upsert(list, product)));
@@ -398,9 +367,9 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         setSettings(next);
         log(by, 'Changed platform settings', 'settings');
       },
-      replaceSettings,
+      replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
     };
-  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings]);
+  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden]);
 
   return <AdminDataCtx.Provider value={value}><NowCtx.Provider value={now}>{children}</NowCtx.Provider></AdminDataCtx.Provider>;
 }

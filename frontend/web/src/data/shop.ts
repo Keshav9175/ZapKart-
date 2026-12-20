@@ -135,11 +135,11 @@ export function ratingSpread(rating: number): [number, number, number, number, n
 
 /* ----------------------------------------------------- Stores and addresses */
 
-export const stores: StoreBranch[] = [
-  { id: 'indiranagar', name: 'ZapKart Indiranagar', pincodes: ['560038', '560008'], etaMinutes: 9, open: true, opensAt: '6 am', unavailable: [] },
-  { id: 'koramangala', name: 'ZapKart Koramangala', pincodes: ['560034', '560095'], etaMinutes: 13, open: true, opensAt: '6 am', unavailable: ['paneer', 'coriander', 'bread', 'apple', 'gulab-jamun'] },
-  { id: 'hsr', name: 'ZapKart HSR Layout', pincodes: ['560102'], etaMinutes: 11, open: false, opensAt: '6 am', unavailable: ['eggs'] },
-];
+/** Stores from GET /stores (loaded with the catalogue). Set-up and archived stores aren't in the list. */
+export const stores: StoreBranch[] = catalog.stores;
+
+/** Used when no store is on sale yet (a fresh database): nothing can be bought, nothing breaks. */
+export const noStore: StoreBranch = { id: '', name: 'ZapKart', pincodes: [], etaMinutes: 0, open: false, opensAt: '6 am', unavailable: [] };
 
 export const storeFor = (pincode: string) => stores.find((s) => s.pincodes.includes(pincode));
 

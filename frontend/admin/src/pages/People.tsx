@@ -146,10 +146,12 @@ function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onSaved }
   const { role: me, myStores, user } = useSession();
   const { toast } = useToast();
   const failure = useFailure();
-  // Store roles need a store from the database. Stores come in the next phase, so only
-  // roles that work across every store can be given for now.
-  const choices = givable(roles, me).filter((r) => r.scope === 'all' || r.id === person?.roleId);
-  const waiting = givable(roles, me).filter((r) => r.scope === 'store' && r.id !== person?.roleId);
+  // A store owner's login comes with their business (Stores → Add store), so that role isn't offered here.
+  const owner = person?.roleId === 'store-owner';
+  const choices = givable(roles, me).filter((r) => r.id !== 'store-owner' || owner);
+  const pickable = myStores.filter((s) => s.status !== 'closed' || person?.storeIds.includes(s.id));
+  /** Store slugs on screen → database ids for the API. */
+  const storeDbIds = (slugs: string[]) => pickable.filter((s) => slugs.includes(s.id) && s.dbId).map((s) => s.dbId!);
   const [d, setD] = useState<StaffMember>(() => person ?? { id: 'new', name: '', email: '', phone: '', roleId: (choices.find((r) => r.id !== 'super-admin') ?? choices[0])?.id ?? '', storeIds: [], status: 'invited', lastSeen: 'Invited today' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -175,15 +177,17 @@ function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onSaved }
     if (!/^\S+@\S+\.\S+$/.test(d.email.trim())) e.email = 'Write a full email, like name@zapkart.example.';
     else if (!person && staff.some((s) => s.email.toLowerCase() === d.email.trim().toLowerCase())) e.email = 'This person already has an account.';
     if (!chosen) e.role = 'Choose a role.';
+    else if (chosen.scope === 'store' && !d.storeIds.length) e.stores = 'Choose at least one store.';
     setErrors(e);
     if (Object.keys(e).length || !chosen) return;
     if (person && person.status !== 'off' && person.roleId !== d.roleId && !sure) { setAskRole(true); return; }
     void run(async () => {
       if (!person) {
-        const { inviteSent } = await inviteStaff({ name: d.name.trim(), email: d.email.trim(), roleId: chosen.dbId, storeIds: [] });
-        toast(inviteSent ? { title: 'Invite sent', text: `${d.name.trim()} gets an email to set a password.` } : { title: 'Invite saved, email not sent', text: 'Open the person and choose “Send again”.', tone: 'warning' });
+        const { inviteSent } = await inviteStaff({ name: d.name.trim(), email: d.email.trim(), roleId: chosen.dbId, storeIds: chosen.scope === 'store' ? storeDbIds(d.storeIds) : [] });
+        toast(inviteSent ? { title: 'Invite sent', text: `${d.name.trim()} gets an email to set a password.` } : { title: 'Invite saved, email not sent', text: 'Open the person and choose “Send again”.', tone: 'danger' });
       } else {
-        await updateStaff(person.dbId, { ...(d.name.trim() !== person.name && { name: d.name.trim() }), ...(d.roleId !== person.roleId && { roleId: chosen.dbId }) });
+        const storesMoved = chosen.scope === 'store' && differs([...d.storeIds].sort(), [...person.storeIds].sort());
+        await updateStaff(person.dbId, { ...(d.name.trim() !== person.name && { name: d.name.trim() }), ...(d.roleId !== person.roleId && { roleId: chosen.dbId }), ...(storesMoved && { storeIds: storeDbIds(d.storeIds) }) });
         toast({ title: 'Changes saved', text: d.name.trim() });
       }
       onClose();
@@ -196,7 +200,7 @@ function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onSaved }
   });
   const sendAgain = () => person && void run(async () => {
     const { inviteSent } = await resendInvite(person.dbId);
-    toast(inviteSent ? { title: 'Invite sent again', text: person.email } : { title: 'Email not sent', text: 'Try again in a minute.', tone: 'warning' });
+    toast(inviteSent ? { title: 'Invite sent again', text: person.email } : { title: 'Email not sent', text: 'Try again in a minute.', tone: 'danger' });
   });
   const changed = !person || differs(d, start);
   return (
@@ -211,9 +215,12 @@ function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onSaved }
         <Field label="Name" required error={errors.name}><Input value={d.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label="Work email" required error={errors.email}><Input type="email" value={d.email} disabled={!!person} onChange={(e) => set({ email: e.target.value })} /></Field>
         <Field label="Role" group error={errors.role}><RadioGroup value={d.roleId} onChange={(roleId) => set({ roleId })} options={(editable ? choices : roles.filter((r) => r.id === d.roleId)).map((r) => ({ value: r.id, label: r.name, description: r.description }))} disabled={!editable} /></Field>
-        {editable && waiting.length > 0 && <Alert tone="info" title="Store roles come with stores" text={`${waiting.map((r) => r.name).join(', ')} work at chosen stores. You can give these roles once stores are added in the next step.`} />}
         {chosen?.scope === 'store' ? (
-          <Field label="Works at" group error={errors.stores}><div className="adm-checks">{myStores.map((s) => <Checkbox key={s.id} label={s.name} checked={d.storeIds.includes(s.id)} disabled onChange={() => undefined} />)}</div></Field>
+          <Field label="Works at" group error={errors.stores} hint={owner ? 'A store owner works at every store of their business.' : undefined}>
+            {pickable.length === 0 ? <p className="u-muted">No stores yet. Add a store first.</p> : (
+              <div className="adm-checks">{pickable.map((s) => <Checkbox key={s.id} label={s.name} checked={d.storeIds.includes(s.id)} disabled={owner} onChange={(e) => set({ storeIds: e.target.checked ? [...d.storeIds, s.id] : d.storeIds.filter((x) => x !== s.id) })} />)}</div>
+            )}
+          </Field>
         ) : <p className="adm-result"><ShieldCheck aria-hidden />This role works across every store.</p>}
       </fieldset>
     </Drawer>

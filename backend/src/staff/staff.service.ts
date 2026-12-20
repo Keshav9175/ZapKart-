@@ -300,7 +300,8 @@ export class StaffService {
   }
 
   /** Emails the invite. A failed email never undoes the invite: the answer says so and it can be sent again. */
-  private async sendInvite(email: string, name: string, by: string, token: string): Promise<boolean> {
+  /** Emails the set-password link. Also used for store owners (stores module). */
+  async sendInvite(email: string, name: string, by: string, token: string): Promise<boolean> {
     const link = `${this.config.get('ADMIN_URL', { infer: true })}/set-password?token=${token}`;
     if (this.config.get('NODE_ENV', { infer: true }) === 'development') this.logger.warn(`Invite link for ${email}: ${link}`);
     try {
