@@ -12,6 +12,10 @@ export const envSchema = z.object({
     .string()
     .default('http://localhost:5173,http://localhost:5174')
     .transform((list) => list.split(',').map((url) => url.trim())),
+  // The admin dashboard's address. Invite and password-reset emails link here.
+  ADMIN_URL: z.url().default('http://localhost:5174'),
+  // gmail = really send emails. log = only print them in the terminal (for tests, so no real mail goes out).
+  MAIL_DELIVERY: z.enum(['gmail', 'log']).default('gmail'),
   // The Gmail account that sends the login codes.
   GMAIL_USER: z.email('must be a Gmail address, like zapkart.mail@gmail.com'),
   // Google shows the App password as "abcd efgh ijkl mnop". The spaces are removed here.

@@ -8,6 +8,10 @@ import { HealthModule } from './health/health.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
+import { AccessModule } from './access/access.module.js';
+import { ActivityModule } from './activity/activity.module.js';
+import { SettingsModule } from './settings/settings.module.js';
+import { StaffModule } from './staff/staff.module.js';
 
 @Module({
   imports: [
@@ -23,6 +27,10 @@ import { CatalogModule } from './catalog/catalog.module.js';
     HealthModule,
     AuthModule,
     CatalogModule,
+    AccessModule,
+    ActivityModule,
+    SettingsModule,
+    StaffModule,
   ],
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }], // the rate limit runs before every route

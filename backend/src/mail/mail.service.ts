@@ -9,10 +9,12 @@ export class MailService implements OnModuleInit {
   private readonly logger = new Logger('Mail');
   private readonly from: string;
   private readonly gmail: Transporter;
+  private readonly onlyLog: boolean;
 
   constructor(config: ConfigService<Env, true>) {
     const user = config.get('GMAIL_USER', { infer: true });
     this.from = `"ZapKart" <${user}>`;
+    this.onlyLog = config.get('MAIL_DELIVERY', { infer: true }) === 'log';
     // One connection setup for the whole app. "service: gmail" fills in Gmail's server and port.
     this.gmail = createTransport({
       service: 'gmail',
@@ -22,6 +24,7 @@ export class MailService implements OnModuleInit {
 
   /** At start-up: log in to Gmail once, so a wrong password shows now and not when a shopper waits for a code. */
   async onModuleInit() {
+    if (this.onlyLog) return this.logger.warn('MAIL_DELIVERY=log: emails are printed here, not sent');
     try {
       await this.gmail.verify();
       this.logger.log('Connected to Gmail');
@@ -32,7 +35,7 @@ export class MailService implements OnModuleInit {
 
   /** The 6-digit login code. Throws if Gmail refuses. */
   async sendLoginCode(to: string, code: string): Promise<void> {
-    await this.gmail.sendMail({
+    await this.deliver({
       from: this.from,
       to,
       subject: `${code} is your ZapKart code`,
@@ -47,5 +50,53 @@ export class MailService implements OnModuleInit {
           <p style="margin:0;color:#5f6658;font-size:13px">Didn't ask for it? You can ignore this email.</p>
         </div>`,
     });
+  }
+
+  /** "You're invited to ZapKart admin": a link to set a password. Throws if Gmail refuses. */
+  async sendStaffInvite(to: string, name: string, invitedBy: string, link: string): Promise<void> {
+    await this.sendLink(to, {
+      subject: 'You are invited to the ZapKart admin panel',
+      intro: `Hi ${name}, ${invitedBy} invited you to the ZapKart admin panel.`,
+      action: 'Set your password',
+      link,
+      after: 'This link works for 7 days.',
+    });
+  }
+
+  /** "Forgot password?": a link to choose a new one. Throws if Gmail refuses. */
+  async sendPasswordReset(to: string, name: string, link: string): Promise<void> {
+    await this.sendLink(to, {
+      subject: 'Reset your ZapKart admin password',
+      intro: `Hi ${name}, someone asked to reset the password of your ZapKart admin account.`,
+      action: 'Choose a new password',
+      link,
+      after: "This link works for 1 hour. Didn't ask for it? Ignore this email: your password stays the same.",
+    });
+  }
+
+  private async sendLink(to: string, mail: { subject: string; intro: string; action: string; link: string; after: string }) {
+    const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    await this.deliver({
+      from: this.from,
+      to,
+      subject: mail.subject,
+      text: `${mail.intro}\n\n${mail.action}: ${mail.link}\n\n${mail.after}`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#1d2319">
+          <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
+          <p style="margin:0 0 20px">${escape(mail.intro)}</p>
+          <p style="margin:0 0 20px"><a href="${escape(mail.link)}" style="background:#2c7a20;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escape(mail.action)}</a></p>
+          <p style="margin:0;color:#5f6658;font-size:13px">${escape(mail.after)}</p>
+        </div>`,
+    });
+  }
+
+  /** Sends one email, or only prints it when MAIL_DELIVERY=log. */
+  private async deliver(mail: { from: string; to: string; subject: string; text: string; html: string }) {
+    if (this.onlyLog) {
+      this.logger.log(`[not sent] To ${mail.to}: ${mail.subject}`);
+      return;
+    }
+    await this.gmail.sendMail(mail);
   }
 }
