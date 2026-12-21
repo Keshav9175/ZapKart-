@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { CircleStop, Copy, Pause, Pencil, Play, TicketPercent, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, Checkbox, CouponItem, couponTerms, DatePicker, Drawer, Field, Input, MenuItem, plural, TimePicker, useToast } from '@/zapkart';
+import { ApiError } from '@/api/client';
+import { useFailure } from '@admin/api/access';
+import { deleteOffer, endOffer, formField, pauseOffer, resumeOffer, updateOffer } from '@admin/api/offers';
 import { offerErrors, offerStatusInfo, type OfferErrors } from '@admin/data/offers';
 import type { Offer } from '@admin/data/types';
 import { useAdmin, useNow } from '@admin/state/AdminData';
@@ -80,26 +83,36 @@ export function LimitFields({ value: d, onChange, errors }: FieldsProps) {
 
 /** An offer that was used keeps its code and discount. Only the end and the limits can change. */
 function UsedOfferPanel({ offer, uses, onClose, onCopy }: { offer: Offer; uses: number; onClose: () => void; onCopy: () => void }) {
-  const { offers, saveOffer } = useAdmin();
-  const { user } = useSession();
+  const { offers, putOffer } = useAdmin();
   const { toast } = useToast();
+  const failed = useFailure();
   const now = useNow();
   const [d, setD] = useState(offer);
   const [errors, setErrors] = useState<OfferErrors>({});
+  const [busy, setBusy] = useState(false);
   const { close, dialog } = useUnsavedPanel(differs(d, offer), onClose);
   const change = (patch: Partial<Offer>) => { setD({ ...d, ...patch }); setErrors({}); };
-  const save = () => {
+  const save = async () => {
     const e = offerErrors(d, offers, uses, now, { stores: false, categories: false });
     setErrors(e);
-    if (Object.keys(e).length) return;
-    saveOffer(d, user.name);
-    toast({ title: 'Offer saved', text: d.code });
-    onClose();
+    if (Object.keys(e).length || busy) return;
+    setBusy(true);
+    try {
+      putOffer(await updateOffer(d));
+      toast({ title: 'Offer saved', text: d.code });
+      onClose();
+    } catch (error) {
+      const field = error instanceof ApiError ? formField(error.field) : undefined;
+      if (field) setErrors({ [field]: (error as Error).message });
+      else { const text = failed(error); if (text) toast({ title: 'Couldn’t save the offer', text, tone: 'danger' }); }
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <><Drawer open onClose={close} title={`Edit ${offer.code}`} footer={<><Button variant="primary" onClick={save}>Save offer</Button><Button onClick={close}>Cancel</Button></>}>
+    <><Drawer open onClose={close} title={`Edit ${offer.code}`} footer={<><Button variant="primary" loading={busy} onClick={() => void save()}>Save offer</Button><Button onClick={close}>Cancel</Button></>}>
       <div className="adm-form adm-drawer">
-        <Alert tone="neutral" title={`Used ${plural(uses, 'time')}`} text="The code and the discount can’t change any more. Copy the offer to change them." actions={<Button size="sm" icon={Copy} onClick={onCopy}>Copy offer</Button>} />
+        <Alert tone="neutral" title={uses ? `Used ${plural(uses, 'time')}` : 'Used by an order before'} text="The code and the discount can’t change any more. Copy the offer to change them." actions={<Button size="sm" icon={Copy} onClick={onCopy}>Copy offer</Button>} />
         <div className="mn-form-grid">
           <MomentFields what="Ends" at={d.endsAt} error={errors.ends} onChange={(endsAt) => change({ endsAt })} />
           <LimitFields value={d} errors={errors} onChange={change} />
@@ -115,10 +128,11 @@ type Job = 'edit' | 'pause' | 'resume' | 'end' | 'delete';
 
 /** Everything a person can do to an offer, with the questions behind it. `onGone` runs when it is deleted. */
 export function useOfferActions(onGone?: () => void) {
-  const { saveOffer, deleteOffer } = useAdmin();
-  const { usesOf, statusOf } = useOffers();
-  const { user, can } = useSession();
+  const { putOffer, removeOffer } = useAdmin();
+  const { usedOf, statusOf } = useOffers();
+  const { can } = useSession();
   const { toast } = useToast();
+  const failed = useFailure();
   const now = useNow();
   const go = useNavigate();
   const [job, setJob] = useState<{ kind: Job; offer: Offer } | null>(null);
@@ -131,7 +145,28 @@ export function useOfferActions(onGone?: () => void) {
   const copy = (x: Offer) => go(`/offers/new?copy=${x.id}`);
   /** An ended offer stays as it was. To run it again, copy it. */
   const canEdit = (x: Offer) => may && x.endsAt > now;
-  const edit = (x: Offer) => { if (usesOf(x).length) setJob({ kind: 'edit', offer: x }); else go(`/offers/${x.id}/edit`); };
+  const edit = (x: Offer) => { if (x.locked) setJob({ kind: 'edit', offer: x }); else go(`/offers/${x.id}/edit`); };
+  /** Sends one change to the server; the answer replaces the offer on screen. */
+  const run = async (x: Offer, send: (id: string) => Promise<Offer>, done: Parameters<typeof toast>[0]) => {
+    try {
+      putOffer(await send(x.id));
+      toast(done);
+    } catch (error) {
+      const text = failed(error);
+      if (text) toast({ title: `Couldn’t change ${x.code}`, text, tone: 'danger' });
+    }
+  };
+  const remove = async (x: Offer) => {
+    try {
+      await deleteOffer(x.id);
+      onGone?.();
+      removeOffer(x.id);
+      toast({ title: `${x.code} deleted`, tone: 'info' });
+    } catch (error) {
+      const text = failed(error);
+      if (text) toast({ title: `Couldn’t delete ${x.code}`, text, tone: 'danger' });
+    }
+  };
   const toggle = (x: Offer) => setJob({ kind: x.paused ? 'resume' : 'pause', offer: x });
   const running = (x: Offer) => statusOf(x) !== 'ended';
 
@@ -141,17 +176,17 @@ export function useOfferActions(onGone?: () => void) {
       {!short && running(x) && <MenuItem icon={x.paused ? Play : Pause} onClick={() => toggle(x)}>{x.paused ? 'Resume' : 'Pause'}</MenuItem>}
       <MenuItem icon={Copy} onClick={() => copy(x)}>Copy</MenuItem>
       {running(x) && <MenuItem icon={CircleStop} onClick={() => setJob({ kind: 'end', offer: x })}>End now</MenuItem>}
-      {usesOf(x).length === 0 && <MenuItem icon={Trash2} danger onClick={() => setJob({ kind: 'delete', offer: x })}>Delete</MenuItem>}
+      {!x.locked && <MenuItem icon={Trash2} danger onClick={() => setJob({ kind: 'delete', offer: x })}>Delete</MenuItem>}
     </RowMenu>
   );
   const ask = (kind: Job) => ({ open: job?.kind === kind, onClose: close });
   const dialogs = (
     <>
-      {job?.kind === 'edit' && <UsedOfferPanel offer={job.offer} uses={usesOf(job.offer).length} onClose={close} onCopy={() => { close(); copy(job.offer); }} />}
-      <ConfirmDialog {...ask('pause')} icon={Pause} danger={false} title={`Pause ${o?.code}?`} confirm="Pause offer" cancel="Go back" text="Shoppers can’t use it until you resume it. Orders already placed keep their discount." onConfirm={() => { if (o) { saveOffer({ ...o, paused: true }, user.name, `Paused the offer ${o.code}`); toast({ title: `${o.code} is paused`, tone: 'info' }); } }} />
-      <ConfirmDialog {...ask('resume')} icon={Play} danger={false} title={`Resume ${o?.code}?`} confirm="Resume offer" cancel="Go back" text={o && o.startsAt > now ? 'It starts on its start date.' : 'Shoppers can use it again right away.'} onConfirm={() => { if (o) { saveOffer({ ...o, paused: undefined }, user.name, `Resumed the offer ${o.code}`); toast({ title: `${o.code} is running again` }); } }} />
-      <ConfirmDialog {...ask('end')} icon={CircleStop} title={`End ${o?.code} now?`} confirm="End offer" text="Shoppers can’t use it any more. It can’t be started again, but you can copy it." onConfirm={() => { if (o) { saveOffer({ ...o, endsAt: now, startsAt: Math.min(o.startsAt, now) }, user.name, `Ended the offer ${o.code}`); toast({ title: `${o.code} has ended`, tone: 'info' }); } }} />
-      <ConfirmDialog {...ask('delete')} icon={Trash2} title={`Delete ${o?.code}?`} confirm="Delete offer" text="No order has used it. This can’t be undone." onConfirm={() => { if (o) { onGone?.(); deleteOffer(o.id, user.name); toast({ title: `${o.code} deleted`, tone: 'info' }); } }} />
+      {job?.kind === 'edit' && <UsedOfferPanel offer={job.offer} uses={usedOf(job.offer)} onClose={close} onCopy={() => { close(); copy(job.offer); }} />}
+      <ConfirmDialog {...ask('pause')} icon={Pause} danger={false} title={`Pause ${o?.code}?`} confirm="Pause offer" cancel="Go back" text="Shoppers can’t use it until you resume it. Orders already placed keep their discount." onConfirm={() => { if (o) void run(o, pauseOffer, { title: `${o.code} is paused`, tone: 'info' }); }} />
+      <ConfirmDialog {...ask('resume')} icon={Play} danger={false} title={`Resume ${o?.code}?`} confirm="Resume offer" cancel="Go back" text={o && o.startsAt > now ? 'It starts on its start date.' : 'Shoppers can use it again right away.'} onConfirm={() => { if (o) void run(o, resumeOffer, { title: `${o.code} is running again` }); }} />
+      <ConfirmDialog {...ask('end')} icon={CircleStop} title={`End ${o?.code} now?`} confirm="End offer" text="Shoppers can’t use it any more. It can’t be started again, but you can copy it." onConfirm={() => { if (o) void run(o, endOffer, { title: `${o.code} has ended`, tone: 'info' }); }} />
+      <ConfirmDialog {...ask('delete')} icon={Trash2} title={`Delete ${o?.code}?`} confirm="Delete offer" text="No order has used it. This can’t be undone." onConfirm={() => { if (o) void remove(o); }} />
     </>
   );
   return { menu, dialogs, edit, toggle, canEdit, running, may };

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getStoreStock } from '@/api/catalog';
+import { ApiError } from '@/api/client';
+import { getMyCoupons, type MyCoupons } from '@/api/account';
+import { getCoupon, getCoupons } from '@/api/offers';
 import { catalog } from '@/data/catalog';
-import { coupons, couponsOn, TODAY } from '@/data/offers';
 import { billRules, findCategory, findProduct, maxPerItem, noStore, places, storeFor, stores } from '@/data/shop';
 import { computeBill } from '@/zapkart/store/format';
 import { couponProblem, shownCoupons } from '@/zapkart/store/offers';
-import type { CartLine, DeliveryLocation, Pack, Product, StoreBranch } from '@/zapkart/store/types';
+import type { CartLine, Coupon, DeliveryLocation, Pack, Product, StoreBranch } from '@/zapkart/store/types';
 import { loadAccount } from './account-storage';
 import { ShopContext, type CartChange, type ShopState } from './shop-context';
 
@@ -47,9 +49,43 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', again);
     return () => { live = false; document.removeEventListener('visibilitychange', again); };
   }, [store.id]);
+  // Coupons from the API: the cart's list, plus hidden codes the shopper typed. The server checks the code again at checkout.
+  const [listed, setListed] = useState<Coupon[]>([]);
+  const [typed, setTyped] = useState<Coupon[]>([]);
+  const typedRef = useRef(typed);
+  typedRef.current = typed;
+  const known = useMemo(() => [...listed, ...typed.filter((t) => !listed.some((l) => l.code === t.code))], [listed, typed]);
   const [code, setCoupon] = useState<string | null>(null);
-  const coupon = couponsOn ? coupons.find((c) => c.code === code) : undefined;
-  const [newShopper, setNewShopper] = useState<boolean>();
+  const coupon = known.find((c) => c.code === code);
+  // The logged-in shopper's coupon uses (GET /me/coupons). undefined for a guest.
+  const [shopper, setShopper] = useState<string>();
+  const [mine, setMine] = useState<MyCoupons>();
+  const newShopper = mine?.newShopper;
+
+  /** Fresh coupons (used counts change with every order), the typed hidden ones too. */
+  const refreshCoupons = useCallback(() => {
+    getCoupons().then(setListed, () => { /* keep the last list; checkout checks again */ });
+    const hidden = typedRef.current;
+    if (hidden.length) {
+      Promise.allSettled(hidden.map((c) => getCoupon(c.code))).then((all) => {
+        setTyped(all.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])));
+      });
+    }
+  }, []);
+  useEffect(() => {
+    refreshCoupons();
+    const again = () => { if (document.visibilityState === 'visible') refreshCoupons(); };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, [refreshCoupons]);
+  // A new login, or a new order or cancel: this shopper's uses and everyone's counts change
+  useEffect(() => {
+    if (!shopper) { setMine(undefined); return; }
+    let live = true;
+    getMyCoupons().then((m) => { if (live) setMine(m); }, () => { /* the cart still works; checkout checks again */ });
+    refreshCoupons();
+    return () => { live = false; };
+  }, [shopper, refreshCoupons]);
   const [cartOpen, setCartOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
 
@@ -96,12 +132,27 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setEntries((prev) => prev.filter((e) => !nextStore.unavailable.includes(e.productId)));
   }, []);
 
-  const checkCoupon = useCallback((wanted: string) => couponProblem(coupons.find((c) => c.code === wanted), {
+  const problemOf = useCallback((c: Coupon | undefined) => couponProblem(c, {
     items: lines.map((l) => ({ categoryId: l.product.categoryId, amount: l.pack.price * l.quantity })),
-    storeId: store.id, deliveryFee: computeBill(lines, billRules).delivery, now: TODAY, newShopper,
+    storeId: store.id, deliveryFee: computeBill(lines, billRules).delivery, now: Date.now(), newShopper,
+    usedByShopper: c && mine?.uses[c.code],
     storeName: (id) => stores.find((s) => s.id === id)?.name.replace('ZapKart ', '') ?? id,
     categoryName: (id) => findCategory(id)?.name ?? id,
-  }), [lines, store, newShopper]);
+  }), [lines, store, newShopper, mine]);
+  const checkCoupon = useCallback((wanted: string) => problemOf(known.find((c) => c.code === wanted)), [problemOf, known]);
+  // A typed code the list doesn't have may be a hidden one: ask the server
+  const lookupCoupon = useCallback(async (wanted: string) => {
+    const found = known.find((c) => c.code === wanted);
+    if (found) return problemOf(found);
+    try {
+      const c = await getCoupon(wanted);
+      setTyped((prev) => [c, ...prev.filter((x) => x.code !== c.code)]);
+      return problemOf(c);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return problemOf(undefined);
+      return error instanceof Error ? error.message : 'Try again in a moment.';
+    }
+  }, [known, problemOf]);
   // Checked again after every change, so a coupon that stops working takes nothing off and says why
   const problem = coupon && checkCoupon(coupon.code);
 
@@ -114,9 +165,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       coupon,
       couponProblem: problem,
       setCoupon,
-      coupons: shownCoupons(coupons, { now: TODAY, storeId: store.id, newShopper }),
+      coupons: shownCoupons(listed, { now: Date.now(), storeId: store.id, newShopper }),
       checkCoupon,
-      setNewShopper,
+      lookupCoupon,
+      refreshCoupons,
+      setShopper,
       cartOpen,
       locationOpen,
       openCart: () => setCartOpen(true),
@@ -146,7 +199,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       missingAt: (other) => lines.map((l) => l.product).filter((p, i, all) => other.unavailable.includes(p.id) && all.indexOf(p) === i),
       changeLocation,
     }),
-    [location, store, lines, cartChanges, coupon, problem, newShopper, checkCoupon, entries, cartOpen, locationOpen, inStore, setQuantity, changeLocation],
+    [location, store, lines, cartChanges, coupon, problem, listed, newShopper, checkCoupon, lookupCoupon, refreshCoupons, entries, cartOpen, locationOpen, inStore, setQuantity, changeLocation],
   );
 
   return <ShopContext.Provider value={state}>{children}</ShopContext.Provider>;

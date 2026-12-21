@@ -26,6 +26,7 @@ function problemOf(error: unknown): Problem {
     case 'OFFLINE': return { title: 'No internet connection', text: 'No order was placed. Check your connection, then try again.', again: true };
     case 'PRICE_CHANGED': return { title: 'Prices changed', text: `${error.message} Reload the page to see the new prices. Your cart stays.`, reload: true };
     case 'OUT_OF_STOCK': case 'NOT_AVAILABLE': return { title: 'Your cart needs a change', text: error.message };
+    case 'COUPON_PROBLEM': return { title: 'Your coupon can’t be used', text: `${error.message} We took it off. Check the new total, then place the order.`, tone: 'warning' };
     case 'STORE_CLOSED': case 'NO_STORE': case 'TOO_SMALL': case 'NO_CASH': case 'TOO_MANY': return { title: 'This order can’t be placed yet', text: error.message };
     default: return { title: 'Something went wrong', text: `No order was placed. ${error.message}`, again: true };
   }
@@ -124,8 +125,12 @@ export function CheckoutPage() {
     let placed: Awaited<ReturnType<typeof placeOrder>>;
     try {
       // A new key for each press: the server makes one order per key, even if this request is sent twice
-      placed = await placeOrder({ key: crypto.randomUUID(), addressId: address.id, lines, payment: method, note: note.trim() || undefined, total: bill.total });
+      // The coupon goes only while it takes something off (the bill already counts it); the server checks it again
+      const couponCode = shop.coupon && !shop.couponProblem ? shop.coupon.code : undefined;
+      placed = await placeOrder({ key: crypto.randomUUID(), addressId: address.id, lines, payment: method, note: note.trim() || undefined, couponCode, total: bill.total });
     } catch (error) {
+      // The server knows better (fully used, already used by this shopper): take it off and load fresh coupons
+      if (error instanceof ApiError && error.code === 'COUPON_PROBLEM') { shop.setCoupon(null); shop.refreshCoupons(); }
       // Gone from the shelf (or no longer sold): take it out of the cart, like the store would
       if (error instanceof ApiError && typeof error.data.productId === 'string' && (error.code === 'NOT_AVAILABLE' || error.data.left === 0)) shop.sellOut(error.data.productId);
       stop(problemOf(error));

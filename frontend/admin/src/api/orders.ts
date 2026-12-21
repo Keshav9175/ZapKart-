@@ -17,7 +17,9 @@ export interface ApiAdminOrder {
   etaMinutes: number;
   store: { id: string; name: string };
   lines: { productId: string; packId: number; name: string; pack: string; image: string | null; quantity: number; price: number; mrp: number }[];
-  bill: { itemTotal: number; mrpTotal: number; deliveryFee: number; handlingFee: number; total: number };
+  bill: { itemTotal: number; mrpTotal: number; deliveryFee: number; handlingFee: number; couponOff: number; total: number };
+  /** What the coupon did, copied when the order was placed. packIds: the sizes it worked on (null = all). */
+  coupon: { code: string; delivery: boolean; packIds: number[] | null } | null;
   address: { label: string; line: string; pincode: string; receiver: string; phone: string };
   note: string | null;
   payment: { method: 'upi' | 'card' | 'netbanking' | 'cod'; state: 'pending' | 'paid' | 'failed' | 'due' | 'part_refunded' | 'refunded' | 'free'; paidAt: string | null };
@@ -68,7 +70,13 @@ export function toOrder(o: ApiAdminOrder, products: CatalogProduct[]): Order {
     cancelReason: o.cancelReason ?? undefined,
     address: { line: o.address.line, receiver: o.address.receiver, phone: o.address.phone },
     // The bill as it was when the order was placed. Later price or fee changes never touch it.
-    bill: { items: rupeesOf(o.bill.itemTotal), delivery: rupeesOf(o.bill.deliveryFee), handling: rupeesOf(o.bill.handlingFee), coupon: 0, total: rupeesOf(o.bill.total) },
+    bill: { items: rupeesOf(o.bill.itemTotal), delivery: rupeesOf(o.bill.deliveryFee), handling: rupeesOf(o.bill.handlingFee), coupon: rupeesOf(o.bill.couponOff ?? 0), total: rupeesOf(o.bill.total) },
+    coupon: o.coupon ? {
+      code: o.coupon.code,
+      off: rupeesOf(o.bill.couponOff ?? 0),
+      delivery: o.coupon.delivery || undefined,
+      on: o.coupon.packIds?.length ? o.lines.filter((l) => o.coupon!.packIds!.includes(l.packId)).map((l) => `${l.productId}/${packIdOf(l, products)}`) : undefined,
+    } : undefined,
   };
 }
 

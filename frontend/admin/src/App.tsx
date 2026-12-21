@@ -27,6 +27,7 @@ import { getPublicSettings, getSettings, useFailure } from '@admin/api/access';
 import { getAdminCatalog } from '@admin/api/catalog';
 import { listPartners, listStock, listStores, toInventory } from '@admin/api/stores';
 import { listOrders, shoppersOf, toOrder } from '@admin/api/orders';
+import { listOffers } from '@admin/api/offers';
 import { AuthProvider, SessionProvider, toRole, toStaff, useAuth, useSession } from '@admin/state/Session';
 
 const Components = lazy(() => import('@admin/pages/Components'));
@@ -67,30 +68,32 @@ function SettingsSync() {
  * empty list for a moment.
  */
 function StoresGate({ children }: { children: ReactNode }) {
-  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, products: shown } = useAdmin();
+  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, products: shown } = useAdmin();
   const { can } = useSession();
   const failed = useFailure();
   const owners = can('partners.view');
   const stock = can('inventory.view');
   const products = can('products.view');
   const orders = can('orders.view');
+  const offers = can('offers.view');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [stores, partners, rows, catalog, list] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : []]);
+      const [stores, partners, rows, catalog, list, offerList] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : [], offers ? listOffers() : []]);
       replaceStores(stores);
       replacePartners(partners);
       replaceInventory(toInventory(rows, stores));
       if (catalog) replaceCatalog(catalog); // without products.view, the website's live products stay
       replaceOrders(list.map((o) => toOrder(o, catalog?.products ?? shown)), shoppersOf(list));
+      replaceOffers(offerList);
       setState('ready');
     } catch (error) {
       if (failed(error)) setState('error'); // '' = the login ended, the login page takes over
     }
     // shown: only read when this person can't see the whole catalogue, so it doesn't need to reload the page
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owners, stock, products, orders, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders]);
+  }, [owners, stock, products, orders, offers, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers]);
   useEffect(() => { void load(); }, [load]);
   if (state === 'loading') return <PageLoader scope="page" label="Loading stores and products" />;
   if (state === 'error') {

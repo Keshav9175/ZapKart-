@@ -35,22 +35,31 @@ export interface CouponRowProps {
   problem?: string;
   /** Why a code can't be used, or nothing when it works. */
   check: (code: string) => string | undefined;
+  /** For a typed code: asks the server about codes the list doesn't have (hidden ones). Same answer as `check`. */
+  lookup?: (code: string) => Promise<string | undefined>;
   /** "On orders from ₹99". */
   terms: (coupon: Coupon) => string;
   onChange: (code: string | null) => void;
 }
 
 /** One line in the cart. Opens the list of coupons, with a field for a code. */
-export function CouponRow({ coupons, applied, problem, check, terms, onChange }: CouponRowProps) {
+export function CouponRow({ coupons, applied, problem, check, lookup, terms, onChange }: CouponRowProps) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
   const close = () => { setOpen(false); setCode(''); setError(undefined); };
   const applyCode = (next: string) => { onChange(next); close(); };
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const typed = code.trim();
-    const why = typed ? check(typed) : 'Write a coupon code.';
+    if (!typed) return setError('Write a coupon code.');
+    let why: string | undefined;
+    if (lookup) {
+      setBusy(true);
+      why = await lookup(typed).finally(() => setBusy(false));
+    } else why = check(typed);
     if (why) setError(why);
     else applyCode(typed);
   };
@@ -70,7 +79,7 @@ export function CouponRow({ coupons, applied, problem, check, terms, onChange }:
           <Field label="Coupon code" error={error}>
             <Input value={code} autoComplete="off" placeholder="Type a code" onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/\s/g, '')); setError(undefined); }} />
           </Field>
-          <Button type="submit">Apply</Button>
+          <Button type="submit" loading={busy}>Apply</Button>
         </form>
         {coupons.length > 0 && (
           <ul className="mn-coupon-list">

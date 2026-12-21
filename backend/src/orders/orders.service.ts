@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { canSeeStore, storeLimit, type StaffPrincipal } from '../access/access.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { AddressesService } from '../addresses/addresses.service.js';
+import { CouponsService, type AppliedCoupon } from '../coupons/coupons.service.js';
 import { MYSQL } from '../database/mysql.provider.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -35,6 +36,7 @@ interface OrderRow {
   payment_method: PaymentMethod; payment_state: PaymentState; paid_at: Date | null; rider_name: string | null;
   accepted_at: Date | null; packed_at: Date | null; out_for_delivery_at: Date | null; delivered_at: Date | null; cancelled_at: Date | null;
   cancel_reason: string | null; cancelled_by: OrderView['cancelledBy']; store_slug: string; store_name: string;
+  coupon_id: number | null; coupon_off: number; coupon: unknown;
 }
 interface ItemRow { order_id: number; product_slug: string; pack_id: number; name: string; pack_label: string; image_url: string | null; quantity: number; price: number; mrp: number }
 interface PaymentRow { id: number; order_id: number; provider_order_id: string; provider_payment_id: string | null; method: string | null; amount: number; status: string; refund_id: string | null }
@@ -55,6 +57,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly settings: SettingsService,
     private readonly razorpay: RazorpayService,
     private readonly activity: ActivityService,
+    private readonly coupons: CouponsService,
   ) {}
 
   onModuleInit() {
@@ -90,10 +93,11 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         lines: items.filter((i) => Number(i.order_id) === Number(o.id)).map((i) => ({
           productId: i.product_slug, packId: Number(i.pack_id), name: i.name, pack: i.pack_label, image: i.image_url, quantity: i.quantity, price: i.price, mrp: i.mrp,
         })),
-        bill: { itemTotal: o.item_total, mrpTotal: o.mrp_total, deliveryFee: o.delivery_fee, handlingFee: o.handling_fee, total: o.total },
+        bill: { itemTotal: o.item_total, mrpTotal: o.mrp_total, deliveryFee: o.delivery_fee, handlingFee: o.handling_fee, couponOff: o.coupon_off, total: o.total },
         address, note: o.note,
         payment: { method: o.payment_method, state: o.payment_state, paidAt: iso(o.paid_at) },
         times, rider: o.rider_name, cancelReason: o.cancel_reason, cancelledBy: o.cancelled_by,
+        coupon: o.coupon ? (({ code, delivery, packIds }) => ({ code, delivery, packIds: packIds ?? null }))(json<{ code: string; delivery: boolean; packIds?: number[] }>(o.coupon)) : null,
       };
     });
   }
@@ -146,8 +150,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
     // 3. Fresh prices from MySQL. Never trust prices sent by the browser.
     const packs = await this.db('product_packs as k').join('products as p', 'p.id', 'k.product_id').whereIn('k.id', [...wanted.keys()])
-      .select<{ id: number; product_id: number; slug: string; name: string; image_url: string | null; label: string; price: number; mrp: number; active: number; status: string }[]>(
-        'k.id', 'k.product_id', 'p.slug', 'p.name', 'p.image_url', 'k.label', 'k.price', 'k.mrp', 'k.active', 'p.status');
+      .select<{ id: number; product_id: number; category_id: number; slug: string; name: string; image_url: string | null; label: string; price: number; mrp: number; active: number; status: string }[]>(
+        'k.id', 'k.product_id', 'p.category_id', 'p.slug', 'p.name', 'p.image_url', 'k.label', 'k.price', 'k.mrp', 'k.active', 'p.status');
     for (const packId of wanted.keys()) {
       const k = packs.find((x) => Number(x.id) === packId);
       if (!k || !k.active || k.status !== 'live') {
@@ -161,7 +165,10 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     const mrpTotal = lines.reduce((sum, l) => sum + l.mrp * l.quantity, 0);
     if (itemTotal < rules.minimumOrder) throw new BadRequestException({ code: 'TOO_SMALL', message: `Add items worth ₹${(rules.minimumOrder - itemTotal) / 100} more to order.` });
     const deliveryFee = itemTotal >= rules.freeDeliveryFrom ? 0 : rules.deliveryFee;
-    const total = itemTotal + deliveryFee + rules.handlingFee;
+    // The coupon, checked by the same rules as the cart. Throws 409 COUPON_PROBLEM with the reason.
+    const couponAt = { customerId, storeId: store.id, deliveryFee, lines: lines.map((l) => ({ packId: l.id, categoryId: Number(l.category_id), amount: l.price * l.quantity })) };
+    let coupon: AppliedCoupon | undefined = body.couponCode ? await this.coupons.apply(this.db, body.couponCode, couponAt) : undefined;
+    const total = itemTotal + deliveryFee + rules.handlingFee - (coupon?.off ?? 0);
     if (total !== body.expectedTotal) {
       throw new ConflictException({ code: 'PRICE_CHANGED', total, message: `Prices changed while you were shopping. The new total is ₹${total / 100}.` });
     }
@@ -189,12 +196,21 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
             });
           }
         }
+        if (coupon) {
+          // Again with the coupon row locked, then take one use: two orders with one code can't both slip past a limit
+          const sure = await this.coupons.apply(trx, coupon.code, couponAt, true);
+          if (sure.off !== coupon.off) throw new ConflictException({ code: 'PRICE_CHANGED', total: total - coupon.off + sure.off, message: 'The coupon changed while you were shopping. Check the new total.' });
+          await this.coupons.take(trx, coupon.couponId, coupon.code);
+          coupon = sure;
+        }
         const now = new Date();
         const [id] = await trx('orders').insert({
           customer_id: customerId, store_id: store.id, status: 'placed', placed_at: now, eta_minutes: store.eta_minutes,
           item_total: itemTotal, mrp_total: mrpTotal, delivery_fee: deliveryFee, handling_fee: rules.handlingFee, total,
           address: JSON.stringify({ label: address.label, line: address.line, pincode: address.pincode, receiver: address.receiverName, phone: address.receiverPhone }),
           note: body.note ?? null, payment_method: body.paymentMethod, payment_state: cash ? 'due' : 'pending', idempotency_key: idempotencyKey,
+          coupon_id: coupon?.couponId ?? null, coupon_off: coupon?.off ?? 0,
+          coupon: coupon ? JSON.stringify({ code: coupon.code, delivery: coupon.delivery, packIds: coupon.packIds }) : null,
         });
         await trx('order_items').insert(lines.map((l) => ({
           order_id: id, product_id: l.product_id, pack_id: l.id, name: l.name, pack_label: l.label, image_url: l.image_url, quantity: l.quantity, price: l.price, mrp: l.mrp,
@@ -311,7 +327,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         .modify((q) => { if (how.paymentFailed) q.where({ payment_state: 'pending' }); })
         .update({ status: 'cancelled', cancelled_at: now, cancel_reason: how.reason, cancelled_by: how.by, ...(how.paymentFailed && { payment_state: 'failed' }) });
       if (!changed) return false;
-      const order = await trx('orders').where({ id: orderId }).first<{ store_id: number }>('store_id');
+      const order = await trx('orders').where({ id: orderId }).first<{ store_id: number; coupon_id: number | null }>('store_id', 'coupon_id');
+      if (order.coupon_id) await this.coupons.giveBack(trx, order.coupon_id); // the shopper may use the code again
       const items = await trx('order_items').where({ order_id: orderId }).select<{ pack_id: number; quantity: number }[]>('pack_id', 'quantity');
       for (const i of items) await trx('inventory').where({ store_id: order.store_id, pack_id: i.pack_id }).increment('stock', i.quantity); // back on the shelf
       if (how.paymentFailed) await trx('payments').where({ order_id: orderId, status: 'created' }).update({ status: 'failed' });
