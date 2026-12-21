@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { problemInfo, replyTime } from '@/data/support';
+import { problemInfo } from '@/data/support';
 import { useLeaveGuard } from '@/orders/useLeaveGuard';
 import { useAccount } from '@/state/account-context';
 import { AccountPage, Alert, Button, ButtonLink, Card, ChoiceCard, Field, PlacedMark, RadioGroup, SettingRow, Textarea } from '@/zapkart';
@@ -13,19 +13,20 @@ export function ContactPage() {
   const [about, setAbout] = useState<About>('other');
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const [failed, setFailed] = useState(false);
+  /** Why it was not sent: no internet, or what the server said (one open request per problem, for example). */
+  const [failed, setFailed] = useState('');
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState<string>();
+  const [sent, setSent] = useState<{ id: string; replyIn: string }>();
   const guard = useLeaveGuard(!sent && !!text.trim());
   const send = () => {
     if (!text.trim()) { setError('Tell us how we can help'); return; }
-    setFailed(!navigator.onLine);
-    if (!navigator.onLine) return;
+    if (!navigator.onLine) { setFailed('Check your internet connection, then try again.'); return; }
+    setFailed('');
     setSending(true);
-    window.setTimeout(() => {
-      setSent(sendRequest({ problem: about, lines: [], text: text.trim() }));
-      setSending(false);
-    }, 700);
+    sendRequest({ problem: about, lines: [], text: text.trim() })
+      .then((r) => setSent({ id: r.id, replyIn: r.replyIn }))
+      .catch((e: unknown) => setFailed(e instanceof Error ? e.message : 'Try again in a moment.'))
+      .finally(() => setSending(false));
   };
   return (
     <AccountPage title="Contact us" linkAs={Link} backTo="/help" backLabel="Back to Help" deep>
@@ -45,9 +46,9 @@ export function ContactPage() {
                 {sent ? (
                   <div className="mn-help-done" role="status">
                     <PlacedMark />
-                    <h2>Request {sent} sent</h2>
-                    <p>We reply within {replyTime()}.</p>
-                    <div className="mn-order-actions"><ButtonLink as={Link} variant="primary" to={`/account/requests/${sent}`}>See request</ButtonLink></div>
+                    <h2>Request {sent.id} sent</h2>
+                    <p>We reply within {sent.replyIn}.</p>
+                    <div className="mn-order-actions"><ButtonLink as={Link} variant="primary" to={`/account/requests/${sent.id}`}>See request</ButtonLink></div>
                   </div>
                 ) : (
                   <div className="mn-card-body">
@@ -57,7 +58,7 @@ export function ContactPage() {
                       </RadioGroup>
                     </Field>
                     <Field label="Your message" required error={error}><Textarea rows={4} maxLength={400} value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></Field>
-                    {failed && <Alert tone="danger" title="Your message was not sent" text="Check your internet connection, then try again." />}
+                    {failed && <Alert tone="danger" title="Your message was not sent" text={failed} />}
                     <div className="mn-form-end"><span /><Button variant="primary" loading={sending} onClick={send}>Send</Button></div>
                   </div>
                 )}

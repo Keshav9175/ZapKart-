@@ -1,14 +1,17 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
 import type { Knex } from 'knex';
+import type { Model } from 'mongoose';
 import { canSeeStore, storeLimit, type StaffPrincipal } from '../access/access.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { AddressesService } from '../addresses/addresses.service.js';
 import { CouponsService, type AppliedCoupon } from '../coupons/coupons.service.js';
 import { MYSQL } from '../database/mysql.provider.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { TicketThread } from '../support/ticket-thread.schema.js';
 import {
-  showNumber,
-  type AdminListQuery, type AdminOrderView, type MoveOrder, type OrderStatus, type OrderView, type PaymentMethod, type PaymentState, type PlaceOrder, type VerifyPayment,
+  showNumber, showTicket,
+  type AdminFix, type AdminListQuery, type AdminOrderView, type MoveOrder, type OrderStatus, type OrderView, type PaymentMethod, type PaymentState, type PlaceOrder, type VerifyPayment,
 } from './orders.schemas.js';
 import { RazorpayService, type RazorpayPayment } from './razorpay.service.js';
 
@@ -37,6 +40,12 @@ interface OrderRow {
   accepted_at: Date | null; packed_at: Date | null; out_for_delivery_at: Date | null; delivered_at: Date | null; cancelled_at: Date | null;
   cancel_reason: string | null; cancelled_by: OrderView['cancelledBy']; store_slug: string; store_name: string;
   coupon_id: number | null; coupon_off: number; coupon: unknown;
+  replaces_order_id: number | null; replaces_ticket_id: number | null;
+}
+interface RefundRow {
+  id: number; order_id: number; kind: 'refund' | 'replacement'; whole: number; amount: number; items_value: number; state: AdminFix['state'];
+  asked_by_name: string; asked_at: Date; decided_by_name: string | null; decided_at: Date | null; reason: string | null;
+  ticket_id: number | null; replacement_order_id: number | null; upi: string | null; provider_refund_id: string | null;
 }
 interface ItemRow { order_id: number; product_slug: string; pack_id: number; name: string; pack_label: string; image_url: string | null; quantity: number; price: number; mrp: number }
 interface PaymentRow { id: number; order_id: number; provider_order_id: string; provider_payment_id: string | null; method: string | null; amount: number; status: string; refund_id: string | null }
@@ -58,6 +67,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly razorpay: RazorpayService,
     private readonly activity: ActivityService,
     private readonly coupons: CouponsService,
+    @InjectModel(TicketThread.name) private readonly threads: Model<TicketThread>,
   ) {}
 
   onModuleInit() {
@@ -76,10 +86,39 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     return db('orders as o').join('stores as s', 's.id', 'o.store_id').select<OrderRow[]>('o.*', 's.slug as store_slug', 's.name as store_name');
   }
 
-  private async withItems(rows: OrderRow[], db: Db = this.db): Promise<OrderView[]> {
+  /** Refunds and replacements of these orders, oldest first, as the admin sees them. */
+  async fixesFor(orderIds: number[], db: Db = this.db): Promise<Map<number, AdminFix[]>> {
+    const byOrder = new Map<number, AdminFix[]>();
+    if (!orderIds.length) return byOrder;
+    // The replacement order's delivery time: the shopper sees "on the way" until it arrives
+    const refunds = await db('refunds as f').leftJoin('orders as ro', 'ro.id', 'f.replacement_order_id').whereIn('f.order_id', orderIds).orderBy('f.id')
+      .select<(RefundRow & { replacement_delivered_at: Date | null })[]>('f.*', 'ro.delivered_at as replacement_delivered_at');
+    const lines = refunds.length
+      ? await db('refund_items as r').join('order_items as i', 'i.id', 'r.order_item_id').whereIn('r.refund_id', refunds.map((f) => f.id))
+        .select<{ refund_id: number; pack_id: number; quantity: number }[]>('r.refund_id', 'i.pack_id', 'r.quantity')
+      : [];
+    for (const f of refunds) {
+      const list = byOrder.get(Number(f.order_id)) ?? [];
+      list.push({
+        id: Number(f.id), kind: f.kind, whole: !!f.whole, amount: f.amount, itemsValue: f.items_value, state: f.state,
+        items: lines.filter((l) => Number(l.refund_id) === Number(f.id)).map((l) => ({ packId: Number(l.pack_id), quantity: l.quantity })),
+        askedBy: f.asked_by_name, askedAt: iso(f.asked_at)!, decidedBy: f.decided_by_name, decidedAt: iso(f.decided_at), reason: f.reason,
+        ticketId: f.ticket_id ? showTicket(Number(f.ticket_id)) : null, replacementOrderId: f.replacement_order_id ? showNumber(Number(f.replacement_order_id)) : null,
+        replacementDeliveredAt: iso(f.replacement_delivered_at), upi: f.upi, providerRefundId: f.provider_refund_id,
+      });
+      byOrder.set(Number(f.order_id), list);
+    }
+    return byOrder;
+  }
+
+  /** `full`: refunds as the admin sees them (who asked, why declined). The shopper gets the short form. */
+  private async withItems(rows: OrderRow[], db: Db = this.db, full = false): Promise<OrderView[]> {
     if (!rows.length) return [];
-    const items = await db('order_items as i').join('products as p', 'p.id', 'i.product_id').whereIn('i.order_id', rows.map((r) => r.id)).orderBy('i.id')
-      .select<ItemRow[]>('i.order_id', 'p.slug as product_slug', 'i.pack_id', 'i.name', 'i.pack_label', 'i.image_url', 'i.quantity', 'i.price', 'i.mrp');
+    const [items, fixes] = await Promise.all([
+      db('order_items as i').join('products as p', 'p.id', 'i.product_id').whereIn('i.order_id', rows.map((r) => r.id)).orderBy('i.id')
+        .select<ItemRow[]>('i.order_id', 'p.slug as product_slug', 'i.pack_id', 'i.name', 'i.pack_label', 'i.image_url', 'i.quantity', 'i.price', 'i.mrp'),
+      this.fixesFor(rows.map((r) => Number(r.id)), db),
+    ]);
     return rows.map((o) => {
       const address = json<OrderView['address']>(o.address);
       const times: Record<string, string> = {};
@@ -98,6 +137,11 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         payment: { method: o.payment_method, state: o.payment_state, paidAt: iso(o.paid_at) },
         times, rider: o.rider_name, cancelReason: o.cancel_reason, cancelledBy: o.cancelled_by,
         coupon: o.coupon ? (({ code, delivery, packIds }) => ({ code, delivery, packIds: packIds ?? null }))(json<{ code: string; delivery: boolean; packIds?: number[] }>(o.coupon)) : null,
+        fixes: (fixes.get(Number(o.id)) ?? []).map((f) => (full ? f : {
+          id: f.id, kind: f.kind, whole: f.whole, amount: f.amount, state: f.state, items: f.items, askedAt: f.askedAt, decidedAt: f.decidedAt,
+          ticketId: f.ticketId, replacementOrderId: f.replacementOrderId, replacementDeliveredAt: f.replacementDeliveredAt, upi: f.upi,
+        })),
+        replaces: o.replaces_order_id ? { orderId: showNumber(Number(o.replaces_order_id)), ticketId: o.replaces_ticket_id ? showTicket(Number(o.replaces_ticket_id)) : null } : null,
       };
     });
   }
@@ -336,7 +380,31 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       return true;
     });
     if (cancelled && !how.paymentFailed) await this.refundPayment(orderId, 'Order cancelled');
+    if (cancelled) await this.replacementCancelled(orderId, how.staff);
     return cancelled;
+  }
+
+  /**
+   * A free replacement order was cancelled: the shopper still has the problem. The replacement counts as
+   * declined (those items can be refunded or replaced again), and its ticket opens again.
+   */
+  private async replacementCancelled(orderId: number, staff?: StaffPrincipal) {
+    const order = await this.db('orders').where({ id: orderId }).first<{ replaces_order_id: number | null; replaces_ticket_id: number | null }>('replaces_order_id', 'replaces_ticket_id');
+    if (!order?.replaces_order_id) return;
+    const now = new Date();
+    const label = `Replacement ${showNumber(orderId)} was cancelled`;
+    let reopened = false;
+    await this.db.transaction(async (trx) => {
+      await trx('refunds').where({ replacement_order_id: orderId }).whereNot('state', 'declined').update({ state: 'declined', reason: 'The replacement was cancelled', decided_at: now, decided_by: staff?.id ?? null, decided_by_name: staff?.name ?? 'ZapKart' });
+      await trx('order_events').insert({ order_id: order.replaces_order_id, label, by_staff_id: staff?.id ?? null, by_name: staff?.name ?? null, at: now });
+      if (order.replaces_ticket_id) {
+        reopened = !!(await trx('tickets').where({ id: order.replaces_ticket_id, status: 'solved' }).update({ status: 'progress', reopened: true, solved_at: null }));
+      }
+    });
+    if (order.replaces_ticket_id) {
+      const events = [{ label, at: now, byId: staff?.id ?? null, byName: staff?.name ?? 'ZapKart' }, ...(reopened ? [{ label: 'Opened again', at: now, byId: null, byName: 'ZapKart' }] : [])];
+      await this.threads.updateOne({ ticketId: Number(order.replaces_ticket_id) }, { $push: { events: { $each: events } } });
+    }
   }
 
   /** Gives back everything paid online for this order. A cash order has nothing to give back. */
@@ -348,6 +416,12 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         await this.db.transaction(async (trx) => {
           await trx('payments').where({ id: p.id, status: 'paid' }).update({ status: 'refunded', refund_id: refund.id });
           await trx('orders').where({ id: orderId }).update({ payment_state: 'refunded' });
+          // Kept with the other refunds, so the order page and payouts see it too
+          const order = await trx('orders').where({ id: orderId }).first<{ item_total: number }>('item_total');
+          await trx('refunds').insert({
+            order_id: orderId, kind: 'refund', whole: true, amount: p.amount, items_value: order.item_total, state: 'sent',
+            asked_by_name: 'ZapKart', asked_at: new Date(), decided_by_name: 'ZapKart', decided_at: new Date(), provider_refund_id: refund.id,
+          });
           await trx('order_events').insert({ order_id: orderId, label: `${why}: ₹${p.amount / 100} refunded`, at: new Date() });
         });
       } catch (error) {
@@ -370,7 +444,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   /* ================================================================== admin */
 
   private async adminViews(rows: OrderRow[]): Promise<AdminOrderView[]> {
-    const views = await this.withItems(rows);
+    const views = await this.withItems(rows, this.db, true);
     if (!views.length) return [];
     const ids = rows.map((r) => r.id);
     const [customers, events, payments] = await Promise.all([
@@ -387,6 +461,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         customer: { id: Number(rows[i].customer_id), name: [c?.first_name, c?.last_name].filter(Boolean).join(' ') || 'Shopper', phone: c?.phone ?? null, email: c?.email ?? null, since: iso(c?.created_at ?? null) ?? '' },
         events: events.filter((e) => Number(e.order_id) === id).map((e) => ({ label: e.label, at: iso(e.at)!, by: e.by_name ?? 'ZapKart' })),
         payments: payments.filter((p) => Number(p.order_id) === id).map((p) => ({ providerOrderId: p.provider_order_id, paymentId: p.provider_payment_id, method: p.method, amount: p.amount, status: p.status, refundId: p.refund_id })),
+        fixes: v.fixes as AdminFix[],
       };
     });
   }

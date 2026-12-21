@@ -19,7 +19,7 @@ const empties = {
 
 /** Every problem shoppers told us about, most urgent first. */
 export default function Support() {
-  const { customers, stores, staff, settings, orders } = useAdmin();
+  const { customers, stores, settings, orders } = useAdmin();
   const now = useNow();
   const { shownStores, can } = useSession();
   const tickets = useMyTickets();
@@ -30,7 +30,7 @@ export default function Support() {
   const many = shownStores.length > 1;
   const name = (t: Ticket) => customers.find((c) => c.id === t.customerId)?.name ?? '';
   const storeName = (t: Ticket) => stores.find((s) => s.id === t.storeId)?.name ?? '';
-  const helper = (t: Ticket) => staff.find((s) => s.id === t.assignedTo)?.name;
+  const helper = (t: Ticket) => t.assignedName;
 
   const columns: ResourceColumn<Ticket>[] = [
     { key: 'id', header: 'Ticket', width: '9%', className: 'adm-col-num', strong: true, sortable: true, render: (t) => <Link to={`/support/${t.id}`} className="u-num" onClick={(e) => e.stopPropagation()}>{t.id}</Link> },
@@ -50,7 +50,7 @@ export default function Support() {
         {can('tickets.reply') && <ButtonLink as={Link} to="/support/new" variant="primary" icon={Plus}>New ticket</ButtonLink>}
       </div>
       <ResourceTable
-        view={tab} uses={[customers, stores, staff, orders, settings, many, now]} label="Tickets" noun="tickets" rows={tickets.filter((t) => t.status === tab)} columns={columns} rowKey={(t) => t.id} onRowClick={(t) => go(`/support/${t.id}`)} empty={empties[tab]} defaultSort={{ key: 'due', direction: 'asc' }}
+        view={tab} uses={[customers, stores, orders, settings, many, now]} label="Tickets" noun="tickets" rows={tickets.filter((t) => t.status === tab)} columns={columns} rowKey={(t) => t.id} onRowClick={(t) => go(`/support/${t.id}`)} empty={empties[tab]} defaultSort={{ key: 'due', direction: 'asc' }}
         search={{ placeholder: 'Search by ticket, order or shopper', text: (t) => `${t.id} ${t.orderId ?? ''} ${name(t)} ${storeName(t)}` }}
         filters={[
           { id: 'problem', label: 'Problem', options: problemTypes.map((value) => ({ value, label: problemInfo[value].label })), test: (t, v) => t.problem === v },

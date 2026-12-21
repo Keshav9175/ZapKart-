@@ -4,7 +4,6 @@ import { Paperclip } from 'lucide-react';
 import { isPlaced } from '@/checkout/orders';
 import { dayOf, fixText, timeOf, when } from '@/data/order-rules';
 import { problemInfo, requestStatusInfo } from '@/data/support';
-import { keepPhotos } from '@/orders/photos';
 import { useLeaveGuard } from '@/orders/useLeaveGuard';
 import { useAccount } from '@/state/account-context';
 import { AccountPage, Art, Badge, Button, Card, Chat, ChatDay, Composer, EmptyState, FixRow, Message, PhotoPicker, useToast } from '@/zapkart';
@@ -16,6 +15,7 @@ export function RequestPage() {
   const { toast } = useToast();
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const guard = useLeaveGuard(!!text.trim() || photos.length > 0);
   const request = account?.requests.find((r) => r.id === id);
@@ -31,18 +31,28 @@ export function RequestPage() {
   }
   const found = account?.orders.find((o) => o.id === request.orderId);
   const order = isPlaced(found) ? found : undefined;
-  const fix = order?.fixes?.find((f) => f.requestId === request.id);
+  // The newest one counts: a declined refund can be followed by a new one
+  // Every refund or replacement made for this request (one request can get both)
+  const fixes = order?.fixes?.filter((f) => f.requestId === request.id) ?? [];
   const status = requestStatusInfo[request.status];
   const solved = request.status === 'solved';
   const last = request.messages[request.messages.length - 1];
 
+  // The text stays in the box until the server has it, so nothing is lost if sending fails
   const send = async (said: string) => {
     if (!navigator.onLine) { toast({ title: 'Your message was not sent', text: 'Check your internet connection, then try again.' }); return; }
-    const kept = await keepPhotos(photos);
-    replyTo(request.id, said, kept.length ? kept : undefined);
-    setText('');
-    setPhotos([]);
-    if (solved) toast({ title: 'Your request is open again' });
+    if (busy) return;
+    setBusy(true);
+    try {
+      await replyTo(request.id, said, photos.length ? photos : undefined);
+      setText('');
+      setPhotos([]);
+      if (solved) toast({ title: 'Your request is open again' });
+    } catch (error) {
+      toast({ title: 'Your message was not sent', text: error instanceof Error ? error.message : 'Try again in a moment.' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -53,7 +63,7 @@ export function RequestPage() {
           {order && <div><dt>Order</dt><dd><Link to={`/account/orders/${order.id}`}>{order.id}</Link></dd></div>}
           <div><dt>Sent</dt><dd>{when(request.createdAt)}</dd></div>
         </dl>
-        {order && fix && <div className="mn-rows"><FixRow {...fixText(order, fix)} /></div>}
+        {order && fixes.length > 0 && <div className="mn-rows">{fixes.map((f) => <FixRow key={f.id} {...fixText(order, f)} />)}</div>}
         <Card as="section" title="Messages" titleAs="h2">
           <div className="mn-conversation">
             <div ref={log} className="mn-conversation-log" tabIndex={0} role="group" aria-label="Messages">

@@ -5,7 +5,7 @@
  * Money comes in paise and is shown in rupees. Times come as ISO dates and become numbers.
  */
 import { api } from '@/api/client';
-import type { CatalogProduct, Customer, Order, OrderStatus, PaymentState } from '@admin/data/types';
+import type { CatalogProduct, Customer, Fix, Order, OrderStatus, PaymentState } from '@admin/data/types';
 import { packKey } from './stores';
 
 /* ------------------------------------------------------------ API shapes */
@@ -30,6 +30,14 @@ export interface ApiAdminOrder {
   customer: { id: number; name: string; phone: string | null; email: string | null; since: string };
   events: { label: string; at: string; by: string }[];
   payments: { providerOrderId: string; paymentId: string | null; method: string | null; amount: number; status: string; refundId: string | null }[];
+  /** Refunds and replacements, oldest first. Amounts in paise. */
+  fixes: {
+    id: number; kind: 'refund' | 'replacement'; whole: boolean; amount: number; itemsValue: number; state: 'waiting' | 'sent' | 'done' | 'declined';
+    items: { packId: number; quantity: number }[]; askedBy: string; askedAt: string; decidedBy: string | null; decidedAt: string | null; reason: string | null;
+    ticketId: string | null; replacementOrderId: string | null; upi: string | null; providerRefundId: string | null;
+  }[];
+  /** Set on a free replacement order. */
+  replaces: { orderId: string; ticketId: string | null } | null;
 }
 
 /* ------------------------------------------------------------ Converters */
@@ -53,7 +61,31 @@ function packIdOf(line: ApiAdminOrder['lines'][number], products: CatalogProduct
   return product?.packs.find((k) => k.dbId === line.packId)?.id ?? packKey(line.pack);
 }
 
+/** A refund as the screens know it. "sent" (money on its way) and "done" both read as given. */
+function toFix(f: ApiAdminOrder['fixes'][number], o: ApiAdminOrder, products: CatalogProduct[]): Fix {
+  return {
+    id: String(f.id),
+    kind: f.kind,
+    lines: f.items.map((i) => {
+      const line = o.lines.find((l) => l.packId === i.packId);
+      return { productId: line?.productId ?? '', packId: line ? packIdOf(line, products) : '', quantity: i.quantity, price: line ? rupeesOf(line.price) : undefined, dbPackId: i.packId };
+    }),
+    whole: f.whole || undefined,
+    amount: rupeesOf(f.amount),
+    items: rupeesOf(f.itemsValue),
+    state: f.state === 'waiting' ? 'waiting' : f.state === 'declined' ? 'declined' : 'done',
+    askedBy: f.askedBy,
+    askedAt: time(f.askedAt),
+    decidedBy: f.decidedBy ?? undefined,
+    decidedAt: f.decidedAt ? time(f.decidedAt) : undefined,
+    reason: f.reason ?? undefined,
+    ticketId: f.ticketId ?? undefined,
+    orderId: f.replacementOrderId ?? undefined,
+  };
+}
+
 export function toOrder(o: ApiAdminOrder, products: CatalogProduct[]): Order {
+  const fixes = (o.fixes ?? []).map((f) => toFix(f, o, products));
   return {
     id: o.id,
     dbId: orderDbId(o.id),
@@ -61,8 +93,11 @@ export function toOrder(o: ApiAdminOrder, products: CatalogProduct[]): Order {
     customerId: customerIdOf(o.customer.id),
     status: o.status,
     placedAt: time(o.placedAt),
-    lines: o.lines.map((l) => ({ productId: l.productId, packId: packIdOf(l, products), quantity: l.quantity, price: rupeesOf(l.price), name: l.name, packLabel: l.pack, image: l.image ?? undefined })),
-    payment: { method: methods[o.payment.method], state: states[o.payment.state] },
+    lines: o.lines.map((l) => ({ productId: l.productId, packId: packIdOf(l, products), quantity: l.quantity, price: rupeesOf(l.price), name: l.name, packLabel: l.pack, image: l.image ?? undefined, dbPackId: l.packId })),
+    // A refund that waits for an admin shows as "Refund requested"
+    payment: { method: methods[o.payment.method], state: fixes.some((f) => f.state === 'waiting' && f.kind === 'refund') ? 'refund-requested' : states[o.payment.state] },
+    fixes: fixes.length ? fixes : undefined,
+    replaces: o.replaces ? { orderId: o.replaces.orderId, ticketId: o.replaces.ticketId ?? undefined } : undefined,
     events: o.events.map((e) => ({ label: e.label, at: time(e.at), by: e.by })),
     times: Object.fromEntries(Object.entries(o.times).map(([k, v]) => [k, time(v)])),
     rider: o.rider ?? undefined,

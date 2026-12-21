@@ -4,7 +4,7 @@ import type { StaffPrincipal } from '../access/access.service.js';
 import { AdminRoute, Can, CurrentStaff } from '../access/staff-auth.guard.js';
 import { ApiBodyFrom, ApiErrors, ApiOk } from '../common/openapi.js';
 import { ZodPipe } from '../common/zod.pipe.js';
-import { publicSettingsSchema, settingsSchema, updateSettingsSchema, type SettingsUpdate } from './settings.schemas.js';
+import { publicSettingsSchema, settingsSchema, supportSettingsSchema, updateSettingsSchema, type SettingsUpdate } from './settings.schemas.js';
 import { SettingsService } from './settings.service.js';
 
 @ApiTags('Settings')
@@ -32,6 +32,15 @@ export class AdminSettingsController {
   @ApiOk(settingsSchema)
   get() {
     return this.settings.get();
+  }
+
+  // Any staff member: the Refund dialog (orders.refund) and the support queue (tickets.view) both need these, and they hold nothing secret
+  @Get('support')
+  @ApiOperation({ summary: 'Reply targets and refund limit', description: 'For every staff member, so refund and support screens use the real rules. refundLimit in paise, reply targets in minutes.' })
+  @ApiOk(supportSettingsSchema)
+  async support() {
+    const s = await this.settings.get();
+    return { replyTargets: s.replyTargets, refundLimit: s.refundLimit };
   }
 
   @Patch()

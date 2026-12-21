@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Bike, CircleHelp, CircleX, Download, NotebookPen, RotateCcw } from 'lucide-react';
+import { Bike, CircleHelp, CircleX, Download, NotebookPen, PackagePlus, RotateCcw } from 'lucide-react';
 import { isPlaced, type PlacedOrder } from '@/checkout/orders';
 import { isActive } from '@/data/account';
 import { arrivesBy, boughtLine, canCancel, fixText, isLate, itemsIn, moneyGoesTo, orderLabel, when } from '@/data/order-rules';
@@ -95,8 +95,13 @@ export function OrderPage() {
           </div>
           <div className="mn-order-col">
             <Card as="section" title="Bill" titleAs="h2" actions={!order.unpaid && !order.checking && <Button size="sm" variant="ghost" icon={Download} onClick={save}>Download bill</Button>}>
-              <BillSummary bill={bill} deliveryFee={billRules.deliveryFee} totalLabel={paid ? 'Paid' : payment === 'cod' && active ? 'To pay' : 'Total'} />
-              <div className="mn-order-paid"><CheckoutFact icon={paymentWays[payment].icon} title={paymentWays[payment].label}>{order.coupon && bill.couponOff > 0 && <span>Coupon {order.coupon} used</span>}</CheckoutFact></div>
+              <BillSummary bill={bill} deliveryFee={billRules.deliveryFee} totalLabel={order.replaces ? 'Total' : paid ? 'Paid' : payment === 'cod' && active ? 'To pay' : 'Total'} />
+              <div className="mn-order-paid">
+                {/* A free replacement has nothing to pay: say what it replaces instead of the payment way */}
+                {order.replaces
+                  ? <CheckoutFact icon={PackagePlus} title="Free replacement"><span>For order <Link to={`/account/orders/${order.replaces}`}>{order.replaces}</Link></span></CheckoutFact>
+                  : <CheckoutFact icon={paymentWays[payment].icon} title={paymentWays[payment].label}>{order.coupon && bill.couponOff > 0 && <span>Coupon {order.coupon} used</span>}</CheckoutFact>}
+              </div>
             </Card>
           </div>
         </div>

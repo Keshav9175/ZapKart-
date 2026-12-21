@@ -95,7 +95,11 @@ export const canReplace = (o: Order) => canGiveBack(o) && o.status === 'delivere
 export const overLimit = (o: Order, amount: number, settings: PlatformSettings) => givenSoFar(o) + amount > settings.refundLimit;
 
 /** This item can't be sent again: the store has none left, or hides it. */
-export const isGone = (o: Order, l: OrderLine, inventory: Inventory) => { const r = inventory[o.storeId]?.[`${l.productId}/${l.packId}`]; return !r || r.hidden || r.stock < l.quantity; };
+/**
+ * Out of stock at the order's store? No stock row means we don't know (roles without inventory.view don't load stock):
+ * then the button stays on and the server, which always checks stock, answers OUT_OF_STOCK if there is none.
+ */
+export const isGone = (o: Order, l: OrderLine, inventory: Inventory) => { const r = inventory[o.storeId]?.[`${l.productId}/${l.packId}`]; return !!r && (r.hidden || r.stock < l.quantity); };
 
 /** Why a replacement can't go out, if it can't. */
 export function replaceProblem(o: Order, lines: OrderLine[], inventory: Inventory, products: CatalogProduct[], store?: StoreRecord): string | undefined {

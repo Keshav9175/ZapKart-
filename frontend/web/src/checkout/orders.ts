@@ -38,6 +38,8 @@ export interface PlacedOrder extends AccountOrder {
   rider?: string;
   cancelReason?: string;
   fixes?: OrderFix[];
+  /** A free replacement: the order it makes up for. */
+  replaces?: string;
 }
 
 export const isPlaced = (o: AccountOrder | undefined): o is PlacedOrder => !!o && 'bill' in o && 'address' in o;

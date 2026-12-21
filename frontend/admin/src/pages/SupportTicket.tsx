@@ -13,6 +13,7 @@ import { ago, DAY, dayOf, timeOf } from '@admin/data/clock';
 import { isActive, lineInfo, orderTotal } from '@admin/data/rules';
 import { isOpen, problemInfo } from '@admin/data/support';
 import type { Order, Ticket } from '@admin/data/types';
+import { useFailure } from '@admin/api/access';
 import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 
@@ -49,22 +50,28 @@ const blank: Draft = { reply: '', note: '', photos: [], wait: false };
 /** Reply to the shopper, or write a note for the team. The two look different and keep their own text. */
 function ReplyBox({ ticket, draft, setDraft }: { ticket: Ticket; draft: Draft; setDraft: (d: Draft) => void }) {
   const { addMessage } = useAdmin();
-  const { user, can } = useSession();
+  const { can } = useSession();
   const { toast } = useToast();
+  const failed = useFailure();
   const mayReply = can('tickets.reply');
   const [mode, setMode] = useState<'reply' | 'note'>(mayReply ? 'reply' : 'note');
+  const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const note = mode === 'note';
+  // The text stays in the box until the server has it, so nothing is lost if sending fails
   const send = (text: string) => {
-    if (note) {
-      addMessage(ticket.id, { from: 'note', text }, user, { fromStore: !mayReply });
-      setDraft({ ...draft, note: '' });
-      toast({ title: !mayReply && ticket.store === 'asked' ? 'Answer sent to the support team' : 'Note added' });
-    } else {
-      addMessage(ticket.id, { from: 'team', text, photos: draft.photos.length ? draft.photos : undefined }, user, { waitForShopper: draft.wait });
-      setDraft({ ...draft, reply: '', photos: [], wait: false });
-      toast({ title: 'Reply sent', text: draft.wait ? 'Waiting for the shopper now.' : undefined });
-    }
+    if (busy) return;
+    setBusy(true);
+    const done = note
+      ? addMessage(ticket.id, { from: 'note', text }).then(() => {
+        setDraft({ ...draft, note: '' });
+        toast({ title: !mayReply && ticket.store === 'asked' ? 'Answer sent to the support team' : 'Note added' });
+      })
+      : addMessage(ticket.id, { from: 'team', text, photos: draft.photos.length ? draft.photos : undefined }, { waitForShopper: draft.wait }).then(() => {
+        setDraft({ ...draft, reply: '', photos: [], wait: false });
+        toast({ title: 'Reply sent', text: draft.wait ? 'Waiting for the shopper now.' : undefined });
+      });
+    done.catch((e: unknown) => { const t = failed(e); if (t) toast({ title: note ? 'Couldn’t add the note' : 'Couldn’t send the reply', text: t, tone: 'danger' }); }).finally(() => setBusy(false));
   };
   return (
     <div className={cx('adm-reply', note && 'is-note')}>
@@ -116,7 +123,7 @@ export default function SupportTicket() {
 }
 
 function TicketPage({ id }: { id: string }) {
-  const { tickets, findOrder, customers, staff, stores } = useAdmin();
+  const { tickets, findOrder, customers, stores } = useAdmin();
   const now = useNow();
   const { inScope, can, role } = useSession();
   const { panels, ask, may } = useTicketActions();
@@ -130,7 +137,7 @@ function TicketPage({ id }: { id: string }) {
   const order = ticket.orderId ? findOrder(ticket.orderId) : undefined;
   const customer = customers.find((c) => c.id === ticket.customerId);
   const store = stores.find((s) => s.id === ticket.storeId);
-  const helper = staff.find((s) => s.id === ticket.assignedTo);
+  const helper = ticket.assignedName;
   const past = tickets.filter((t) => t.customerId === ticket.customerId && t.id !== ticket.id && (t.storeId ? inScope(t.storeId) : role.scope === 'all'));
   const contact = can('customers.contact') || (!!order && isActive(order) && can('orders.view'));
   const m = may(ticket);
@@ -163,7 +170,7 @@ function TicketPage({ id }: { id: string }) {
             <DescriptionList items={[
               { term: 'Time to reply', detail: <ReplyTime ticket={ticket} /> },
               ...(ticket.wants ? [{ term: 'Shopper wants', detail: ticket.wants === 'refund' ? 'A refund' : 'A replacement' }] : []),
-              { term: 'Assigned to', detail: <span className="adm-assigned">{helper?.name ?? 'Nobody'}{m.assign && <Button size="sm" variant="link" onClick={() => ask('assign', ticket)}>{helper ? 'Change' : 'Assign'}</Button>}</span> },
+              { term: 'Assigned to', detail: <span className="adm-assigned">{helper ?? 'Nobody'}{m.assign && <Button size="sm" variant="link" onClick={() => ask('assign', ticket)}>{helper ? 'Change' : 'Assign'}</Button>}</span> },
               { term: 'Store', detail: store?.name ?? 'None' },
               { term: 'Came in', detail: `${ago(ticket.createdAt, now)}${ticket.byPhone ? ', by phone' : ''}` },
             ]} />

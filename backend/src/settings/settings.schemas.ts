@@ -28,6 +28,9 @@ export const publicSettingsSchema = settingsSchema.pick({
   freeDeliveryFrom: true, deliveryFee: true, handlingFee: true, minimumOrder: true, maxPerItem: true, deliverWithin: true, cashOnDelivery: true,
 });
 
+/** What support and refund staff need: the reply targets and the refund limit. No commission or alert switches. */
+export const supportSettingsSchema = settingsSchema.pick({ replyTargets: true, refundLimit: true });
+
 /** PATCH: any subset of the fields. */
 export const updateSettingsSchema = settingsSchema.partial().refine((body) => Object.keys(body).length > 0, { message: 'Change at least one setting' });
 

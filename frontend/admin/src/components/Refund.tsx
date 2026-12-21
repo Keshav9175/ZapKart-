@@ -4,6 +4,7 @@ import { Check, PackagePlus, RotateCcw, X } from 'lucide-react';
 import { Alert, Badge, Button, Field, IconBox, Modal, rupees, SegmentedControl, useToast } from '@/zapkart';
 import { ago } from '@admin/data/clock';
 import { canReplace, fixedOf, fixNames, fixStateInfo, fixText, givenSoFar, isGone, leftLines, overLimit, refundAmount, refundTo, replaceProblem, valueOf, waitingFix } from '@admin/data/support';
+import { useFailure } from '@admin/api/access';
 import type { Fix, Order, OrderLine, Ticket } from '@admin/data/types';
 import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
@@ -25,8 +26,10 @@ export interface GiveBackDialogProps {
  */
 export function GiveBackDialog({ order, ticket, kind: first, onClose }: GiveBackDialogProps) {
   const { products, settings, inventory, stores, giveBack } = useAdmin();
-  const { user, can } = useSession();
+  const { can } = useSession();
   const { toast } = useToast();
+  const failed = useFailure();
+  const [busy, setBusy] = useState(false);
   const [kind, setKind] = useState(first);
   const cancelled = order.status === 'cancelled';
   const [whole, setWhole] = useState(cancelled);
@@ -48,17 +51,25 @@ export function GiveBackDialog({ order, ticket, kind: first, onClose }: GiveBack
   const blocked = !refund && (store?.status !== 'open' || order.lines.every((l) => fixedOf(order, l).left === 0 || isGone(order, { ...l, quantity: 1 }, inventory)));
   const thing = refund ? 'refund' : 'replacement';
 
+  // The server works out the amount again and decides whether it waits; the message follows its answer
   const submit = () => {
     if (!(refund && whole) && chosen.length === 0) { setError('Choose at least one item.'); return; }
-    giveBack(order.id, { kind, lines: refund && whole ? leftLines(order) : chosen, whole: refund && whole ? true : undefined, amount, ticketId: ticket?.id }, user.name, waits);
-    toast(waits ? { title: 'Sent for approval', text: `An admin has to approve this ${thing}.`, tone: 'info' } : refund ? { title: `Refunded ${rupees(amount)}`, text: order.id } : { title: 'Replacement created', text: `${store?.name} can pack it now.` });
-    onClose();
+    if (busy) return;
+    setBusy(true);
+    giveBack(order.id, { kind, lines: refund && whole ? leftLines(order) : chosen, whole: refund && whole ? true : undefined, ticketId: ticket?.id })
+      .then((fix) => {
+        const sent = fix?.amount ?? amount;
+        toast(fix?.state === 'waiting' ? { title: 'Sent for approval', text: `An admin has to approve this ${thing}.`, tone: 'info' } : refund ? { title: `Refunded ${rupees(sent)}`, text: order.id } : { title: 'Replacement created', text: `${store?.name} can pack it now.` });
+        onClose();
+      })
+      .catch((e: unknown) => { const text = failed(e); if (text) setError(text); })
+      .finally(() => setBusy(false));
   };
 
   return (
     <Modal
       open onClose={onClose} title={refund ? `Refund ${order.id}` : `Replace items from ${order.id}`} className="adm-give" icon={<IconBox size="lg" tone="primary" icon={refund ? RotateCcw : PackagePlus} />}
-      footer={<><Button onClick={onClose}>Go back</Button><Button variant="primary" disabled={blocked} onClick={submit}>{waits ? 'Ask for approval' : refund ? (amount ? `Refund ${rupees(amount)}` : 'Refund') : 'Send replacement'}</Button></>}
+      footer={<><Button onClick={onClose}>Go back</Button><Button variant="primary" disabled={blocked} loading={busy} onClick={submit}>{waits ? 'Ask for approval' : refund ? (amount ? `Refund ${rupees(amount)}` : 'Refund') : 'Send replacement'}</Button></>}
     >
       <div className="adm-stack">
         {problem && <Alert tone="warning" title={problem} text="Offer a refund instead." actions={<Button size="sm" onClick={() => { setKind('refund'); setWhole(false); setLines(asked); setError(''); }}>Refund instead</Button>} />}
@@ -71,7 +82,8 @@ export function GiveBackDialog({ order, ticket, kind: first, onClose }: GiveBack
                 const { refunded, replaced, left } = fixedOf(order, l);
                 if (left === 0) return { max: 0, note: refunded >= replaced ? 'Already refunded' : 'Already replaced' };
                 if (!refund && isGone(order, { ...l, quantity: 1 }, inventory)) return { max: 0, note: <span className="adm-bad">Out of stock</span> };
-                return { max: refund ? left : Math.min(left, inventory[order.storeId]?.[`${l.productId}/${l.packId}`]?.stock ?? 0) };
+                // Unknown stock (role can't see stock): up to what's left; the server checks stock when it makes the replacement
+                return { max: refund ? left : Math.min(left, inventory[order.storeId]?.[`${l.productId}/${l.packId}`]?.stock ?? left) };
               }}
             />
           </Field>
@@ -83,6 +95,7 @@ export function GiveBackDialog({ order, ticket, kind: first, onClose }: GiveBack
           />
         ) : <Amounts rows={[['Worth', rupees(amount)]]} total={['Shopper pays', 'Free']} />}
         {waits && <Alert tone="info" title="This needs an admin’s approval" text={`Refunds and replacements above ${rupees(settings.refundLimit)} on one order need approval.${before ? ` This order already has ${rupees(before)}.` : ''}`} />}
+        {error && (refund && whole) && <Alert tone="danger" title="Couldn’t do this" text={error} />}
       </div>
     </Modal>
   );
@@ -91,8 +104,10 @@ export function GiveBackDialog({ order, ticket, kind: first, onClose }: GiveBack
 /** Says that a refund or replacement waits for an admin. Admins can answer it right here. */
 export function ApprovalAlert({ order }: { order: Order }) {
   const { decideFix, inventory, products, stores } = useAdmin();
-  const { user, can } = useSession();
+  const { can } = useSession();
   const { toast } = useToast();
+  const failed = useFailure();
+  const fail = (title: string) => (e: unknown) => { const text = failed(e); if (text) toast({ title, text, tone: 'danger' }); };
   const now = useNow();
   const [ask, setAsk] = useState<'yes' | 'no' | null>(null);
   const fix = waitingFix(order);
@@ -115,11 +130,11 @@ export function ApprovalAlert({ order }: { order: Order }) {
       <ConfirmDialog
         open={ask === 'yes'} onClose={() => setAsk(null)} icon={Check} danger={false} title={`Approve ${name.toLowerCase()}?`} confirm="Approve" cancel="Go back"
         text={refund ? `The money goes back to the shopper’s ${refundTo(order)}. This can’t be undone.` : 'The store gets a free order to pack.'}
-        onConfirm={() => { decideFix(order.id, f.id, true, user.name); toast({ title: refund ? `Refunded ${rupees(f.amount)}` : 'Replacement created', text: order.id }); }}
+        onConfirm={() => { decideFix(order.id, f.id, true).then(() => toast({ title: refund ? `Refunded ${rupees(f.amount)}` : 'Replacement created', text: order.id }), fail('Couldn’t approve it')); }}
       />
       <ReasonDialog
         open={ask === 'no'} onClose={() => setAsk(null)} icon={X} title={`Decline ${name.toLowerCase()}?`} text={`${f.askedBy} sees your reason. The shopper is not told.`} label="Why are you declining?" confirm="Decline"
-        reasons={['The amount is too high', 'We need a photo first', 'The items were fine']} onConfirm={(r) => { decideFix(order.id, f.id, false, user.name, r); toast({ title: 'Declined', text: order.id, tone: 'info' }); }}
+        reasons={['The amount is too high', 'We need a photo first', 'The items were fine']} onConfirm={(r) => { decideFix(order.id, f.id, false, r).then(() => toast({ title: 'Declined', text: order.id, tone: 'info' }), fail('Couldn’t decline it')); }}
       />
     </>
   );

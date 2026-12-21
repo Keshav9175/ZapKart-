@@ -6,10 +6,10 @@ import { Screen } from '@admin/components/Screen';
 import { differs, useUnsavedPage } from '@admin/components/Unsaved';
 import { ago } from '@admin/data/clock';
 import { lineInfo, orderTotal, statusInfo } from '@admin/data/rules';
-import { isOpen, problemInfo, problemTypes, speedOf } from '@admin/data/support';
+import { isOpen, problemInfo, problemTypes } from '@admin/data/support';
 import type { OrderLine, ProblemType } from '@admin/data/types';
+import { useFailure } from '@admin/api/access';
 import { useAdmin, useNow } from '@admin/state/AdminData';
-import { useSession } from '@admin/state/Session';
 
 const NONE = 'none';
 const start = { customerId: '', orderId: '', problem: '' as ProblemType | '', lines: [] as OrderLine[], text: '', photos: [] as string[], wants: 'refund' };
@@ -18,8 +18,9 @@ const start = { customerId: '', orderId: '', problem: '' as ProblemType | '', li
 export default function SupportNew() {
   const { customers, orders, products, settings, tickets, stores, addTicket } = useAdmin();
   const now = useNow();
-  const { user } = useSession();
   const { toast } = useToast();
+  const failed = useFailure();
+  const [busy, setBusy] = useState(false);
   const go = useNavigate();
   const [d, setD] = useState(start);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -35,21 +36,22 @@ export default function SupportNew() {
   const store = stores.find((s) => s.id === order?.storeId);
 
   const finish = () => {
-    if (!d.problem) return;
-    leave();
-    const id = addTicket({
-      customerId: d.customerId, orderId: order?.id, storeId: order?.storeId, problem: d.problem, lines: asksItems ? d.lines : [], wants: asksItems ? (d.wants as 'refund' | 'replacement') : undefined,
-      status: 'progress', assignedTo: user.id, speed: speedOf(order), waitingSince: now, byPhone: true, text: d.text.trim(), photos: d.photos,
-    }, user.name);
-    toast({ title: `${id} is ready`, text: 'It is assigned to you.' });
-    go(`/support/${id}`, { replace: true });
+    if (!d.problem || busy) return;
+    setBusy(true);
+    addTicket({ customerId: d.customerId, orderId: order?.id, problem: d.problem, lines: asksItems ? d.lines : [], wants: asksItems ? (d.wants as 'refund' | 'replacement') : undefined, text: d.text.trim(), photos: d.photos })
+      .then((id) => {
+        leave();
+        toast({ title: `${id} is ready`, text: 'It is assigned to you.' });
+        go(`/support/${id}`, { replace: true });
+      })
+      .catch((e: unknown) => { const t = failed(e); if (t) toast({ title: 'Couldn’t make the ticket', text: t, tone: 'danger' }); setBusy(false); });
   };
 
   return (
     <Screen title="New ticket" needs="tickets.reply" back={{ to: '/support', label: 'Support' }} width="narrow">
       {dialog}
       <div className="mn-card adm-wizard">
-        <FormWizard finishLabel="Make ticket" onFinish={finish} steps={[
+        <FormWizard finishLabel="Make ticket" onFinish={finish} busy={busy} steps={[
           {
             title: 'Shopper', validate: () => check({ customer: !customer && 'Choose a shopper.', order: !!customer && !d.orderId && 'Choose an order, or “Not about an order”.' }), content: (
               <div className="adm-stack">

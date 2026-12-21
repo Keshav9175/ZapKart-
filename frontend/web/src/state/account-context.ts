@@ -26,9 +26,10 @@ export interface AccountState {
   /** Money paid online goes back by itself. Throws ApiError (already packed, offline). */
   cancelOrder: (id: string, reason: string) => Promise<void>;
   /** Sends a new support request. Gives back its number. */
-  sendRequest: (request: Pick<SupportRequest, 'orderId' | 'problem' | 'lines' | 'wants' | 'upi'> & { text: string; photos?: string[] }) => string;
+  /** Sends a help request to the API. Gives back the request as saved (its number and reply time). */
+  sendRequest: (request: Pick<SupportRequest, 'orderId' | 'problem' | 'lines' | 'wants' | 'upi'> & { text: string; photos?: string[] }) => Promise<SupportRequest>;
   /** Writing to a solved request opens it again. */
-  replyTo: (id: string, text: string, photos?: string[]) => void;
+  replyTo: (id: string, text: string, photos?: string[]) => Promise<void>;
   /** Adds the address, or changes the one with the same id. false (with a toast) if the API said no. */
   saveAddress: (address: DeliveryLocation) => Promise<boolean>;
   deleteAddress: (id: string) => Promise<void>;

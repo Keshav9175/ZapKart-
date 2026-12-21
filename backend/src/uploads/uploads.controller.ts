@@ -13,7 +13,7 @@ import { MAX_PHOTO_BYTES, uploadFolders, UploadsService, type UploadFolder } fro
 interface UploadedPhoto { buffer: Buffer; size: number }
 
 /** Who may upload into which folder. */
-const needs: Record<UploadFolder, 'products.edit' | 'categories.edit'> = { products: 'products.edit', categories: 'categories.edit' };
+const needs: Record<UploadFolder, 'products.edit' | 'categories.edit' | 'tickets.reply'> = { products: 'products.edit', categories: 'categories.edit', tickets: 'tickets.reply' };
 
 @ApiTags('Admin: catalogue')
 @AdminRoute()
@@ -27,9 +27,9 @@ export class UploadsController {
   @ApiOperation({
     summary: 'Upload a photo',
     description: 'Form data with one file in the field "photo": JPG, PNG or WebP, up to 2 MB. Answers with the address to save in a product or category. '
-      + 'products needs products.edit, categories needs categories.edit. Kept on the server’s disk for now (S3 later).',
+      + 'products needs products.edit, categories needs categories.edit, tickets (photos in replies to shoppers) needs tickets.reply. Kept on the server’s disk for now (S3 later).',
   })
-  @ApiPathParam('folder', 'products or categories', 'products')
+  @ApiPathParam('folder', 'products, categories or tickets', 'products')
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', required: ['photo'], properties: { photo: { type: 'string', format: 'binary' } } } })
   @ApiOk(uploadResultSchema, 'Saved', 201)

@@ -60,6 +60,43 @@ const billSchema = z.object({
   couponOff: z.number().int().meta({ description: 'Taken off by the coupon.' }), total: z.number().int(),
 }).meta({ description: 'All in paise. total = itemTotal + deliveryFee + handlingFee − couponOff.' });
 
+/* ------------------------------------------- refunds and replacements */
+
+export const fixStates = ['waiting', 'sent', 'done', 'declined'] as const;
+export type FixState = (typeof fixStates)[number];
+/** "TK-1001" or 1001 in a URL or a body → 1001. */
+export const ticketNumber = z.string().regex(/^(TK-)?\d{1,15}$/i, 'Not a ticket number').transform((v) => Number(v.replace(/\D/g, '')));
+export const showTicket = (id: number) => `TK-${id}`;
+
+const fixItemSchema = z.object({ packId: z.number().int(), quantity: z.number().int() });
+
+/** What the shopper sees of a refund or replacement. Who asked and why it was declined stay inside the team. */
+export const shopperFixSchema = z.object({
+  id: z.number().int(),
+  kind: z.enum(['refund', 'replacement']),
+  whole: z.boolean().meta({ description: 'Everything that was left, with delivery and handling.' }),
+  amount: paise('What the shopper gets back (after the coupon’s share), or what the replacement is worth.', 5400),
+  state: z.enum(fixStates).meta({ description: 'waiting: being checked · sent: money on its way, or the replacement order is made · done · declined.' }),
+  items: z.array(fixItemSchema).meta({ description: 'Sizes (packId) and how many. Empty for a whole-order refund of a cancelled order.' }),
+  askedAt: z.string(),
+  decidedAt: z.string().nullable(),
+  ticketId: z.string().nullable().meta({ example: 'TK-1001' }),
+  replacementOrderId: z.string().nullable().meta({ example: 'ZK-10007' }),
+  replacementDeliveredAt: z.string().nullable().meta({ description: 'When the replacement order was delivered. null = not yet (or not a replacement).' }),
+  upi: z.string().nullable(),
+});
+
+export const adminFixSchema = shopperFixSchema.extend({
+  itemsValue: paise('Those items at full price, before the coupon. Payouts use this.', 6000),
+  askedBy: z.string(),
+  decidedBy: z.string().nullable(),
+  reason: z.string().nullable().meta({ description: 'Why it was declined.' }),
+  providerRefundId: z.string().nullable(),
+});
+
+const replacesSchema = z.object({ orderId: z.string(), ticketId: z.string().nullable() }).nullable()
+  .meta({ description: 'Set on a free replacement order: the order it makes up for.' });
+
 export const orderSchema = z.object({
   id: z.string().meta({ example: 'ZK-10001' }),
   status: z.enum(orderStatuses),
@@ -84,6 +121,8 @@ export const orderSchema = z.object({
     delivery: z.boolean().meta({ description: 'It paid the delivery fee.' }),
     packIds: z.array(z.number().int()).nullable().meta({ description: 'The sizes it worked on (category coupons). null = all items.' }),
   }).nullable(),
+  fixes: z.array(shopperFixSchema).meta({ description: 'Refunds and replacements on this order, oldest first.' }),
+  replaces: replacesSchema,
 });
 
 export const placedSchema = z.object({
@@ -110,6 +149,7 @@ export const adminOrderSchema = orderSchema.extend({
   customer: z.object({ id: z.number().int(), name: z.string(), phone: z.string().nullable(), email: z.string().nullable(), since: z.string() }),
   events: z.array(z.object({ label: z.string(), at: z.string(), by: z.string() })),
   payments: z.array(z.object({ providerOrderId: z.string(), paymentId: z.string().nullable(), method: z.string().nullable(), amount: z.number().int(), status: z.string(), refundId: z.string().nullable() })),
+  fixes: z.array(adminFixSchema),
 });
 
 export const adminOrderListSchema = z.object({ orders: z.array(adminOrderSchema) });
@@ -128,5 +168,7 @@ export type PlaceOrder = z.infer<typeof placeOrderSchema>;
 export type VerifyPayment = z.infer<typeof verifyPaymentSchema>;
 export type OrderView = z.infer<typeof orderSchema>;
 export type AdminOrderView = z.infer<typeof adminOrderSchema>;
+export type AdminFix = z.infer<typeof adminFixSchema>;
+export type ShopperFix = z.infer<typeof shopperFixSchema>;
 export type AdminListQuery = z.infer<typeof adminListQuerySchema>;
 export type MoveOrder = z.infer<typeof moveOrderSchema>;

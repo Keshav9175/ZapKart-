@@ -1,12 +1,8 @@
 /** Rules for offers. What a code does lives in the shared library, next to the website cart. */
-import { coupons } from '@/data/offers';
 import { couponItems, couponOff, couponProblem, plural, rupees, type BadgeProps } from '@/zapkart';
 import { dayOf, timeOf } from './clock';
 import { past } from './seed';
 import type { CatalogProduct, Offer, OfferStatus, Order, OrderCoupon, OrderLine, PlatformSettings } from './types';
-
-/** The design's sample offers. Only the sample support tickets use them now; the Offers pages load real ones from the API. */
-export const initialOffers: Offer[] = coupons.map((c, i) => ({ ...c, id: `OF-${101 + i}`, used: undefined }));
 
 /* ----------------------------------------------------------------- Status */
 

@@ -4,9 +4,8 @@ import { isPlaced, type PlacedOrder } from '@/checkout/orders';
 import { isActive } from '@/data/account';
 import { arrivesBy, boughtLine, isLate, leftOf, moneyGoesTo, refundValue, upiError } from '@/data/order-rules';
 import { categories, findCategory } from '@/data/shop';
-import { problemInfo, problemsFor, replyTime, type ProblemType } from '@/data/support';
+import { problemInfo, problemsFor, type ProblemType } from '@/data/support';
 import { OrderProgress } from '@/orders/OrderProgress';
-import { keepPhotos } from '@/orders/photos';
 import { ShopRequestRow } from '@/orders/ShopRequestRow';
 import { useLeaveGuard } from '@/orders/useLeaveGuard';
 import { useAccount } from '@/state/account-context';
@@ -44,7 +43,8 @@ function HelpForm({ order }: { order: PlacedOrder }) {
   const [upi, setUpi] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** Why it was not sent: no internet, or what the server said. */
+  const [failed, setFailed] = useState('');
   const [sent, setSent] = useState<{ id: string; replyIn: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const guard = useLeaveGuard(!sent && !sending && (!!text.trim() || photos.length > 0 || Object.keys(units).length > 0));
@@ -94,21 +94,24 @@ function HelpForm({ order }: { order: PlacedOrder }) {
 
   const send = async () => {
     if (!problem || sending) return;
-    setFailed(!navigator.onLine);
-    if (!navigator.onLine) return;
+    if (!navigator.onLine) { setFailed('Check your internet connection, then try again.'); return; }
+    setFailed('');
     setSending(true);
-    const [kept] = await Promise.all([keepPhotos(photos), new Promise((done) => { window.setTimeout(done, 700); })]);
     const names = chosen.map((l) => `${l.name}${l.quantity > 1 ? ` × ${l.quantity}` : ''}`).join(', ');
+    // Photos are made smaller and uploaded with the request (api/support)
     const request = sendRequest({
       orderId: order.id, problem,
       lines: chosen.map(({ productId, packId, quantity }) => ({ productId, packId, quantity })),
       wants: withItems ? wants : undefined,
       upi: withItems && wants === 'refund' && cash ? upi.trim() : undefined,
       text: text.trim() || (problem === 'late' ? 'My order is late.' : `${problemInfo[problem].label}: ${names}`),
-      photos: kept.length ? kept : undefined,
+      photos: photos.length ? photos : undefined,
     });
+    await request.then(
+      (r) => setSent({ id: r.id, replyIn: r.replyIn }),
+      (e: unknown) => setFailed(e instanceof Error ? e.message : 'Try again in a moment.'),
+    );
     setSending(false);
-    setSent({ id: request, replyIn: replyTime(order.status) });
   };
 
   const page = (children: ReactNode) => (
@@ -230,7 +233,7 @@ function HelpForm({ order }: { order: PlacedOrder }) {
               {photos.length > 0 && <div><dt>Photos</dt><dd><Photos photos={photos} /></dd></div>}
               {wants && withItems && <div><dt>You want</dt><dd>{wants === 'refund' ? `Refund of ${rupees(value)} to ${cash ? upi.trim() : moneyGoesTo[order.payment]}` : 'Free replacement'}</dd></div>}
             </dl>
-            {failed && <Alert tone="danger" title="Your request was not sent" text="Check your internet connection, then try again." />}
+            {failed && <Alert tone="danger" title="Your request was not sent" text={failed} />}
           </>
         )}
 

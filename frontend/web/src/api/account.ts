@@ -12,8 +12,8 @@ import { api, ApiError } from './client';
 
 type Options = Parameters<typeof api>[1];
 
-/** The access token lasts 15 minutes. When it ran out, get a new one once and try again. */
-async function authed<T>(path: string, options?: Options): Promise<T> {
+/** The access token lasts 15 minutes. When it ran out, get a new one once and try again. Shopper-only files use it too (api/support). */
+export async function authed<T>(path: string, options?: Options): Promise<T> {
   try {
     return await api<T>(path, options);
   } catch (error) {
@@ -75,12 +75,22 @@ export interface ApiOrder {
   rider: string | null;
   cancelReason: string | null;
   cancelledBy: 'shopper' | 'store' | 'support' | 'system' | null;
+  /** Refunds and replacements, oldest first. Amounts in paise. waiting = the team is checking it. */
+  fixes: { id: number; kind: 'refund' | 'replacement'; whole: boolean; amount: number; state: 'waiting' | 'sent' | 'done' | 'declined'; items: { packId: number; quantity: number }[]; askedAt: string; decidedAt: string | null; ticketId: string | null; replacementOrderId: string | null; replacementDeliveredAt: string | null; upi: string | null }[];
+  /** Set on a free replacement order: the order it makes up for. */
+  replaces: { orderId: string; ticketId: string | null } | null;
 }
 
 /** What the payment window needs. */
 export interface PaymentStart { keyId: string; providerOrderId: string; amount: number; currency: 'INR' }
 
 const rupees = (paise: number) => paise / 100;
+
+/** A size by its database id → the website's product and size keys. A size no longer sold: its slug and label. */
+export const lineKeys = (packId: number, label: string, slug = `pack-${packId}`) => {
+  const [productId, key] = (catalog.packs.get(packId) ?? `${slug}/${packKey(label)}`).split('/');
+  return { productId, packId: key };
+};
 
 /** Database pack id ↔ the website's "productSlug/packKey". */
 let byKey: Map<string, number> | undefined;
@@ -97,7 +107,19 @@ export function toPlaced(o: ApiOrder): PlacedOrder {
   };
   const times: PlacedOrder['times'] = { placed: Date.parse(o.placedAt) };
   for (const [step, at] of Object.entries(o.times)) times[step as Step] = Date.parse(at);
-  const back = o.payment.state === 'refunded';
+  // Orders refunded before refunds were kept on their own (Phase 5) still show the refund
+  const back = o.payment.state === 'refunded' && !o.fixes?.length;
+  const fixes: PlacedOrder['fixes'] = (o.fixes ?? []).map((f) => {
+    // A made replacement is "on the way" until its own order is delivered
+    const coming = f.kind === 'replacement' && f.state === 'done' && !f.replacementDeliveredAt;
+    const doneAt = f.kind === 'replacement' ? f.replacementDeliveredAt : f.decidedAt;
+    return {
+      id: String(f.id), kind: f.kind, whole: f.whole || undefined, amount: rupees(f.amount),
+      lines: f.items.map((i) => { const l = o.lines.find((x) => x.packId === i.packId); return { ...lineKeys(i.packId, l?.pack ?? '', l?.productId), quantity: i.quantity }; }),
+      state: f.state === 'waiting' ? 'checking' : coming ? 'sent' : f.state, askedAt: Date.parse(f.askedAt), doneAt: doneAt ? Date.parse(doneAt) : undefined,
+      requestId: f.ticketId ?? undefined, upi: f.upi ?? undefined,
+    };
+  });
   return {
     id: o.id, status: o.status, placedAt: Date.parse(o.placedAt), etaMinutes: o.etaMinutes, storeId: o.store.id,
     lines: o.lines.map((l) => ({
@@ -113,7 +135,8 @@ export function toPlaced(o: ApiOrder): PlacedOrder {
     unpaid: o.payment.state === 'failed' || undefined,
     times, rider: o.rider ?? undefined, cancelReason: o.cancelReason ?? undefined,
     // Money paid online that went back after a cancel shows as a refund on the order page
-    fixes: back ? [{ id: `refund-${o.id}`, kind: 'refund', lines: [], whole: true, amount: bill.total, state: 'sent', askedAt: times.cancelled ?? Date.now() }] : undefined,
+    fixes: back ? [{ id: `refund-${o.id}`, kind: 'refund', lines: [], whole: true, amount: bill.total, state: 'sent', askedAt: times.cancelled ?? Date.now() }] : fixes.length ? fixes : undefined,
+    replaces: o.replaces?.orderId,
   };
 }
 
