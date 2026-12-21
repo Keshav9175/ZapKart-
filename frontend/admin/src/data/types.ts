@@ -105,6 +105,10 @@ export interface OrderLine {
   quantity: number;
   /** Price of one when it was ordered. Later price changes never touch old orders. */
   price?: number;
+  /** Name and size as they were when ordered (orders from the API). */
+  name?: string;
+  packLabel?: string;
+  image?: string;
 }
 
 /** Kept on the order as it was. Later changes to the offer never touch it. */
@@ -152,13 +156,21 @@ export interface OrderEvent {
 
 export interface Order {
   id: string;
+  /** Set on orders from the API (the number without "ZK-"). Orders without it are sample data. */
+  dbId?: number;
   storeId: string;
   customerId: string;
   status: OrderStatus;
   placedAt: number;
   lines: OrderLine[];
-  payment: { method: 'UPI' | 'Card' | 'Cash on delivery'; state: PaymentState };
+  payment: { method: 'UPI' | 'Card' | 'Netbanking' | 'Cash on delivery'; state: PaymentState };
   events: OrderEvent[];
+  /** When each step happened (orders from the API). */
+  times?: Partial<Record<OrderStatus, number>>;
+  /** Where it goes, as the shopper gave it at checkout (orders from the API). */
+  address?: { line: string; receiver: string; phone: string };
+  /** The bill as it was when the order was placed (orders from the API). Sample orders work it out. */
+  bill?: { items: number; delivery: number; handling: number; coupon: number; total: number };
   rider?: string;
   note?: string;
   cancelReason?: string;

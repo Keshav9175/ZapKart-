@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router';
 import { Ban, Check, Clock3, RotateCcw } from 'lucide-react';
 import { Badge, Button, cx, KanbanCard, rupees, Status, useToast, plural, type ButtonProps } from '@/zapkart';
 import { dayOf, duration, minutesSince, timeOf } from '@admin/data/clock';
-import { canCancel, deliveryMinutes, flow, isActive, isLate, isSlow, itemCount, lineInfo, nextStatus, orderTotal, paymentInfo, statusInfo } from '@admin/data/rules';
+import { canCancel, deliveryMinutes, flow, isActive, isLate, isSlow, itemCount, lineInfo, nextStatus, orderTotal, paymentInfo, statusInfo, stepTime } from '@admin/data/rules';
+import { useFailure } from '@admin/api/access';
 import { canGiveBack, openTicketOf } from '@admin/data/support';
 import type { Order, OrderStatus } from '@admin/data/types';
 import { useAdmin, useNow } from '@admin/state/AdminData';
@@ -19,6 +20,8 @@ export function OrderStatusTag({ status }: { status: OrderStatus }) {
 export const ReplacementTag = () => <Badge tone="primary">Replacement</Badge>;
 
 export function PaymentTag({ order }: { order: Order }) {
+  // A cash order that was cancelled: nobody collects anything
+  if (order.status === 'cancelled' && order.payment.state === 'due') return <Badge tone="outline">Nothing to pay</Badge>;
   const { label, tone } = paymentInfo[order.payment.state];
   return <Badge tone={tone}>{label}</Badge>;
 }
@@ -49,12 +52,12 @@ export function OrderSteps({ order }: { order: Order }) {
     <ol className="adm-steps">
       {flow.map((s, i) => {
         const Icon = statusInfo[s].icon;
-        const event = order.events.find((e) => e.label === statusInfo[s].event);
+        const when = stepTime(order, s);
         const done = i < at || order.status === 'delivered';
         return (
           <li key={s} className={cx(done && 'is-done', i === at && !done && 'is-now')} aria-current={i === at ? 'step' : undefined}>
             <span className="adm-step-icon">{done ? <Check aria-hidden /> : <Icon aria-hidden />}</span>
-            <span className="adm-step-text"><strong>{statusInfo[s].label}</strong><span>{event ? timeOf(event.at) : i === at + 1 ? 'Next' : ''}</span></span>
+            <span className="adm-step-text"><strong>{statusInfo[s].label}</strong><span>{when ? timeOf(when) : i === at + 1 ? 'Next' : ''}</span></span>
           </li>
         );
       })}
@@ -64,20 +67,30 @@ export function OrderSteps({ order }: { order: Order }) {
 
 /* ----------------------------------------------------------------- Actions */
 
-/** Moves an order to its next step. Every move can be undone from the message. */
+/**
+ * Moves an order to its next step. Real orders wait for the server, and a step can't be taken back
+ * (the shopper has already been told). Sample orders can still be undone from the message.
+ */
 export function AdvanceButton({ order, children, ...rest }: { order: Order } & Omit<ButtonProps, 'onClick'>) {
   const { advanceOrder, restoreOrder } = useAdmin();
   const { user, can } = useSession();
   const { toast } = useToast();
+  const failed = useFailure();
+  const [busy, setBusy] = useState(false);
   const info = statusInfo[order.status];
   if (!can('orders.pack') || !nextStatus(order.status)) return null;
   return (
     <Button
       {...rest}
+      loading={busy}
       onClick={(e) => {
         e.stopPropagation();
-        advanceOrder(order.id, user.name);
-        toast({ title: info.done, text: order.id, action: 'Undo', onAction: () => restoreOrder(order) });
+        if (busy) return;
+        setBusy(true);
+        advanceOrder(order.id, user.name)
+          .then(() => toast(order.dbId ? { title: info.done, text: order.id } : { title: info.done, text: order.id, action: 'Undo', onAction: () => restoreOrder(order) }))
+          .catch((error: unknown) => { const text = failed(error); if (text) toast({ title: 'Couldn’t move the order', text, tone: 'danger' }); })
+          .finally(() => setBusy(false));
       }}
     >
       {children ?? info.action}
@@ -92,16 +105,21 @@ export function OrderProblemButtons({ order }: { order: Order }) {
   const { cancelOrder, products, settings, tickets } = useAdmin();
   const { user, can } = useSession();
   const { toast } = useToast();
+  const failed = useFailure();
   const [ask, setAsk] = useState<'cancel' | 'refund' | null>(null);
   const amount = rupees(orderTotal(order, products, settings).total);
   return (
     <>
-      {can('orders.refund') && canGiveBack(order) && <Button icon={RotateCcw} variant={order.payment.state === 'refund-requested' ? 'primary' : 'secondary'} onClick={() => setAsk('refund')}>Refund</Button>}
+      {/* Refunds on real orders come with the Support phase. Cancelling a paid order refunds it by itself. */}
+      {can('orders.refund') && !order.dbId && canGiveBack(order) && <Button icon={RotateCcw} variant={order.payment.state === 'refund-requested' ? 'primary' : 'secondary'} onClick={() => setAsk('refund')}>Refund</Button>}
       {can('orders.cancel') && canCancel(order) && <Button variant="danger-ghost" icon={Ban} onClick={() => setAsk('cancel')}>Cancel order</Button>}
       <ReasonDialog
         open={ask === 'cancel'} onClose={() => setAsk(null)} icon={Ban} title={`Cancel ${order.id}?`} label="Why are you cancelling?" reasons={reasons} confirm="Cancel order"
-        text={order.replaces ? 'The items go back to the shelf and the shopper is told. The support team has to find another way to help.' : order.payment.state === 'paid' ? `The items go back to the shelf and the shopper is told. ${amount} will wait for a refund.` : 'The items go back to the shelf and the shopper is told.'}
-        onConfirm={(r) => { cancelOrder(order.id, r, user.name); toast({ title: 'Order cancelled', text: order.id, tone: 'info' }); }}
+        text={order.replaces ? 'The items go back to the shelf and the shopper is told. The support team has to find another way to help.' : order.payment.state === 'paid' ? `The items go back to the shelf and the shopper is told. ${order.dbId ? `${amount} goes back to them by itself.` : `${amount} will wait for a refund.`}` : 'The items go back to the shelf and the shopper is told.'}
+        onConfirm={(r) => cancelOrder(order.id, r, user.name).then(
+          () => toast({ title: 'Order cancelled', text: order.id, tone: 'info' }),
+          (error: unknown) => { const text = failed(error); if (text) toast({ title: 'Couldn’t cancel the order', text, tone: 'danger' }); },
+        )}
       />
       {ask === 'refund' && <GiveBackDialog order={order} ticket={openTicketOf(tickets, order.id)} kind="refund" onClose={() => setAsk(null)} />}
     </>

@@ -10,7 +10,7 @@ import { OrderProgress } from '@/orders/OrderProgress';
 import { ShopRequestRow } from '@/orders/ShopRequestRow';
 import { useOrderAgain } from '@/orders/useOrderAgain';
 import { useAccount } from '@/state/account-context';
-import { AccountPage, Art, Badge, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, EmptyState, FixRow, paymentWays, placeIcon, ReasonDialog, rupees, showPhone, useToast } from '@/zapkart';
+import { AccountPage, Art, Badge, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, EmptyState, FixRow, paymentWays, placeIcon, ReasonDialog, RowsLoading, rupees, showPhone, useToast } from '@/zapkart';
 
 const cancelReasons = ['I ordered by mistake', 'I want to change the items', 'The address is wrong', 'It takes too long'];
 
@@ -23,7 +23,7 @@ function headline(o: PlacedOrder): { title: string; text?: string } {
 
 export function OrderPage() {
   const { id } = useParams();
-  const { account, cancelOrder } = useAccount();
+  const { account, cancelOrder, synced } = useAccount();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { again, dialog } = useOrderAgain();
@@ -31,6 +31,7 @@ export function OrderPage() {
   const order = account?.orders.find((o) => o.id === id);
   const page = { linkAs: Link, backTo: '/account/orders', backLabel: 'Back to your orders', deep: true };
 
+  if (!isPlaced(order) && !synced) return <AccountPage title="Order" {...page}><RowsLoading rows={3} /></AccountPage>;
   if (!isPlaced(order)) {
     return <AccountPage title="Order not found" {...page}><EmptyState art={<Art name="no-orders" />} title="We can’t find this order" actions={<Button variant="primary" size="lg" onClick={() => navigate('/account/orders')}>See your orders</Button>} /></AccountPage>;
   }
@@ -106,8 +107,11 @@ export function OrderPage() {
         onConfirm={(reason) => {
           // It may have been packed while the pop-up was open
           if (!canCancel(order)) { toast({ title: 'This order is packed already', text: 'It can’t be cancelled any more.' }); return; }
-          cancelOrder(order.id, reason);
-          toast({ title: 'Order cancelled' });
+          // The store may have packed it a moment ago: the server has the last word
+          cancelOrder(order.id, reason).then(
+            () => toast({ title: 'Order cancelled' }),
+            (error: Error) => toast({ title: 'The order wasn’t cancelled', text: error.message }),
+          );
         }}
       />
       {dialog}

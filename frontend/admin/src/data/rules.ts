@@ -46,6 +46,8 @@ export function lineInfo(order: Order, products: CatalogProduct[]) {
 }
 
 export function orderTotal(order: Order, products: CatalogProduct[], settings: PlatformSettings) {
+  // Orders from the API keep the bill they were placed with
+  if (order.bill) return order.bill;
   const items = lineInfo(order, products).reduce((sum, l) => sum + l.amount, 0);
   const delivery = items >= settings.freeDeliveryFrom ? 0 : settings.deliveryFee;
   // A replacement is free
@@ -61,9 +63,12 @@ export const itemCount = (o: Order) => o.lines.reduce((n, l) => n + l.quantity, 
 
 /** Minutes from order to door, for delivered orders. */
 export const deliveryMinutes = (o: Order) => {
-  const done = o.events.find((e) => e.label === 'Delivered');
-  return done ? Math.round((done.at - o.placedAt) / 60_000) : undefined;
+  const done = o.times?.delivered ?? o.events.find((e) => e.label === 'Delivered')?.at;
+  return done ? Math.round((done - o.placedAt) / 60_000) : undefined;
 };
+
+/** When the order reached this step, or undefined. */
+export const stepTime = (o: Order, s: OrderStatus) => (o.times ? (s === 'placed' ? o.placedAt : o.times[s]) : o.events.find((e) => e.label === statusInfo[s].event)?.at);
 
 /* ------------------------------------------------------------------- Stock */
 

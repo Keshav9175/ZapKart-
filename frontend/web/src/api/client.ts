@@ -19,11 +19,15 @@ export class ApiError extends Error {
   /** Which form field the message belongs to, when the server says so. */
   readonly field?: string;
 
-  constructor(status: number, code: string, message: string, field?: string) {
+  /** Everything else the server sent, like `left` for OUT_OF_STOCK. */
+  readonly data: Record<string, unknown>;
+
+  constructor(status: number, code: string, message: string, field?: string, data: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.code = code;
     this.field = field;
+    this.data = data;
   }
 }
 
@@ -31,9 +35,11 @@ interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** An object is sent as JSON. FormData (a file upload) is sent as it is. */
   body?: unknown;
+  /** Extra headers, like Idempotency-Key. */
+  headers?: Record<string, string>;
 }
 
-export async function api<T>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = 'GET', body, headers }: Options = {}): Promise<T> {
   let response: Response;
   // For a file upload the browser writes the Content-Type itself (it includes the parts' boundary)
   const isForm = body instanceof FormData;
@@ -44,6 +50,7 @@ export async function api<T>(path: string, { method = 'GET', body }: Options = {
       headers: {
         ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+        ...headers,
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
@@ -56,7 +63,7 @@ export async function api<T>(path: string, { method = 'GET', body }: Options = {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = typeof data.message === 'string' ? data.message : 'Something went wrong. Try again.';
-    throw new ApiError(response.status, data.code ?? 'ERROR', message, data.field);
+    throw new ApiError(response.status, data.code ?? 'ERROR', message, data.field, data);
   }
   return data as T;
 }

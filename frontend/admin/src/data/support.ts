@@ -127,4 +127,4 @@ export const fixNames = (f: Fix, o: Order, products: CatalogProduct[]) => (f.who
 export const fixStateInfo = (f: Fix) => (f.state === 'waiting' ? { label: 'Needs approval', tone: 'warning' as const } : f.state === 'declined' ? { label: f.orderId ? 'Cancelled' : 'Declined', tone: 'neutral' as const } : { label: f.kind === 'refund' ? 'Refunded' : 'Sent', tone: 'success' as const });
 
 /** Where the money goes back to. */
-export const refundTo = (o: Order) => ({ UPI: 'UPI account', Card: 'card', 'Cash on delivery': 'UPI account' })[o.payment.method];
+export const refundTo = (o: Order) => ({ UPI: 'UPI account', Card: 'card', Netbanking: 'bank account', 'Cash on delivery': 'UPI account' })[o.payment.method];

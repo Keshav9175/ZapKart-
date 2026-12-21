@@ -4,6 +4,7 @@ import { CartChanges } from '@/checkout/CartChanges';
 import { billRules, categories, findCategory, minOrder, products } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
+import { couponsOn } from '@/data/offers';
 import { CartDrawer, CartItem, couponTerms, CouponRow, defaultPack, isSoldOut, type CartLine } from '@/zapkart';
 
 /** Suggestions only appear when the goal is this close, in rupees. */
@@ -72,7 +73,7 @@ export function ShopCart() {
       freeDeliveryFrom={billRules.freeDeliveryFrom}
       deliveryFee={billRules.deliveryFee}
       suggestions={suggestions.map(row)}
-      coupon={<CouponRow coupons={coupons} applied={coupon} problem={couponProblem} check={checkCoupon} terms={(c) => couponTerms(c, (id) => findCategory(id)?.name ?? id)} onChange={setCoupon} />}
+      coupon={couponsOn && <CouponRow coupons={coupons} applied={coupon} problem={couponProblem} check={checkCoupon} terms={(c) => couponTerms(c, (id) => findCategory(id)?.name ?? id)} onChange={setCoupon} />}
       minOrder={minOrder}
       onCheckout={() => { if (cartChanges.length) { setChanges(cartChanges); setAsking(true); } else goOn(); }}
       onBrowse={() => {

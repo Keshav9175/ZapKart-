@@ -31,7 +31,7 @@ function order({ id, status, day, steps, cancelled, rows, payment, coupon, rest 
   const bill = computeBill(lines, billRules);
   const off = coupon?.[1] ?? 0;
   return {
-    id, status, payment, sample: true, storeId: 'indiranagar', etaMinutes: 10, placedAt: at(day, steps[0]),
+    id, status, payment, storeId: 'indiranagar', etaMinutes: 10, placedAt: at(day, steps[0]),
     times: { ...Object.fromEntries(steps.map((t, i) => [STEPS[i], at(day, t)])), ...(cancelled && { cancelled: at(day, cancelled) }) },
     lines: lines.map(({ product, pack, quantity }) => ({ productId: product.id, packId: pack.id, name: product.name, pack: pack.label, quantity, price: pack.price, mrp: pack.mrp })),
     bill: { ...bill, couponOff: off, total: bill.total - off }, coupon: coupon?.[0], address: addresses[0], ...rest,

@@ -18,6 +18,10 @@ export const envSchema = z.object({
   PUBLIC_API_URL: z.url().default('http://localhost:8080').transform((url) => url.replace(/\/+$/, '')),
   // Where uploaded photos are kept on this computer (relative to the backend folder). Later: S3.
   UPLOADS_DIR: z.string().min(1).default('uploads'),
+  // Razorpay TEST keys (dashboard → Test mode → API keys). Live keys are refused while ZapKart is a learning project.
+  // Leave them out and online payment is turned off: only cash on delivery works.
+  RAZORPAY_KEY_ID: z.string().regex(/^rzp_test_\w+$/, 'must be a Razorpay TEST key id (starts with rzp_test_)').optional(),
+  RAZORPAY_KEY_SECRET: z.string().min(10).optional(),
   // gmail = really send emails. log = only print them in the terminal (for tests, so no real mail goes out).
   MAIL_DELIVERY: z.enum(['gmail', 'log']).default('gmail'),
   // The Gmail account that sends the login codes.

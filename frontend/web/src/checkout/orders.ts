@@ -1,5 +1,5 @@
 import type { AccountOrder, OrderStatus } from '@/data/account';
-import type { Bill, CartLine, DeliveryLocation, PaymentWay } from '@/zapkart';
+import type { Bill, DeliveryLocation, PaymentWay } from '@/zapkart';
 
 /** Something given back on an order: money, or the item again. */
 export interface OrderFix {
@@ -38,14 +38,6 @@ export interface PlacedOrder extends AccountOrder {
   rider?: string;
   cancelReason?: string;
   fixes?: OrderFix[];
-  /** Sample order: it stays in its step. */
-  sample?: boolean;
 }
-
-export const orderLines = (lines: CartLine[]): PlacedOrder['lines'] =>
-  lines.map(({ product, pack, quantity }) => ({ productId: product.id, packId: pack.id, name: product.name, pack: pack.label, quantity, price: pack.price, mrp: pack.mrp }));
-
-/** One after the highest number so far. */
-export const nextOrderId = (orders: AccountOrder[]) => `ZK-${Math.max(48400, ...orders.map((o) => Number(o.id.replace(/\D/g, '')))) + 1}`;
 
 export const isPlaced = (o: AccountOrder | undefined): o is PlacedOrder => !!o && 'bill' in o && 'address' in o;

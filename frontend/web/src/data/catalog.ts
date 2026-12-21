@@ -23,8 +23,8 @@ export const iconFor = (name: string | null | undefined): IconType => (name && i
 /** Stock is per store: ShopProvider loads the chosen store's numbers. Until they arrive, a pack counts as in stock. */
 const UNTIL_STOCK_LOADS = 99;
 
-/** "1 kg" → "1-kg". The design's sample orders name packs this way. Orders will switch to the database id. */
-const packKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+/** "1 kg" → "1-kg": how the website names a size. api/account.ts turns it into the database id for orders. */
+export const packKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /* API shape → the shape the design's components already use. */
 

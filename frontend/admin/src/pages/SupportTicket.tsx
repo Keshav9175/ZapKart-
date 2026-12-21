@@ -116,7 +116,7 @@ export default function SupportTicket() {
 }
 
 function TicketPage({ id }: { id: string }) {
-  const { tickets, orders, customers, staff, stores } = useAdmin();
+  const { tickets, findOrder, customers, staff, stores } = useAdmin();
   const now = useNow();
   const { inScope, can, role } = useSession();
   const { panels, ask, may } = useTicketActions();
@@ -127,7 +127,7 @@ function TicketPage({ id }: { id: string }) {
   // Another store's ticket looks exactly like one that does not exist
   if (!ticket || (ticket.storeId ? !inScope(ticket.storeId) : role.scope !== 'all')) return <Screen title="Ticket not found" needs="tickets.view" back={back}><NotFound what="ticket" back="/support" backLabel="See all tickets" /></Screen>;
 
-  const order = orders.find((o) => o.id === ticket.orderId);
+  const order = ticket.orderId ? findOrder(ticket.orderId) : undefined;
   const customer = customers.find((c) => c.id === ticket.customerId);
   const store = stores.find((s) => s.id === ticket.storeId);
   const helper = staff.find((s) => s.id === ticket.assignedTo);

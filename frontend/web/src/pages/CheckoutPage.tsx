@@ -1,47 +1,59 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Clock } from 'lucide-react';
-import { isPlaced, nextOrderId, orderLines, type PlacedOrder } from '@/checkout/orders';
-import { TestPayment, type PaymentResult } from '@/checkout/TestPayment';
+import { confirmPayment, isSaved, paymentEnded, placeOrder } from '@/api/account';
+import { ApiError } from '@/api/client';
+import { isPlaced, type PlacedOrder } from '@/checkout/orders';
+import { payWithRazorpay } from '@/checkout/razorpay';
 import { billRules, categories, findCategory, minOrder, storeFor } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
-import { Alert, Art, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, couponTerms, CouponRow, EmptyState, Field, Input, paymentWays, PaymentWays, placeIcon, rupees, showPhone, Text, type PaymentWay } from '@/zapkart';
+import { Alert, Art, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, EmptyState, Field, fullName, Input, PaymentWays, placeIcon, rupees, showPhone, Text, type PaymentWay } from '@/zapkart';
 
-/** Cash is only taken up to this amount. */
+/** Cash is only taken up to this amount (the server checks the same). */
 const CASH_LIMIT = 2000;
 const FEW = 3;
 
 /** What went wrong, shown beside the payment methods. */
-const notes: Partial<Record<PaymentResult, { title: string; text: string; again?: boolean; cash?: boolean }>> = {
-  closed: { title: 'The payment wasn’t finished', text: 'No order was placed. Your cart is still here.' },
-  failed: { title: 'The payment didn’t go through', text: 'No order was placed. Any money taken is returned automatically. Try again, or choose another way to pay below.', again: true, cash: true },
-  offline: { title: 'No internet connection', text: 'No order was placed. Check your connection, then try again.', again: true },
-  error: { title: 'Something went wrong', text: 'No order was placed. Any money taken is returned automatically.', again: true },
-};
+interface Problem { title: string; text: string; again?: boolean; cash?: boolean; reload?: boolean; tone?: 'warning' | 'danger' }
+const closed: Problem = { title: 'The payment wasn’t finished', text: 'No order was placed. Your cart is still here.', tone: 'warning' };
+const declined: Problem = { title: 'The payment didn’t go through', text: 'No order was placed. Any money taken is returned automatically. Try again, or choose another way to pay below.', again: true, cash: true };
+
+/** The server's answer, as words for the shopper. */
+function problemOf(error: unknown): Problem {
+  if (!(error instanceof ApiError)) return { title: 'Something went wrong', text: error instanceof Error ? error.message : 'No order was placed.', again: true };
+  switch (error.code) {
+    case 'OFFLINE': return { title: 'No internet connection', text: 'No order was placed. Check your connection, then try again.', again: true };
+    case 'PRICE_CHANGED': return { title: 'Prices changed', text: `${error.message} Reload the page to see the new prices. Your cart stays.`, reload: true };
+    case 'OUT_OF_STOCK': case 'NOT_AVAILABLE': return { title: 'Your cart needs a change', text: error.message };
+    case 'STORE_CLOSED': case 'NO_STORE': case 'TOO_SMALL': case 'NO_CASH': case 'TOO_MANY': return { title: 'This order can’t be placed yet', text: error.message };
+    default: return { title: 'Something went wrong', text: `No order was placed. ${error.message}`, again: true };
+  }
+}
 
 export function CheckoutPage() {
   const shop = useShop();
-  const { account, logInFor, addOrder } = useAccount();
-  const { bill, lines, store, location, coupon, couponProblem, changeLocation, openLocation } = shop;
+  const { account, logInFor, putOrder } = useAccount();
+  const { bill, lines, store, location, changeLocation, openLocation } = shop;
   const navigate = useNavigate();
   const [way, setWay] = useState<PaymentWay>('upi');
   const [note, setNote] = useState('');
   const [all, setAll] = useState(false);
   const [stage, setStage] = useState<'form' | 'waiting' | 'paying' | 'done'>('form');
-  const [result, setResult] = useState<PaymentResult>();
+  const [problem, setProblem] = useState<Problem>();
+  /** Another way to pay: a message about the last payment no longer applies. Other problems (stock, prices) stay. */
+  const chooseWay = (next: PaymentWay) => {
+    setWay(next);
+    if (problem === closed || problem?.again) setProblem(undefined);
+  };
   const [noAddress, setNoAddress] = useState(false);
-  // Name of the item that sold out while paying
-  const [soldOut, setSoldOut] = useState<string>();
   const payCard = useRef<HTMLElement>(null);
   // Set before anything else happens, so a second press can never start a second order
   const locked = useRef(false);
-  const windowOpen = useRef(false);
-  const timer = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const guest = !account;
-  const address = account?.addresses.find((a) => a.id === location.id);
+  // Only a saved address can be ordered to: the server copies it onto the order
+  const address = account?.addresses.find((a) => a.id === location.id && isSaved(a.id));
   const usual = account?.addresses.find((a) => a.id === account.defaultId);
   const empty = lines.length === 0;
   useEffect(() => {
@@ -58,14 +70,14 @@ export function CheckoutPage() {
 
   // Brings the message into view. On phones the button is far below it.
   useEffect(() => {
-    if (result) payCard.current?.scrollIntoView({ block: 'nearest' });
-  }, [result]);
+    if (problem) payCard.current?.scrollIntoView({ block: 'nearest' });
+  }, [problem]);
 
   if (stage === 'done') return null;
   if (empty) {
     return (
       <div className="mn-container py-16">
-        <EmptyState art={<Art name="empty-cart" />} title={soldOut ? `${soldOut} sold out while you were paying` : 'Your cart is empty'} text={soldOut && 'No order was placed. Your money will be returned.'} actions={<Button variant="primary" size="lg" onClick={() => navigate('/')}>Start shopping</Button>} />
+        <EmptyState art={<Art name="empty-cart" />} title="Your cart is empty" actions={<Button variant="primary" size="lg" onClick={() => navigate('/')}>Start shopping</Button>} />
       </div>
     );
   }
@@ -85,55 +97,67 @@ export function CheckoutPage() {
   // A payment that is still being checked. Nobody should pay twice.
   const checking = account.orders.find((o) => isPlaced(o) && o.checking);
 
-  const place = (pending = false) => {
-    if (!address) return;
-    const order: PlacedOrder = {
-      id: nextOrderId(account.orders), status: 'placed', placedAt: Date.now(), etaMinutes: store.etaMinutes, storeId: store.id,
-      lines: orderLines(lines), bill, coupon: coupon && !couponProblem ? coupon.code : undefined, address, note: note.trim() || undefined, payment: method, checking: pending || undefined,
-    };
+  /** The order is in: empty what was ordered from the cart, and go to the "placed" page. */
+  const finish = (order: PlacedOrder) => {
+    putOrder(order);
     setStage('done');
-    addOrder(order);
-    // While the payment is being checked the cart stays
-    if (!pending) shop.takeOrdered(order.lines);
+    if (!order.checking) shop.takeOrdered(order.lines);
     // Takes the place of checkout in the history, so going back never opens it again
     navigate(`/order-placed/${order.id}`, { replace: true });
   };
+  const stop = (next: Problem) => {
+    locked.current = false;
+    setStage('form');
+    setProblem(next);
+  };
 
-  const pay = () => {
+  const pay = async () => {
     if (locked.current || checking) return;
     if (!address) {
       setNoAddress(true);
       document.getElementById('checkout-address')?.scrollIntoView({ block: 'center' });
       return;
     }
-    if (!navigator.onLine) { setResult('offline'); return; }
     locked.current = true;
-    setResult(undefined);
-    setSoldOut(undefined);
+    setProblem(undefined);
     setStage('waiting');
-    timer.current = window.setTimeout(() => {
-      if (cash) { place(); return; }
-      windowOpen.current = true;
-      setStage('paying');
-    }, 900);
-  };
-
-  const finish = (next: PaymentResult) => {
-    // Only the first answer counts
-    if (!windowOpen.current) return;
-    windowOpen.current = false;
-    if (next === 'success' || next === 'pending') { place(next === 'pending'); return; }
-    if (next === 'soldout') {
-      setSoldOut(lines[0].product.name);
-      shop.sellOut(lines[0].product.id);
+    let placed: Awaited<ReturnType<typeof placeOrder>>;
+    try {
+      // A new key for each press: the server makes one order per key, even if this request is sent twice
+      placed = await placeOrder({ key: crypto.randomUUID(), addressId: address.id, lines, payment: method, note: note.trim() || undefined, total: bill.total });
+    } catch (error) {
+      // Gone from the shelf (or no longer sold): take it out of the cart, like the store would
+      if (error instanceof ApiError && typeof error.data.productId === 'string' && (error.code === 'NOT_AVAILABLE' || error.data.left === 0)) shop.sellOut(error.data.productId);
+      stop(problemOf(error));
+      return;
     }
-    locked.current = false;
-    setStage('form');
-    setResult(next);
+    if (!placed.payment) { finish(placed.order); return; } // cash on delivery
+
+    setStage('paying');
+    let outcome;
+    try {
+      outcome = await payWithRazorpay(placed.payment, { id: placed.order.id, method, name: fullName(account.user), email: account.user.email, phone: account.user.phone });
+    } catch (error) {
+      // The window never opened: cancel the order so its items go back on the shelf
+      await paymentEnded(placed.order.id, 'closed').catch(() => undefined);
+      stop({ title: 'The payment page didn’t open', text: (error as Error).message, again: true });
+      return;
+    }
+    setStage('waiting');
+    if (outcome.paid) {
+      // Razorpay said paid: our server checks it. If that answer is lost, the order page keeps asking.
+      const { paid: _paid, ...proof } = outcome;
+      finish(await confirmPayment(placed.order.id, proof).catch(() => ({ ...placed.order, checking: true })));
+      return;
+    }
+    // Closed or declined: the server asks Razorpay first, the money may have gone through after all
+    const after = await paymentEnded(placed.order.id, outcome.reason).catch(() => undefined);
+    if (after && !after.unpaid && !after.checking && after.status !== 'cancelled') { finish(after); return; }
+    if (after) putOrder(after);
+    stop(outcome.reason === 'closed' ? closed : declined);
   };
 
   const shown = all ? lines : lines.slice(0, FEW);
-  const problem = result === 'soldout' ? { title: `${soldOut} sold out while you were paying`, text: 'No order was placed. Your money will be returned. We took it out of your cart.', again: false, cash: false } : result && notes[result];
   return (
     <>
       <div className="mn-container mn-checkout">
@@ -165,11 +189,12 @@ export function CheckoutPage() {
               {checking && <Alert tone="warning" title="We’re checking your last payment" text={`Please don’t pay again. Order ${checking.id}.`} actions={<ButtonLink as={Link} size="sm" to={`/order-placed/${checking.id}`}>See the status</ButtonLink>} />}
               {problem && (
                 <Alert
-                  tone={result === 'closed' ? 'warning' : 'danger'} title={problem.title} text={problem.text}
-                  actions={problem.again && <><Button size="sm" disabled={busy} onClick={pay}>Try again</Button>{problem.cash && !cashOff && !cash && <Button size="sm" disabled={busy} onClick={() => setWay('cod')}>Pay cash on delivery</Button>}</>}
+                  tone={problem.tone ?? 'danger'} title={problem.title} text={problem.text}
+                  actions={problem.reload ? <Button size="sm" onClick={() => window.location.reload()}>Reload prices</Button>
+                    : problem.again && <><Button size="sm" disabled={busy} onClick={() => void pay()}>Try again</Button>{problem.cash && !cashOff && !cash && <Button size="sm" disabled={busy} onClick={() => chooseWay('cod')}>Pay cash on delivery</Button>}</>}
                 />
               )}
-              <PaymentWays value={method} onChange={setWay} cashOff={cashOff} disabled={busy} />
+              <PaymentWays value={method} onChange={chooseWay} cashOff={cashOff} disabled={busy} />
             </Card>
           </section>
         </div>
@@ -184,18 +209,16 @@ export function CheckoutPage() {
             </ul>
             {lines.length > FEW && <Button size="sm" variant="ghost" className="mn-checkout-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${lines.length} products`}</Button>}
           </div>
-          <CouponRow coupons={shop.coupons} applied={coupon} problem={couponProblem} check={shop.checkCoupon} terms={(c) => couponTerms(c, (id) => findCategory(id)?.name ?? id)} onChange={shop.setCoupon} />
           <BillSummary bill={bill} deliveryFee={billRules.deliveryFee} />
           <div className="mn-checkout-pay">
             <div><span>To pay</span><strong>{rupees(bill.total)}</strong></div>
-            <Button variant="primary" size="lg" loading={stage === 'waiting'} disabled={!store.open || short > 0 || stage === 'paying' || !!checking} onClick={pay}>
+            <Button variant="primary" size="lg" loading={stage === 'waiting'} disabled={!store.open || short > 0 || stage === 'paying' || !!checking} onClick={() => void pay()}>
               {!store.open ? `Opens at ${store.opensAt}` : short > 0 ? `Add ${rupees(short)} more to order` : cash ? 'Place order' : `Pay ${rupees(bill.total)}`}
             </Button>
           </div>
           <p className="mn-checkout-rules">Read our <Link to="/help/refunds">cancellation and refund rules</Link>.</p>
         </Card>
       </div>
-      <TestPayment open={stage === 'paying'} amount={bill.total} method={paymentWays[method].label} onResult={finish} />
     </>
   );
 }

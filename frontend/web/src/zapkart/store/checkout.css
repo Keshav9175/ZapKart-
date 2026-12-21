@@ -57,11 +57,6 @@
   .mn-checkout-pay > div { display: none; }
 }
 
-/* ------------------------------------------------------------ Test payment */
-.mn-testpay-amount { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; border-radius: var(--r-lg); background: var(--bg-subtle); }
-.mn-testpay-amount span { color: var(--fg-secondary); }
-.mn-testpay-amount strong { font-size: var(--fs-h4); line-height: 1.75rem; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
-.mn-testpay-actions { display: grid; gap: 8px; margin-top: 16px; }
 
 /* ------------------------------------------------------------ Order placed */
 .mn-placed { display: grid; gap: 16px; width: min(560px, 100%); margin-inline: auto; padding-block: 24px 64px; }
@@ -85,10 +80,6 @@
 .mn-checkout-change > div { display: grid; }
 .mn-checkout-change strong, .mn-checkout-change b { font-weight: var(--fw-medium); }
 .mn-checkout-change span, .mn-checkout-change s { font-size: var(--fs-sm); line-height: 1.25rem; color: var(--fg-secondary); }
-.mn-testpay-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
-.mn-testpay-more > span { flex: 1 0 100%; font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-secondary); }
-.mn-testpay-more > .mn-btn { flex: 1; }
-.mn-testpay-end { margin: 8px 0 0; padding: 12px 16px 16px; border: 1px dashed var(--border-strong); border-radius: var(--r-xl); }
 .mn-placed-head > .mn-icon-box { width: 64px; height: 64px; border-radius: 50%; }
 .mn-placed-head > .mn-icon-box svg { width: 28px; height: 28px; }
 .mn-checkout-ways { scroll-margin: 76px 0 96px; }

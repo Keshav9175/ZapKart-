@@ -26,6 +26,7 @@ import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
 import { getPublicSettings, getSettings, useFailure } from '@admin/api/access';
 import { getAdminCatalog } from '@admin/api/catalog';
 import { listPartners, listStock, listStores, toInventory } from '@admin/api/stores';
+import { listOrders, shoppersOf, toOrder } from '@admin/api/orders';
 import { AuthProvider, SessionProvider, toRole, toStaff, useAuth, useSession } from '@admin/state/Session';
 
 const Components = lazy(() => import('@admin/pages/Components'));
@@ -66,26 +67,30 @@ function SettingsSync() {
  * empty list for a moment.
  */
 function StoresGate({ children }: { children: ReactNode }) {
-  const { replaceStores, replacePartners, replaceInventory, replaceCatalog } = useAdmin();
+  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, products: shown } = useAdmin();
   const { can } = useSession();
   const failed = useFailure();
   const owners = can('partners.view');
   const stock = can('inventory.view');
   const products = can('products.view');
+  const orders = can('orders.view');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [stores, partners, rows, catalog] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null]);
+      const [stores, partners, rows, catalog, list] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : []]);
       replaceStores(stores);
       replacePartners(partners);
       replaceInventory(toInventory(rows, stores));
       if (catalog) replaceCatalog(catalog); // without products.view, the website's live products stay
+      replaceOrders(list.map((o) => toOrder(o, catalog?.products ?? shown)), shoppersOf(list));
       setState('ready');
     } catch (error) {
       if (failed(error)) setState('error'); // '' = the login ended, the login page takes over
     }
-  }, [owners, stock, products, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog]);
+    // shown: only read when this person can't see the whole catalogue, so it doesn't need to reload the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owners, stock, products, orders, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders]);
   useEffect(() => { void load(); }, [load]);
   if (state === 'loading') return <PageLoader scope="page" label="Loading stores and products" />;
   if (state === 'error') {
@@ -96,6 +101,28 @@ function StoresGate({ children }: { children: ReactNode }) {
     );
   }
   return children;
+}
+
+/**
+ * New orders and changes from shoppers (a cancel, a payment) show up by themselves:
+ * the list is asked for again every 15 seconds while the tab is open on screen.
+ */
+function OrdersSync() {
+  const { replaceOrders, products } = useAdmin();
+  const { can } = useSession();
+  const on = can('orders.view');
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return;
+      listOrders().then((list) => { if (live) replaceOrders(list.map((o) => toOrder(o, products)), shoppersOf(list)); }).catch(() => undefined); // the next tick tries again
+    };
+    const id = window.setInterval(tick, 15_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { live = false; window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [on, products, replaceOrders]);
+  return null;
 }
 
 /** One app for everyone. Who is logged in (from the API) decides what it shows. */
@@ -111,6 +138,7 @@ function Pages() {
     <SessionProvider user={user} role={role}>
       <SettingsSync />
       <StoresGate>
+      <OrdersSync />
       <Routes>
         <Route element={<AppFrame />}>
           <Route index element={<Home />} />

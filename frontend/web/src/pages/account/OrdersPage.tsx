@@ -2,15 +2,14 @@ import { Link, useNavigate } from 'react-router';
 import { isPlaced, type PlacedOrder } from '@/checkout/orders';
 import { isActive } from '@/data/account';
 import { ShopOrderRow } from '@/orders/ShopOrderRow';
-import { useFirstLoad } from '@/orders/useFirstLoad';
 import { useOrderAgain } from '@/orders/useOrderAgain';
 import { useAccount } from '@/state/account-context';
 import { AccountPage, Art, Button, ButtonLink, EmptyState, RowsLoading } from '@/zapkart';
 
 export function OrdersPage() {
-  const { account } = useAccount();
+  const { account, synced } = useAccount();
   const navigate = useNavigate();
-  const loading = useFirstLoad('orders');
+  // Until the API answers once, the browser's copy may be old: show the loading rows
   const { again, dialog } = useOrderAgain();
   const orders = (account?.orders ?? []).filter(isPlaced).sort((a, b) => b.placedAt - a.placedAt);
   // The one closest to the door comes first
@@ -20,9 +19,9 @@ export function OrdersPage() {
 
   return (
     <AccountPage title="Your orders" linkAs={Link} backTo="/account">
-      {orders.length === 0 ? (
+      {!synced && orders.length === 0 ? <RowsLoading rows={4} photos /> : orders.length === 0 ? (
         <EmptyState art={<Art name="no-orders" />} title="No orders yet" actions={<Button variant="primary" size="lg" onClick={() => navigate('/')}>Start shopping</Button>} />
-      ) : loading ? <RowsLoading rows={4} photos /> : (
+      ) : (
         <div className="mn-order-groups">
           {now.length > 0 && (
             <section>
