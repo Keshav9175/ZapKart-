@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { MapPin, Phone, Rows3, SquareKanban, Store, Lock } from 'lucide-react';
+import { MapPin, Phone, Rows3, SquareKanban, Store, Lock, User } from 'lucide-react';
 import { Alert, Avatar, Card, Kanban, KanbanColumn, plural, rupees, SegmentedControl, Tabs } from '@/zapkart';
 import { AdvanceButton, Amounts, OrderAge, OrderCard, OrderProblemButtons, OrderStatusTag, OrderSteps, PaymentTag, ReplacementTag } from '@admin/components/Order';
 import { OfferCode } from '@admin/components/Offer';
@@ -11,7 +11,7 @@ import { Screen } from '@admin/components/Screen';
 import { NotFound } from '@admin/components/States';
 import { ProductCell } from '@admin/components/Stock';
 import { ago, timeOf } from '@admin/data/clock';
-import { flow, isActive, isLate, itemCount, lineInfo, orderTotal, statusInfo } from '@admin/data/rules';
+import { flow, isActive, isLate, isSaleToday, itemCount, lineInfo, orderTotal, statusInfo } from '@admin/data/rules';
 import { shopperOf } from '@admin/data/seed';
 import { waitingFix } from '@admin/data/support';
 import type { Order } from '@admin/data/types';
@@ -62,7 +62,7 @@ export default function Orders() {
       <ResourceTable
         view={tab} uses={[customers, stores, products, settings, many]} label="Orders" noun="orders" rows={mine.filter(tests[tab])} columns={columns} rowKey={(o) => o.id} onRowClick={(o) => go(`/orders/${o.id}`)} empty={empties[tab]}
         search={{ placeholder: 'Search by order number or shopper', text: (o) => `${o.id} ${name(o)} ${storeName(o)}` }}
-        filters={[{ id: 'pay', label: 'Payment', options: ['UPI', 'Card', 'Cash on delivery'].map((v) => ({ value: v, label: v })), test: (o, v) => o.payment.method === v }]}
+        filters={[{ id: 'pay', label: 'Payment', options: ['UPI', 'Card', 'Netbanking', 'Cash on delivery'].map((v) => ({ value: v, label: v })), test: (o, v) => o.payment.method === v }]}
         render={board ? (rows) => (
           <Kanban className="adm-board">
             {flow.slice(0, 4).map((s) => {
@@ -78,7 +78,7 @@ export default function Orders() {
 
 export function OrderDetail() {
   const { id } = useParams();
-  const { findOrder, customers, stores, products, settings, tickets } = useAdmin();
+  const { findOrder, orders, customers, stores, products, settings, tickets } = useAdmin();
   const now = useNow();
   const { inScope, can } = useSession();
   const order = findOrder(id);
@@ -112,8 +112,8 @@ export function OrderDetail() {
           </div>
           <div className="adm-stack">
             <Card as="section" title="Shopper" titleAs="h2">
-              <div className="adm-person"><Avatar name={customer.name} size="md" /><div><strong>{customer.name}</strong><span>{plural(customer.pastOrders + 1, 'order')} so far</span></div></div>
-              {contact ? <ul className="adm-facts"><li><Phone aria-hidden />{customer.phone}</li><li><MapPin aria-hidden />{customer.address}</li></ul> : <ul className="adm-facts"><li><Lock aria-hidden />Phone and address are hidden once an order is finished.</li></ul>}
+              <div className="adm-person"><Avatar name={customer.name} size="md" /><div><strong>{customer.name}</strong><span>{plural(customer.pastOrders + Math.max(1, orders.filter((o) => o.customerId === customer.id && isSaleToday(o, now)).length), 'order')} so far</span></div></div>
+              {contact ? <ul className="adm-facts">{order.address && order.address.receiver !== customer.name && <li><User aria-hidden />{order.address.receiver} receives it</li>}<li><Phone aria-hidden />{order.address?.phone ?? customer.phone}</li><li><MapPin aria-hidden />{order.address?.line ?? customer.address}</li></ul> : <ul className="adm-facts"><li><Lock aria-hidden />Phone and address are hidden once an order is finished.</li></ul>}
             </Card>
             <Card as="section" title="Payment" titleAs="h2" actions={<PaymentTag order={order} />}><p className="u-m-0">{order.replaces ? 'Nothing to pay' : order.payment.method}</p><FixRows order={order} /></Card>
             {about.length > 0 && <Card as="section" title="Support tickets" titleAs="h2" flush><TicketRows tickets={about} showShopper={false} /></Card>}

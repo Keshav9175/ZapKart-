@@ -8,6 +8,7 @@ import { TrendChart } from '@admin/components/TrendChart';
 import { ago, dayOf } from '@admin/data/clock';
 import { history } from '@admin/data/seed';
 import { change } from '@admin/state/metrics';
+import { useAdmin } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 import { listActivity, useFailure, useLoad, useRealNow } from '@admin/api/access';
 import type { Activity } from '@admin/data/types';
@@ -68,6 +69,9 @@ const areas = { orders: 'Orders', support: 'Support', inventory: 'Inventory', pr
 export function ActivityLog() {
   // Entries come from the API (MongoDB), newest first, 100 at a time
   const { storeId } = useSession();
+  const { stores } = useAdmin();
+  // The log keeps the store's database id: find the store it belongs to
+  const storeOf = (a: Activity) => (a.storeId ? stores.find((s) => String(s.dbId) === a.storeId) : undefined);
   const now = useRealNow();
   const failure = useFailure();
   const { toast } = useToast();
@@ -88,12 +92,12 @@ export function ActivityLog() {
   return (
     <Screen title="Activity log" needs="activity.view" width="default" actions={<Button icon={RefreshCw} onClick={reload}>Refresh</Button>}>
       <ResourceTable
-        uses={[now]} label="Activity" noun="entries" rows={storeId === 'all' ? items : items.filter((a) => a.storeId === storeId)} rowKey={(a) => a.id} empty={{ art: 'no-orders', title: 'Nothing has happened yet', text: 'Changes your team makes show up here.' }}
+        uses={[now, stores]} label="Activity" noun="entries" rows={storeId === 'all' ? items : items.filter((a) => storeOf(a)?.id === storeId)} rowKey={(a) => a.id} empty={{ art: 'no-orders', title: 'Nothing has happened yet', text: 'Changes your team makes show up here.' }}
         source={{ loading: first.loading && !first.data, failed: !!first.error && !first.data, retry: reload }}
         search={{ placeholder: 'Search people or changes', text: (a) => `${a.who} ${a.text}` }} filters={[{ id: 'area', label: 'Area', options: Object.entries(areas).map(([value, label]) => ({ value, label })), test: (a, v) => a.area === v }]}
         columns={[
           { key: 'who', header: 'Who', hide: 'phone', render: (a) => <Person name={a.who} size="sm" /> }, { key: 'text', header: 'What', width: '46%', className: 'adm-wrap adm-read', render: (a) => <><span className="adm-only-phone"><strong>{a.who}</strong> </span>{a.text}</> },
-          { key: 'store', header: 'Store', hide: 'tablet', render: (a) => <span className="u-muted">{a.storeId ? `Store ${a.storeId}` : 'All stores'}</span> }, { key: 'at', header: 'When', align: 'right', render: (a) => <span className="u-muted">{ago(a.at, now)}</span> },
+          { key: 'store', header: 'Store', hide: 'tablet', render: (a) => <span className="u-muted">{a.storeId ? storeOf(a)?.name ?? 'Another store' : 'All stores'}</span> }, { key: 'at', header: 'When', align: 'right', render: (a) => <span className="u-muted">{ago(a.at, now)}</span> },
         ]}
       />
       {nextBefore && <div className="adm-more"><Button loading={busy} onClick={() => void loadOlder()}>Load older entries</Button></div>}

@@ -83,7 +83,7 @@ type Job = 'assign' | 'store' | 'refund' | 'replacement' | 'solve' | 'reopen';
 
 /** Everything a person can do to a ticket: the "…" menu, and the questions behind it. */
 export function useTicketActions() {
-  const { orders, solveTicket, reopenTicket, stores } = useAdmin();
+  const { findOrder, solveTicket, reopenTicket, stores } = useAdmin();
   const { user, can } = useSession();
   const { toast } = useToast();
   const go = useNavigate();
@@ -92,7 +92,7 @@ export function useTicketActions() {
   const close = () => setJob(null);
   const ask = (kind: Job, t: Ticket) => setJob({ kind, id: t.id });
   const ticket = tickets.find((t) => t.id === job?.id);
-  const orderOf = (t?: Ticket) => orders.find((o) => o.id === t?.orderId);
+  const orderOf = (t?: Ticket) => (t?.orderId ? findOrder(t.orderId) : undefined);
   const order = orderOf(ticket);
 
   /** What this person may do to this ticket right now. */

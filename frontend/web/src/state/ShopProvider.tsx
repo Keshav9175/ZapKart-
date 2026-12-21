@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getStoreStock } from '@/api/catalog';
 import { catalog } from '@/data/catalog';
-import { coupons, TODAY } from '@/data/offers';
+import { coupons, couponsOn, TODAY } from '@/data/offers';
 import { billRules, findCategory, findProduct, maxPerItem, noStore, places, storeFor, stores } from '@/data/shop';
 import { computeBill } from '@/zapkart/store/format';
 import { couponProblem, shownCoupons } from '@/zapkart/store/offers';
@@ -48,7 +48,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => { live = false; document.removeEventListener('visibilitychange', again); };
   }, [store.id]);
   const [code, setCoupon] = useState<string | null>(null);
-  const coupon = coupons.find((c) => c.code === code);
+  const coupon = couponsOn ? coupons.find((c) => c.code === code) : undefined;
   const [newShopper, setNewShopper] = useState<boolean>();
   const [cartOpen, setCartOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);

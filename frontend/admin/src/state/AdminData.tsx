@@ -2,9 +2,10 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { categories as initialCategories } from '@/data/shop';
 import { type Category } from '@/zapkart';
 import { defaultRoles, type Role } from '@admin/access/permissions';
-import { START } from '@admin/data/clock';
 import { initialCustomers, initialStaff, riders } from '@admin/data/people';
 import { initialActivity, initialProducts, initialSettings, pastOrder } from '@admin/data/seed';
+import { ApiError } from '@/api/client';
+import { getOrder, moveOrder, toOrder, type OrderMove } from '@admin/api/orders';
 import { initialOffers } from '@admin/data/offers';
 import { seedPayouts } from '@admin/data/payouts';
 import { seedSupport } from '@admin/data/ticketSeed';
@@ -14,14 +15,16 @@ import { fixText, settle, valueOf } from '@admin/data/support';
 import { AdminDataCtx, NowCtx } from './contexts';
 
 /**
- * All prototype data lives in memory. Changes feel real while you click around and
- * reset when the page reloads. Nothing is sent anywhere.
+ * The data every screen shares. Stores, stock, products, settings and orders come from the API
+ * (the gates in App.tsx load them). Support tickets, refunds, offers and payouts are still sample data
+ * that lives in memory: changes to them reset when the page reloads.
  */
 export interface AdminDataValue {
   partners: Partner[];
   stores: StoreRecord[];
   staff: Staff[];
   roles: Role[];
+  /** Orders from the API, for the stores this person may see. */
   orders: Order[];
   inventory: Inventory;
   products: CatalogProduct[];
@@ -35,7 +38,7 @@ export interface AdminDataValue {
   offers: Offer[];
   /** What people decided. The numbers come from usePayouts. */
   payouts: PayoutRecord[];
-  /** Today's orders, and older ones by their number. */
+  /** An order from the API, or a sample one a support ticket points at, by its number. */
   findOrder: (id: string | undefined) => Order | undefined;
 
   saveOffer: (offer: Offer, by: string, did?: string) => void;
@@ -43,8 +46,12 @@ export interface AdminDataValue {
   /** `did` goes into the payout history and the activity log. */
   savePayout: (id: string, change: Partial<PayoutRecord>, did: string, by: string) => void;
 
-  advanceOrder: (id: string, by: string) => void;
-  cancelOrder: (id: string, reason: string, by: string) => void;
+  /** Moves an order one step on. API orders wait for the server; it fails with ORDER_MOVED if someone was quicker. */
+  advanceOrder: (id: string, by: string) => Promise<void>;
+  cancelOrder: (id: string, reason: string, by: string) => Promise<void>;
+  /** Orders from the API replace the list; new ones and changes come in through putOrder. */
+  replaceOrders: (orders: Order[], customers: Customer[]) => void;
+  putOrder: (order: Order) => void;
   /** Refund or replace. Waits for an admin when `waits` is set. A replacement becomes a free order and takes stock. */
   giveBack: (orderId: string, what: Pick<Fix, 'kind' | 'lines' | 'whole' | 'amount' | 'ticketId'>, by: string, waits: boolean) => void;
   /** An admin says yes or no to a waiting one. */
@@ -103,7 +110,7 @@ export function useAdmin(): AdminDataValue {
   return v;
 }
 
-/** Orders and tickets are made together, so they point at each other. */
+/** Sample tickets and the sample orders they point at are made together. */
 let seeded: ReturnType<typeof seedSupport> | undefined;
 const seed = () => (seeded ??= seedSupport());
 
@@ -124,15 +131,17 @@ function seedSubCategories(): SubCategory[] {
 }
 
 export function AdminDataProvider({ children }: { children: ReactNode }) {
-  const [now, setNow] = useState(START);
-  const clock = useRef(START);
+  const [now, setNow] = useState(Date.now);
+  const clock = useRef(Date.now());
   // Filled from the API after login. Sample orders and tickets still point at the sample stores' names,
   // which the database seed uses too (npm run db:seed).
   const [partners, setPartners] = useState<Partner[]>([]);
   const [stores, setStores] = useState<StoreRecord[]>([]);
   const [staff, setStaff] = useState(initialStaff);
   const [roles, setRoles] = useState(defaultRoles);
-  const [orders, setOrders] = useState(() => seed().orders);
+  // Real orders come from the API. Sample orders stay only for the sample support tickets that point at them.
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [sampleOrders, setSampleOrders] = useState(() => seed().orders);
   const [tickets, setTickets] = useState(() => seed().tickets);
   const [inventory, setInventory] = useState<Inventory>({});
   const [products, setProducts] = useState(initialProducts);
@@ -140,6 +149,12 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const [subCategories, setSubCategories] = useState(seedSubCategories);
   const categories = useMemo(() => plainCategories.map((c) => ({ ...c, subcategories: subCategories.filter((s) => s.categoryIds.includes(c.id)).map((s) => s.name) })), [plainCategories, subCategories]);
   const [customers, setCustomers] = useState(initialCustomers);
+  const replaceOrders = useCallback((list: Order[], shoppers: Customer[]) => {
+    setOrders(list);
+    // Real shoppers join the list (matched by id), so names show on the board and the Shoppers page
+    setCustomers((now) => [...shoppers.map((c) => ({ ...c, blocked: now.find((x) => x.id === c.id)?.blocked })), ...now.filter((x) => !shoppers.some((c) => c.id === x.id))]);
+  }, []);
+  const putOrder = useCallback((order: Order) => setOrders((list) => (list.some((o) => o.id === order.id) ? list.map((o) => (o.id === order.id ? order : o)) : [order, ...list])), []);
   const [activity, setActivity] = useState(initialActivity);
   const [settings, setSettings] = useState(initialSettings);
   // Kept the same between renders, so code that loads settings when it changes runs only once
@@ -179,9 +194,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
 
   // Time moves on while the page is open, so waiting orders really get older.
   useEffect(() => {
-    const opened = Date.now();
     const id = window.setInterval(() => {
-      clock.current = START + (Date.now() - opened);
+      clock.current = Date.now();
       setNow(clock.current);
     }, 15_000);
     return () => window.clearInterval(id);
@@ -194,7 +208,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AdminDataValue>(() => {
-    const findOrder = (id: string | undefined) => orders.find((o) => o.id === id) ?? pastOrder(id);
+    const findOrder = (id: string | undefined) => orders.find((o) => o.id === id) ?? sampleOrders.find((o) => o.id === id) ?? pastOrder(id);
     const moveStock = (storeId: string, lines: OrderLine[], way: 1 | -1) => setInventory((inv) => {
       const shelf = { ...inv[storeId] };
       lines.forEach((l) => {
@@ -213,50 +227,78 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       let done = fix;
       let extra: Order[] = [];
       if (fix.kind === 'replacement' && fix.state === 'done') {
-        const id = `ZK-${Math.max(...orders.map((o) => Number(o.id.slice(3)))) + 1}`;
+        const id = `ZK-${Math.max(...sampleOrders.map((o) => Number(o.id.slice(3)))) + 1}`;
         done = { ...fix, orderId: id };
         extra = [{ id, storeId: order.storeId, customerId: order.customerId, status: 'placed', placedAt: clock.current, lines: fix.lines, payment: { method: order.payment.method, state: 'free' }, replaces: { orderId: order.id, ticketId: fix.ticketId }, events: [{ label: 'Order placed', at: clock.current, by }] }];
         moveStock(order.storeId, fix.lines, -1);
       }
       const text = fixText(done);
       // An older order joins the list once something changes on it
-      setOrders((list) => [...extra, ...(list.some((o) => o.id === order.id) ? list : [...list, order]).map((o) => (o.id === order.id ? settle({ ...o, fixes: upsertLast(o.fixes ?? [], done), events: [...o.events, { label: text, at: clock.current, by }] }) : o))]);
+      setSampleOrders((list) => [...extra, ...(list.some((o) => o.id === order.id) ? list : [...list, order]).map((o) => (o.id === order.id ? settle({ ...o, fixes: upsertLast(o.fixes ?? [], done), events: [...o.events, { label: text, at: clock.current, by }] }) : o))]);
       changeTicket(done.ticketId, (t) => (t.status === 'new' ? { status: 'progress' } : {}), text, by);
       log(by, `${text} (${order.id})`, 'orders', order.storeId);
     };
 
+    const advanceSample = (id: string, by: string) => {
+      const order = sampleOrders.find((o) => o.id === id);
+      const to = order && nextStatus(order.status);
+      if (!order || !to) return;
+      const rider = to === 'out_for_delivery' ? riders[Number(id.slice(-1)) % riders.length] : order.rider;
+      setSampleOrders((list) => list.map((o): Order => (o.id === id ? {
+        ...o, status: to, rider,
+        payment: to === 'delivered' && o.payment.state === 'due' ? { ...o.payment, state: 'paid' } : o.payment,
+        events: [...o.events, { label: statusInfo[to].event, at: clock.current, by: to === 'delivered' && rider ? rider : by }],
+      } : o)));
+    };
+    const cancelSample = (id: string, reason: string, by: string) => {
+      const order = sampleOrders.find((o) => o.id === id);
+      if (!order) return;
+      setSampleOrders((list) => list.map((o): Order => (o.id === id ? {
+        ...o, status: 'cancelled' as OrderStatus, cancelReason: reason,
+        payment: o.payment.state === 'paid' ? { ...o.payment, state: 'refund-requested' } : o.payment,
+        events: [...o.events, { label: `Cancelled: ${reason.toLowerCase()}`, at: clock.current, by }],
+      } : o)));
+      moveStock(order.storeId, order.lines, 1);
+      // The shopper still has the problem, so the item and the ticket open again
+      if (order.replaces) {
+        const { orderId, ticketId } = order.replaces;
+        const label = `Replacement ${id} was cancelled`;
+        setSampleOrders((list) => list.map((o) => (o.id === orderId ? settle({ ...o, fixes: o.fixes?.map((f): Fix => (f.orderId === id ? { ...f, state: 'declined' } : f)), events: [...o.events, { label, at: clock.current, by }] }) : o)));
+        changeTicket(ticketId, (t) => (t.status === 'solved' ? { status: 'progress', reopened: true, solvedAt: undefined } : {}), label, by);
+      }
+      log(by, `Cancelled ${id}: ${reason.toLowerCase()}`, 'orders', order.storeId);
+    };
+    /** Sends one move to the API and shows the server's answer. */
+    const sendMove = async (order: Order, move: OrderMove) => {
+      const answer = await moveOrder(order.id, move).catch(async (error: unknown) => {
+        // Someone else moved it first (or the shopper cancelled): show how it is now, then say why it failed
+        if (error instanceof ApiError && error.code === 'ORDER_MOVED') await getOrder(order.id).then((o) => putOrder(toOrder(o, products)), () => undefined);
+        throw error;
+      });
+      const fresh = toOrder(answer, products);
+      putOrder(fresh);
+      // A cancel puts the items back on the shelf
+      if (fresh.status === 'cancelled' && order.status !== 'cancelled') moveStock(order.storeId, order.lines, 1);
+    };
+
     return {
       partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, findOrder,
+      replaceOrders, putOrder,
 
-      advanceOrder: (id, by) => {
+      advanceOrder: async (id, by) => {
         const order = orders.find((o) => o.id === id);
-        const to = order && nextStatus(order.status);
-        if (!order || !to) return;
-        const rider = to === 'out_for_delivery' ? riders[Number(id.slice(-1)) % riders.length] : order.rider;
-        setOrders((list) => list.map((o): Order => (o.id === id ? {
-          ...o, status: to, rider,
-          payment: to === 'delivered' && o.payment.state === 'due' ? { ...o.payment, state: 'paid' } : o.payment,
-          events: [...o.events, { label: statusInfo[to].event, at: clock.current, by: to === 'delivered' && rider ? rider : by }],
-        } : o)));
+        if (!order) return advanceSample(id, by);
+        const to = nextStatus(order.status);
+        if (!to || to === 'placed' || to === 'cancelled') return;
+        // The rider is picked from today's riders, like the design does. Rider accounts come in a later phase.
+        await sendMove(order, to === 'out_for_delivery' ? { to, riderName: riders[(order.dbId ?? 0) % riders.length] } : { to });
       },
-      cancelOrder: (id, reason, by) => {
+      cancelOrder: async (id, reason, by) => {
         const order = orders.find((o) => o.id === id);
-        if (!order) return;
-        setOrders((list) => list.map((o): Order => (o.id === id ? {
-          ...o, status: 'cancelled' as OrderStatus, cancelReason: reason,
-          payment: o.payment.state === 'paid' ? { ...o.payment, state: 'refund-requested' } : o.payment,
-          events: [...o.events, { label: `Cancelled: ${reason.toLowerCase()}`, at: clock.current, by }],
-        } : o)));
-        moveStock(order.storeId, order.lines, 1);
-        // The shopper still has the problem, so the item and the ticket open again
-        if (order.replaces) {
-          const { orderId, ticketId } = order.replaces;
-          const label = `Replacement ${id} was cancelled`;
-          setOrders((list) => list.map((o) => (o.id === orderId ? settle({ ...o, fixes: o.fixes?.map((f): Fix => (f.orderId === id ? { ...f, state: 'declined' } : f)), events: [...o.events, { label, at: clock.current, by }] }) : o)));
-          changeTicket(ticketId, (t) => (t.status === 'solved' ? { status: 'progress', reopened: true, solvedAt: undefined } : {}), label, by);
-        }
-        log(by, `Cancelled ${id}: ${reason.toLowerCase()}`, 'orders', order.storeId);
+        if (!order) return cancelSample(id, reason, by);
+        await sendMove(order, { to: 'cancelled', reason });
       },
+
       giveBack: (orderId, what, by, waits) => {
         const order = findOrder(orderId);
         if (!order) return;
@@ -264,11 +306,11 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         saveFix(order, { ...what, items: valueOf(what.lines, products), id: `fix-new-${seq.current}`, state: waits ? 'waiting' : 'done', askedBy: by, askedAt: clock.current }, by);
       },
       decideFix: (orderId, fixId, yes, by, reason) => {
-        const order = orders.find((o) => o.id === orderId);
+        const order = sampleOrders.find((o) => o.id === orderId);
         const fix = order?.fixes?.find((f) => f.id === fixId);
         if (order && fix) saveFix(order, { ...fix, state: yes ? 'done' : 'declined', decidedBy: by, decidedAt: clock.current, reason }, by);
       },
-      restoreOrder: (order) => setOrders((list) => list.map((o) => (o.id === order.id ? order : o))),
+      restoreOrder: (order) => setSampleOrders((list) => list.map((o) => (o.id === order.id ? order : o))),
 
       addTicket: ({ text, photos, ...ticket }, by) => {
         const id = `TK-${Math.max(1000, ...tickets.map((x) => Number(x.id.slice(3)))) + 1}`;
@@ -297,7 +339,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         changeTicket(ticketId, () => ({ status: 'solved', solvedAt: clock.current, waitingSince: undefined, store: undefined }), 'Solved', by);
         // Solved without giving money back: the order is simply paid again
         const order = tickets.find((x) => x.id === ticketId)?.orderId;
-        if (order) setOrders((list) => list.map((o) => (o.id === order ? settle(o) : o)));
+        if (order) setSampleOrders((list) => list.map((o) => (o.id === order ? settle(o) : o)));
         log(by, `Solved ${ticketId}`, 'support', ticketStore(ticketId));
       },
       reopenTicket: (ticketId, by) => {
@@ -350,8 +392,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
       replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory,
     };
-  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
-    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory]);
+  }, [partners, stores, staff, roles, orders, sampleOrders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
+    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory, replaceOrders, putOrder]);
 
   return <AdminDataCtx.Provider value={value}><NowCtx.Provider value={now}>{children}</NowCtx.Provider></AdminDataCtx.Provider>;
 }

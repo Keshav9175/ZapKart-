@@ -8,6 +8,8 @@ export interface AccountState {
   account?: Account;
   /** Logging out right now: account pages stay quiet until Home shows. */
   leaving: boolean;
+  /** Addresses and orders came from the API at least once since the page opened. Until then, show a loader, not "not found". */
+  synced: boolean;
   /** Goes to the log in (or sign up) page. Afterwards the shopper comes back to this page. */
   openLogIn: (mode?: AccountMode) => void;
   /** Goes to the log in page. Afterwards the shopper goes to `path`. `replace` when this page cannot be seen as a guest. */
@@ -19,20 +21,18 @@ export interface AccountState {
   logOut: () => void;
   updateUser: (next: Partial<AccountUser>) => void;
   setOffers: (on: boolean) => void;
-  /** Puts a new order first. */
-  addOrder: (order: AccountOrder) => void;
-  /** Money paid online goes back by itself. */
-  cancelOrder: (id: string, reason: string) => void;
+  /** Puts a new order first, or replaces the one with the same number. */
+  putOrder: (order: AccountOrder) => void;
+  /** Money paid online goes back by itself. Throws ApiError (already packed, offline). */
+  cancelOrder: (id: string, reason: string) => Promise<void>;
   /** Sends a new support request. Gives back its number. */
   sendRequest: (request: Pick<SupportRequest, 'orderId' | 'problem' | 'lines' | 'wants' | 'upi'> & { text: string; photos?: string[] }) => string;
   /** Writing to a solved request opens it again. */
   replyTo: (id: string, text: string, photos?: string[]) => void;
-  /** A pending payment ended. Paid: the order is placed now. */
-  endPayment: (id: string, paid: boolean) => void;
-  /** Adds the address, or changes the one with the same id. */
-  saveAddress: (address: DeliveryLocation) => void;
-  deleteAddress: (id: string) => void;
-  setDefaultAddress: (id: string) => void;
+  /** Adds the address, or changes the one with the same id. false (with a toast) if the API said no. */
+  saveAddress: (address: DeliveryLocation) => Promise<boolean>;
+  deleteAddress: (id: string) => Promise<void>;
+  setDefaultAddress: (id: string) => Promise<void>;
 }
 
 export const AccountContext = createContext<AccountState | null>(null);

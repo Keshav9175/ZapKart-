@@ -23,7 +23,7 @@ export interface Account {
   requests: SupportRequest[];
 }
 
-/** Everyone who logs in is this shopper. Same person and orders as c02 in the admin dashboard. */
+/** Sample shopper for the design Preview page only. Real shoppers come from the API. */
 export const sampleAccount: Account = {
   user: { firstName: 'Sneha', lastName: 'Patil', phone: '9036246914', email: 'sneha@mail.example' },
   offers: true,

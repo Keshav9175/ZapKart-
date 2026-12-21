@@ -33,7 +33,7 @@ export function useStoreTotals(storeIds: string[]) {
     const times = good.map(deliveryMinutes).filter((m) => m !== undefined);
     const midnight = new Date(now).setHours(0, 0, 0, 0);
     const hour = new Date(now).getHours();
-    const perHour = Array.from({ length: hour - 5 }, (_, i) => ({
+    const perHour = Array.from({ length: Math.max(0, hour - 5) }, (_, i) => ({
       hour: 6 + i,
       orders: mine.filter((o) => o.placedAt >= midnight + (6 + i) * 60 * MINUTE && o.placedAt < midnight + (7 + i) * 60 * MINUTE).length,
     }));

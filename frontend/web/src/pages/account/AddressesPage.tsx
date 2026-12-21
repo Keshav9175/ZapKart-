@@ -35,7 +35,7 @@ export function AddressesPage() {
               current={a.id === location.id}
               notServed={!storeFor(a.pincode)}
               onEdit={() => start(a)}
-              onDefault={() => { setDefaultAddress(a.id); toast({ title: `${a.label} is now your default address` }); }}
+              onDefault={() => { setDefaultAddress(a.id).then(() => toast({ title: `${a.label} is now your default address` }), () => undefined); }}
               onDelete={() => { setAsked(a); setDeleting(true); }}
             />
           ))}
@@ -54,13 +54,14 @@ export function AddressesPage() {
         // Only the address we deliver to now can change what is in the cart
         missingAt={(store) => (editing?.id === location.id ? missingAt(store) : [])}
         onChange={() => undefined}
-        onSave={(address) => { saveAddress(address); toast({ title: 'Address saved' }); }}
+        // A failed save shows its own toast and takes the address back off
+        onSave={(address) => { void saveAddress(address).then((ok) => { if (ok) toast({ title: 'Address saved' }); }); }}
         person={{ name: fullName(user), phone: user.phone }}
       />
       <ConfirmDialog
         open={deleting} onClose={() => setDeleting(false)} icon={Trash2} title={`Delete ${asked?.label ?? ''}?`}
         text={asked?.id === location.id ? 'We are delivering here now. You will need to choose another address before you order.' : asked?.line}
-        confirm="Delete address" onConfirm={() => { if (asked) { deleteAddress(asked.id); toast({ title: 'Address deleted' }); } }}
+        confirm="Delete address" onConfirm={() => { if (asked) deleteAddress(asked.id).then(() => toast({ title: 'Address deleted' }), () => undefined); }}
       />
     </AccountPage>
   );

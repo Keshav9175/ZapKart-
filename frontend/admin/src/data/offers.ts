@@ -1,7 +1,7 @@
 /** Rules for offers. What a code does lives in the shared library, next to the website cart. */
 import { coupons } from '@/data/offers';
 import { couponItems, couponOff, couponProblem, plural, rupees, type BadgeProps } from '@/zapkart';
-import { dayOf, START, timeOf } from './clock';
+import { dayOf, timeOf } from './clock';
 import { past } from './seed';
 import type { CatalogProduct, Offer, OfferStatus, Order, OrderCoupon, OrderLine, PlatformSettings } from './types';
 
@@ -54,7 +54,7 @@ export const usesText = (o: Offer, uses: number) => `${uses.toLocaleString('en-I
 
 /* ------------------------------------------------------------------- Form */
 
-export const blankOffer = (): Offer => ({ id: '', code: '', off: { percent: 10, upTo: 50 }, minOrder: 99, startsAt: new Date(START).setHours(24, 0, 0, 0), endsAt: new Date(START).setHours(24 * 8 - 1, 59, 0, 0), perShopper: 1 });
+export const blankOffer = (): Offer => ({ id: '', code: '', off: { percent: 10, upTo: 50 }, minOrder: 99, startsAt: new Date().setHours(24, 0, 0, 0), endsAt: new Date().setHours(24 * 8 - 1, 59, 0, 0), perShopper: 1 });
 
 export type OfferErrors = Partial<Record<'code' | 'percent' | 'upTo' | 'amount' | 'minOrder' | 'starts' | 'ends' | 'totalUses' | 'perShopper' | 'stores' | 'categories', string>>;
 

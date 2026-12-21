@@ -1,20 +1,20 @@
 import { Link, useNavigate, useParams } from 'react-router';
 import { Banknote, Clock, X } from 'lucide-react';
 import { isPlaced } from '@/checkout/orders';
-import { TestPendingEnd } from '@/checkout/TestPayment';
 import { isActive } from '@/data/account';
 import { findProduct } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
-import { Art, Button, ButtonLink, CheckoutFact, EmptyState, IconBox, paymentWays, PlacedMark, placeIcon, rupees, Text } from '@/zapkart';
+import { Art, Button, ButtonLink, CheckoutFact, EmptyState, IconBox, paymentWays, PlacedMark, placeIcon, RowsLoading, rupees, Text } from '@/zapkart';
 
 /** The end of checkout: placed, still checking the payment, or the payment failed after checking. */
 export function OrderPlacedPage() {
   const { id } = useParams();
-  const { account, endPayment } = useAccount();
+  const { account, synced } = useAccount();
   const { lines, setQuantity } = useShop();
   const navigate = useNavigate();
   const order = account?.orders.find((o) => o.id === id);
+  if (!isPlaced(order) && !synced) return <div className="mn-container py-16"><RowsLoading rows={3} /></div>;
   if (!isPlaced(order)) {
     return (
       <div className="mn-container py-16">
@@ -60,7 +60,6 @@ export function OrderPlacedPage() {
             : <ButtonLink as={Link} to={checking ? '/account/orders' : `/account/orders/${order.id}`} variant="primary" size="lg">{checking ? 'See your orders' : 'Track order'}</ButtonLink>}
           <ButtonLink as={Link} to="/" size="lg">Continue shopping</ButtonLink>
         </div>
-        {checking && <TestPendingEnd onEnd={(paid) => endPayment(order.id, paid)} />}
       </div>
     </div>
   );

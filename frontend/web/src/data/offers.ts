@@ -6,6 +6,9 @@ export const TODAY = new Date(2026, 11, 15, 11, 40).getTime();
 const on = (day: number, month: number, hour = 0, minute = 0, year = 2026) => new Date(year, month - 1, day, hour, minute).getTime();
 const YEAR_END = on(31, 12, 23, 59);
 
+/** Coupons are off until the Offers phase connects them to the server: orders are checked there, and it doesn't know coupons yet. */
+export const couponsOn = false;
+
 /** Sample offers. The website and the admin dashboard start from the same list. Nothing is sent between them. */
 export const coupons: Coupon[] = [
   { code: 'FRESH10', off: { percent: 10, upTo: 50 }, minOrder: 99, startsAt: on(16, 11), endsAt: YEAR_END, perShopper: 5 },

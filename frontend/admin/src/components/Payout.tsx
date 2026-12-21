@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { BanknoteArrowUp, Download, Pause, Play, Diff, X } from 'lucide-react';
 import { Alert, Badge, Button, DatePicker, Field, IconBox, Input, InputGroup, MenuItem, Modal, rupees, SegmentedControl, useToast } from '@/zapkart';
-import { START } from '@admin/data/clock';
 import { bankMissing, money, payoutStatusInfo, rateOf, signed, weekText, type Payout } from '@admin/data/payouts';
 import { maskAccount } from '@admin/data/storeForm';
 import type { Adjustment, Partner, PayoutTotals } from '@admin/data/types';
@@ -80,7 +79,7 @@ function PayDialog({ payout: p, onClose }: { payout: Payout; onClose: () => void
       <div className="adm-stack">
         <Amounts rows={[['Owner', p.partner.name], ['Week', weekText(p.week)], ['Bank account', `${maskAccount(p.partner.bank.account)}, ${p.partner.bank.ifsc}`]]} total={['Amount', rupees(p.toPay)]} />
         <div className="mn-form-grid">
-          <Field label="Payment date" required><DatePicker value={on} today={new Date(START)} isDateDisabled={(d) => dayKey(d) > dayKey(new Date(now)) || d.getTime() < p.week + 7 * 86_400_000} onChange={setOn} /></Field>
+          <Field label="Payment date" required><DatePicker value={on} today={new Date(now)} isDateDisabled={(d) => dayKey(d) > dayKey(new Date(now)) || d.getTime() < p.week + 7 * 86_400_000} onChange={setOn} /></Field>
           <Field label="Bank reference number" required error={error || undefined}><Input value={ref} maxLength={24} autoComplete="off" onChange={(e) => { setRef(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError(''); }} /></Field>
         </div>
       </div>
