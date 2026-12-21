@@ -65,7 +65,9 @@ export interface ApiOrder {
   etaMinutes: number;
   store: { id: string; name: string };
   lines: { productId: string; packId: number; name: string; pack: string; image: string | null; quantity: number; price: number; mrp: number }[];
-  bill: { itemTotal: number; mrpTotal: number; deliveryFee: number; handlingFee: number; total: number };
+  bill: { itemTotal: number; mrpTotal: number; deliveryFee: number; handlingFee: number; couponOff: number; total: number };
+  /** What the coupon did, copied when the order was placed. */
+  coupon: { code: string; delivery: boolean; packIds: number[] | null } | null;
   address: { label: string; line: string; pincode: string; receiver: string; phone: string };
   note: string | null;
   payment: { method: PaymentWay; state: 'pending' | 'paid' | 'failed' | 'due' | 'part_refunded' | 'refunded' | 'free'; paidAt: string | null };
@@ -91,7 +93,7 @@ export function toPlaced(o: ApiOrder): PlacedOrder {
   const count = o.lines.reduce((n, l) => n + l.quantity, 0);
   const bill: Bill = {
     count, mrpTotal: rupees(o.bill.mrpTotal), itemTotal: rupees(o.bill.itemTotal), savings: rupees(o.bill.mrpTotal - o.bill.itemTotal),
-    delivery: rupees(o.bill.deliveryFee), handling: rupees(o.bill.handlingFee), couponOff: 0, total: rupees(o.bill.total), toFreeDelivery: 0,
+    delivery: rupees(o.bill.deliveryFee), handling: rupees(o.bill.handlingFee), couponOff: rupees(o.bill.couponOff ?? 0), total: rupees(o.bill.total), toFreeDelivery: 0,
   };
   const times: PlacedOrder['times'] = { placed: Date.parse(o.placedAt) };
   for (const [step, at] of Object.entries(o.times)) times[step as Step] = Date.parse(at);
@@ -103,6 +105,7 @@ export function toPlaced(o: ApiOrder): PlacedOrder {
       quantity: l.quantity, price: rupees(l.price), mrp: rupees(l.mrp),
     })),
     bill,
+    coupon: o.coupon?.code,
     address: { id: `order-${o.id}`, label: o.address.label, line: o.address.line, pincode: o.address.pincode, receiver: o.address.receiver, phone: o.address.phone },
     note: o.note ?? undefined,
     payment: o.payment.method,
@@ -118,7 +121,7 @@ export const getOrders = () => authed<{ orders: ApiOrder[] }>('/orders').then((r
 export const getOrder = (id: string) => authed<ApiOrder>(`/orders/${id}`).then(toPlaced);
 
 /** `key`: a new random id for this checkout try, so a double click makes one order. */
-export async function placeOrder(input: { key: string; addressId: string; lines: CartLine[]; payment: PaymentWay; note?: string; total: number }) {
+export async function placeOrder(input: { key: string; addressId: string; lines: CartLine[]; payment: PaymentWay; note?: string; couponCode?: string; total: number }) {
   const lines = input.lines.map((l) => {
     const packId = packIdOf(l.product.id, l.pack.id);
     if (!packId) throw new ApiError(409, 'NOT_AVAILABLE', `${l.product.name} isn’t sold any more. Remove it to continue.`, undefined, { productId: l.product.id });
@@ -126,7 +129,7 @@ export async function placeOrder(input: { key: string; addressId: string; lines:
   });
   const r = await authed<{ order: ApiOrder; payment: PaymentStart | null }>('/orders', {
     method: 'POST', headers: { 'Idempotency-Key': input.key },
-    body: { addressId: Number(input.addressId), lines, paymentMethod: input.payment, note: input.note, expectedTotal: Math.round(input.total * 100) },
+    body: { addressId: Number(input.addressId), lines, paymentMethod: input.payment, note: input.note, couponCode: input.couponCode, expectedTotal: Math.round(input.total * 100) },
   });
   return { order: toPlaced(r.order), payment: r.payment };
 }
@@ -137,3 +140,12 @@ export const paymentEnded = (orderId: string, reason: 'closed' | 'failed') =>
   authed<ApiOrder>(`/orders/${orderId}/payment/ended`, { method: 'POST', body: { reason } }).then(toPlaced);
 export const cancelOrder = (orderId: string, reason: string) =>
   authed<ApiOrder>(`/orders/${orderId}/cancel`, { method: 'POST', body: { reason } }).then(toPlaced);
+
+/* ---------------------------------------------------------------- coupons */
+
+/** Never ordered yet, and how often each code was used. Decides "new shoppers only" and "uses per shopper". */
+export interface MyCoupons {
+  newShopper: boolean;
+  uses: Record<string, number>;
+}
+export const getMyCoupons = () => authed<MyCoupons>('/me/coupons');

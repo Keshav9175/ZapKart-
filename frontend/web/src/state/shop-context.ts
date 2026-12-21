@@ -18,8 +18,15 @@ export interface ShopState {
   coupons: Coupon[];
   /** Why a code can't be used, or nothing when it works. */
   checkCoupon: (code: string) => string | undefined;
-  /** true after signing up, false after logging in, undefined for a guest. Decides who gets new shopper coupons. */
-  setNewShopper: (isNew: boolean | undefined) => void;
+  /** The same for a typed code, asking the server about codes the list doesn't have (hidden ones). */
+  lookupCoupon: (code: string) => Promise<string | undefined>;
+  /** Loads the coupons again, after the server said one doesn't work any more. */
+  refreshCoupons: () => void;
+  /**
+   * Who is logged in and what they ordered, as one text (undefined for a guest). When it changes, the
+   * shopper's coupon uses load again from the server: they decide "new shoppers only" and "once per shopper".
+   */
+  setShopper: (key: string | undefined) => void;
   cartOpen: boolean;
   locationOpen: boolean;
   openCart: () => void;

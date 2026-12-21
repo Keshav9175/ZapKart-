@@ -312,7 +312,12 @@ export interface PlatformSettings {
 
 /** A coupon code. Same shape as on the website. */
 export interface Offer extends Coupon {
+  /** The database id, as text. */
   id: string;
+  /** Orders that used it and were not cancelled, from the API. Money in rupees. */
+  stats?: { orders: number; given: number; sales: number };
+  /** An order used it once (cancelled ones count): only its end and limits can change, and it can't be deleted. */
+  locked?: boolean;
 }
 export type OfferStatus = 'live' | 'scheduled' | 'paused' | 'ended';
 

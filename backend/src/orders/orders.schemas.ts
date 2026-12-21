@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { couponCode } from '../coupons/coupons.schemas.js';
 
 export const orderStatuses = ['placed', 'accepted', 'packed', 'out_for_delivery', 'delivered', 'cancelled'] as const;
 export const paymentMethods = ['upi', 'card', 'netbanking', 'cod'] as const;
@@ -23,6 +24,7 @@ export const placeOrderSchema = z.object({
   })).min(1, 'Your cart is empty').max(100),
   paymentMethod: z.enum(paymentMethods),
   note: z.string().trim().max(80).optional().transform((v) => v || undefined).meta({ description: 'For the rider.', example: 'Leave at the door' }),
+  couponCode: couponCode.optional().meta({ description: 'A coupon the cart applied. Checked again here: 409 COUPON_PROBLEM says why it doesn’t work.', example: 'FRESH10' }),
   expectedTotal: paise('What the checkout page showed. If prices changed since, the order is refused with PRICE_CHANGED instead of charging a different amount.', 24300),
 });
 
@@ -54,8 +56,9 @@ const lineSchema = z.object({
 });
 
 const billSchema = z.object({
-  itemTotal: z.number().int(), mrpTotal: z.number().int(), deliveryFee: z.number().int(), handlingFee: z.number().int(), total: z.number().int(),
-}).meta({ description: 'All in paise.' });
+  itemTotal: z.number().int(), mrpTotal: z.number().int(), deliveryFee: z.number().int(), handlingFee: z.number().int(),
+  couponOff: z.number().int().meta({ description: 'Taken off by the coupon.' }), total: z.number().int(),
+}).meta({ description: 'All in paise. total = itemTotal + deliveryFee + handlingFee − couponOff.' });
 
 export const orderSchema = z.object({
   id: z.string().meta({ example: 'ZK-10001' }),
@@ -76,6 +79,11 @@ export const orderSchema = z.object({
   rider: z.string().nullable(),
   cancelReason: z.string().nullable(),
   cancelledBy: z.enum(['shopper', 'store', 'support', 'system']).nullable(),
+  coupon: z.object({
+    code: z.string(),
+    delivery: z.boolean().meta({ description: 'It paid the delivery fee.' }),
+    packIds: z.array(z.number().int()).nullable().meta({ description: 'The sizes it worked on (category coupons). null = all items.' }),
+  }).nullable(),
 });
 
 export const placedSchema = z.object({

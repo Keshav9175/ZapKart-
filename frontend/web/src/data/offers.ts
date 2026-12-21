@@ -1,15 +1,12 @@
 import type { Coupon } from '@/zapkart/store/types';
 
-/** The prototype always stays on this morning, so a coupon never runs out by itself. Same day as the admin dashboard. */
+/** The sample orders' morning. The Preview page and the sample orders still use it; the real cart uses the real clock. */
 export const TODAY = new Date(2026, 11, 15, 11, 40).getTime();
 
 const on = (day: number, month: number, hour = 0, minute = 0, year = 2026) => new Date(year, month - 1, day, hour, minute).getTime();
 const YEAR_END = on(31, 12, 23, 59);
 
-/** Coupons are off until the Offers phase connects them to the server: orders are checked there, and it doesn't know coupons yet. */
-export const couponsOn = false;
-
-/** Sample offers. The website and the admin dashboard start from the same list. Nothing is sent between them. */
+/** Sample offers, only for the Preview page and the sample orders. The real cart loads coupons from the API (api/offers.ts). */
 export const coupons: Coupon[] = [
   { code: 'FRESH10', off: { percent: 10, upTo: 50 }, minOrder: 99, startsAt: on(16, 11), endsAt: YEAR_END, perShopper: 5 },
   { code: 'SAVE30', off: 30, minOrder: 299, startsAt: on(16, 11), endsAt: YEAR_END, perShopper: 3 },

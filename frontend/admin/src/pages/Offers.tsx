@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Pause, Pencil, Play, Plus, TicketPercent } from 'lucide-react';
 import { Button, ButtonLink, Card, Checkbox, ChoiceCard, couponTitle, DescriptionList, Field, Input, InputGroup, RadioGroup, rupees, SegmentedControl, Stat, StatRow, Switch, Tabs, useToast } from '@/zapkart';
+import { ApiError } from '@/api/client';
+import { useFailure, useLoad } from '@admin/api/access';
+import { createOffer, formField, getOfferUses, updateOffer, type OfferUseRow } from '@admin/api/offers';
 import { ConfirmDialog } from '@admin/components/Dialogs';
 import { digits, LimitFields, MomentFields, OfferPreview, OfferStatusTag, useOfferActions } from '@admin/components/Offer';
 import { PagedTable } from '@admin/components/PagedTable';
@@ -10,19 +13,20 @@ import { Screen } from '@admin/components/Screen';
 import { NotFound, type StateProps } from '@admin/components/States';
 import { differs, useUnsavedPage } from '@admin/components/Unsaved';
 import { ago, dayOf } from '@admin/data/clock';
-import { blankOffer, offerDates, offerErrors, offerMoment, offerStatus, offerStatusInfo, usesText, type OfferErrors, type OfferUse } from '@admin/data/offers';
+import { blankOffer, offerDates, offerErrors, offerMoment, offerStatus, offerStatusInfo, usesText, type OfferErrors } from '@admin/data/offers';
 import { isRunning } from '@admin/data/rules';
-import { shopperOf } from '@admin/data/seed';
 import type { Offer, OfferStatus } from '@admin/data/types';
 import { useAdmin, useNow } from '@admin/state/AdminData';
-import { useOffers } from '@admin/state/offers';
+import { useFreshOffers, useOffers } from '@admin/state/offers';
 import { useSession } from '@admin/state/Session';
 
-const off = (list: OfferUse[]) => list.reduce((n, u) => n + u.off, 0);
+/** Discount given on orders that used it (not cancelled). */
+const given = (o: Offer) => o.stats?.given ?? 0;
 const back = { to: '/offers', label: 'Offers' };
 
 export default function Offers() {
-  const { offers, usesOf, statusOf, uses } = useOffers();
+  const { offers, usedOf, statusOf } = useOffers();
+  useFreshOffers();
   const { can } = useSession();
   const now = useNow();
   const go = useNavigate();
@@ -39,15 +43,15 @@ export default function Offers() {
     <Screen title="Offers" needs="offers.view">
       <div className="adm-tabs-row"><Tabs aria-label="Offer status" value={tab} onChange={(v) => setTab(v as OfferStatus)} items={(Object.keys(offerStatusInfo) as OfferStatus[]).map((value) => ({ value, label: offerStatusInfo[value].label, count: offers.filter((o) => statusOf(o) === value).length }))} />{add}</div>
       <ResourceTable
-        view={tab} uses={[offers, uses, can, now]} label="Offers" noun="offers" rows={offers.filter((o) => statusOf(o) === tab)} rowKey={(o) => o.id} onRowClick={(o) => go(`/offers/${o.id}`)} empty={empties[tab]}
+        view={tab} uses={[offers, can, now]} label="Offers" noun="offers" rows={offers.filter((o) => statusOf(o) === tab)} rowKey={(o) => o.id} onRowClick={(o) => go(`/offers/${o.id}`)} empty={empties[tab]}
         search={{ placeholder: 'Search by code or discount', text: (o) => `${o.code} ${couponTitle(o)}` }}
         columns={[
           { key: 'code', header: 'Code', width: '12%', strong: true, sortable: true, render: (o) => <Link to={`/offers/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.code}</Link> },
           { key: 'off', header: 'Discount', width: '16%', className: 'adm-read', render: couponTitle },
           { key: 'min', header: 'Minimum order', width: '12%', numeric: true, hide: 'tablet', sortable: true, sortValue: (o) => o.minOrder, render: (o) => (o.minOrder ? rupees(o.minOrder) : 'None') },
           { key: 'dates', header: 'Dates', width: '20%', hide: 'phone', sortable: true, sortValue: (o) => o.endsAt, render: offerDates },
-          { key: 'uses', header: 'Times used', numeric: true, hide: 'phone', sortable: true, sortValue: (o) => usesOf(o).length, render: (o) => usesText(o, usesOf(o).length) },
-          { key: 'given', header: 'Discount given', numeric: true, className: 'adm-key', hide: 'phone', sortable: true, sortValue: (o) => off(usesOf(o)), render: (o) => rupees(off(usesOf(o))) },
+          { key: 'uses', header: 'Times used', numeric: true, hide: 'phone', sortable: true, sortValue: usedOf, render: (o) => usesText(o, usedOf(o)) },
+          { key: 'given', header: 'Discount given', numeric: true, className: 'adm-key', hide: 'phone', sortable: true, sortValue: given, render: (o) => rupees(given(o)) },
           { key: 'status', header: 'Status', render: (o) => <OfferStatusTag offer={o} /> },
           ...(may ? [{ key: 'act', header: '', srHeader: 'Actions', width: 64, className: 'adm-col-more', render: (o: Offer) => menu(o) }] : []),
         ]}
@@ -61,16 +65,28 @@ export default function Offers() {
 
 export function OfferDetail() {
   const { id } = useParams();
-  const { stores, categories, customers } = useAdmin();
-  const { offers, usesOf, statusOf } = useOffers();
+  const { stores, categories } = useAdmin();
+  const { offers, usedOf, statusOf } = useOffers();
+  useFreshOffers();
   const { can } = useSession();
+  const failed = useFailure();
   const now = useNow();
   const go = useNavigate();
   const { menu, dialogs, edit, toggle, canEdit, running, may } = useOfferActions(() => go('/offers'));
   const offer = offers.find((o) => o.id === id);
+  // The orders behind the numbers, asked for again when the numbers change
+  const uses = useLoad(() => getOfferUses(id ?? ''), false);
+  const reloadUses = uses.reload;
+  const orderCount = offer?.stats?.orders;
+  useEffect(() => { if (orderCount !== undefined) void reloadUses(); }, [orderCount, reloadUses]);
   if (!offer) return <Screen title="Offer not found" needs="offers.view" back={back}><NotFound what="offer" back="/offers" backLabel="See all offers" /></Screen>;
-  const list = usesOf(offer);
-  const sales = list.reduce((n, u) => n + u.total, 0);
+  const list = uses.data ?? [];
+  const sales = offer.stats?.sales ?? 0;
+  const orders = offer.stats?.orders ?? 0;
+  const emptyUses: StateProps = !uses.data && !uses.error
+    ? { art: 'no-orders', title: 'Loading orders' }
+    : uses.error ? { art: 'load-error', title: 'We couldn’t load the orders', text: failed(uses.error) || undefined, actions: <Button size="sm" onClick={() => void uses.reload()}>Try again</Button> }
+    : { art: 'no-orders', title: 'No orders yet', text: statusOf(offer) === 'scheduled' ? `It starts on ${dayOf(offer.startsAt)}.` : 'Orders show up here once a shopper uses the code.' };
   const names = (ids: string[] | undefined, all: { id: string; name: string }[], none: string) => (ids?.length ? ids.map((x) => all.find((s) => s.id === x)?.name ?? x).join(', ') : none);
   return (
     <Screen
@@ -79,19 +95,19 @@ export function OfferDetail() {
     >
       <div className="adm-stack">
         <StatRow>
-          <Stat label="Times used" value={list.length.toLocaleString('en-IN')} unit={offer.totalUses ? `of ${offer.totalUses.toLocaleString('en-IN')}` : undefined} />
-          <Stat label="Discount given" value={rupees(off(list))} />
+          <Stat label="Times used" value={usedOf(offer).toLocaleString('en-IN')} unit={offer.totalUses ? `of ${offer.totalUses.toLocaleString('en-IN')}` : undefined} />
+          <Stat label="Discount given" value={rupees(given(offer))} />
           <Stat label="Sales from these orders" value={rupees(sales)} />
-          <Stat label="Average order" value={list.length ? rupees(Math.round(sales / list.length)) : '–'} />
+          <Stat label="Average order" value={orders ? rupees(Math.round(sales / orders)) : '–'} />
         </StatRow>
         <div className="adm-two">
           <Card as="section" title="Orders that used it" titleAs="h2" flush>
             <PagedTable
               key={offer.id} caption={`Orders that used ${offer.code}`} rows={list} rowKey={(u) => u.orderId}
-              empty={{ art: 'no-orders', title: 'No orders yet', text: statusOf(offer) === 'scheduled' ? `It starts on ${dayOf(offer.startsAt)}.` : 'Orders show up here once a shopper uses the code.' }}
+              empty={emptyUses}
               columns={[
                 { key: 'id', header: 'Order', strong: true, render: (u) => (can('orders.view') ? <Link className="u-num" to={`/orders/${u.orderId}`}>{u.orderId}</Link> : <span className="u-num">{u.orderId}</span>) },
-                ...(can('customers.view') ? [{ key: 'who', header: 'Shopper', className: 'adm-hide-phone', render: (u: OfferUse) => shopperOf(customers, u.customerId, u.storeId).name }] : []),
+                ...(can('customers.view') ? [{ key: 'who', header: 'Shopper', className: 'adm-hide-phone', render: (u: OfferUseRow) => u.customerName }] : []),
                 { key: 'store', header: 'Store', className: 'adm-hide-phone', render: (u) => stores.find((s) => s.id === u.storeId)?.name },
                 { key: 'at', header: 'Placed', className: 'adm-hide-tablet', render: (u) => <span className="u-muted">{ago(u.at, now)}</span> },
                 { key: 'total', header: 'Order total', numeric: true, render: (u) => rupees(u.total) },
@@ -125,11 +141,11 @@ export function OfferDetail() {
 export function OfferEdit() {
   const { id } = useParams();
   const [search] = useSearchParams();
-  const { offers, usesOf } = useOffers();
+  const { offers } = useOffers();
   const offer = offers.find((o) => o.id === id);
   const from = offers.find((o) => o.id === search.get('copy'));
   // An offer that was used is edited in the side panel of its own page
-  if (id && (!offer || usesOf(offer).length > 0)) return <Screen title="Offer not found" needs="offers.edit" back={back}><NotFound what="offer" back="/offers" backLabel="See all offers" /></Screen>;
+  if (id && (!offer || offer.locked)) return <Screen title="Offer not found" needs="offers.edit" back={back}><NotFound what="offer" back="/offers" backLabel="See all offers" /></Screen>;
   return <OfferForm key={`${id}-${from?.id}`} offer={offer} from={from} />;
 }
 
@@ -137,9 +153,10 @@ type Percent = { percent: number; upTo: number };
 const kindOf = (o: Offer) => (o.off === 'delivery' ? 'delivery' : typeof o.off === 'number' ? 'amount' : 'percent');
 
 function OfferForm({ offer, from }: { offer?: Offer; from?: Offer }) {
-  const { offers, stores, categories, saveOffer } = useAdmin();
-  const { user } = useSession();
+  const { offers, stores, categories, putOffer } = useAdmin();
   const { toast } = useToast();
+  const failed = useFailure();
+  const [busy, setBusy] = useState(false);
   const now = useNow();
   const go = useNavigate();
   const [start] = useState<Offer>(() => offer ?? (from ? { ...from, id: '', code: '', startsAt: blankOffer().startsAt, endsAt: blankOffer().endsAt, paused: undefined } : blankOffer()));
@@ -154,15 +171,28 @@ function OfferForm({ offer, from }: { offer?: Offer; from?: Offer }) {
   const clean: Offer = { ...d, storeIds: some.stores ? d.storeIds : undefined, categoryIds: some.categories ? d.categoryIds : undefined };
   const live = !!offer && offerStatus(offer, 0, now) === 'live';
 
-  const save = (confirmed = false) => {
+  const save = async (confirmed = false) => {
+    if (busy) return;
     const e = offerErrors(clean, offers, 0, now, some);
     setErrors(e);
     if (Object.keys(e).length) { toast({ title: 'Some details are missing', text: 'Check the fields marked in red.', tone: 'danger' }); return; }
     if (live && !confirmed) { setSure(true); return; }
-    saveOffer(clean, user.name);
-    toast({ title: offer ? 'Offer saved' : `${d.code} is ready`, text: clean.startsAt > now ? `It starts on ${offerMoment(clean.startsAt)}.` : undefined });
-    leave();
-    go('/offers', { state: { tab: offerStatus(clean, 0, now) } });
+    setBusy(true);
+    try {
+      const saved = offer ? await updateOffer(clean) : await createOffer(clean);
+      putOffer(saved);
+      toast({ title: offer ? 'Offer saved' : `${saved.code} is ready`, text: saved.startsAt > Date.now() ? `It starts on ${offerMoment(saved.startsAt)}.` : undefined });
+      leave();
+      go('/offers', { state: { tab: offerStatus(saved, saved.used ?? 0, Date.now()) } });
+    } catch (error) {
+      // The server checks again (a code someone else took meanwhile, a start time that passed): show it on the field
+      const field = error instanceof ApiError ? formField(error.field) : undefined;
+      if (field) setErrors({ [field]: (error as Error).message });
+      const text = failed(error);
+      if (text) toast({ title: 'Couldn’t save the offer', text, tone: 'danger' });
+    } finally {
+      setBusy(false);
+    }
   };
   const toggle = (key: 'storeIds' | 'categoryIds', id: string, on: boolean) => set({ [key]: on ? [...(d[key] ?? []), id] : (d[key] ?? []).filter((x) => x !== id) });
   const where = (key: 'storeIds' | 'categoryIds', part: 'stores' | 'categories', label: string, options: [string, string], list: { id: string; name: string }[]) => (
@@ -172,7 +202,7 @@ function OfferForm({ offer, from }: { offer?: Offer; from?: Offer }) {
     </Field>
   );
   return (
-    <Screen title={offer?.code ?? (from ? `Copy of ${from.code}` : 'Add offer')} needs="offers.edit" back={back} badge={offer && <OfferStatusTag offer={offer} />} actions={<Button variant="primary" onClick={() => save()}>{offer ? 'Save changes' : 'Save offer'}</Button>}>
+    <Screen title={offer?.code ?? (from ? `Copy of ${from.code}` : 'Add offer')} needs="offers.edit" back={back} badge={offer && <OfferStatusTag offer={offer} />} actions={<Button variant="primary" loading={busy} onClick={() => void save()}>{offer ? 'Save changes' : 'Save offer'}</Button>}>
       <div className="adm-form adm-two">
         <div className="adm-stack">
           <Card as="section" title="Discount" titleAs="h2">
@@ -214,7 +244,7 @@ function OfferForm({ offer, from }: { offer?: Offer; from?: Offer }) {
           </div>
         </Card>
       </div>
-      <ConfirmDialog open={sure} onClose={() => setSure(false)} icon={TicketPercent} danger={false} title={`Change ${offer?.code}?`} confirm="Save changes" cancel="Go back" text="This offer is live, so shoppers see the change right away." onConfirm={() => save(true)} />
+      <ConfirmDialog open={sure} onClose={() => setSure(false)} icon={TicketPercent} danger={false} title={`Change ${offer?.code}?`} confirm="Save changes" cancel="Go back" text="This offer is live, so shoppers see the change right away." onConfirm={() => void save(true)} />
       {dialog}
     </Screen>
   );

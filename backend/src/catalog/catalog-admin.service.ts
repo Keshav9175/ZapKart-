@@ -241,8 +241,13 @@ export class CatalogAdminService {
     await this.db.transaction(async (trx) => {
       const [{ subs }] = await trx('subcategory_categories').where({ category_id: category.id }).count<{ subs: number }[]>('* as subs');
       const [{ products }] = await trx('products').where({ category_id: category.id }).count<{ products: number }[]>('* as products');
-      if (Number(subs) || Number(products)) {
-        const uses = [Number(subs) && count(Number(subs), 'sub-category'), Number(products) && `${count(Number(products), 'product')} (archived ones count too)`].filter(Boolean);
+      const [{ offers }] = await trx('coupon_categories').where({ category_id: category.id }).count<{ offers: number }[]>('* as offers');
+      if (Number(subs) || Number(products) || Number(offers)) {
+        const uses = [
+          Number(subs) && count(Number(subs), 'sub-category'),
+          Number(products) && `${count(Number(products), 'product')} (archived ones count too)`,
+          Number(offers) && `${count(Number(offers), 'offer')} limited to it`,
+        ].filter(Boolean);
         throw new ConflictException({ code: 'IN_USE', message: `${category.name} still has ${uses.join(' and ')}. Move or delete them first.` });
       }
       await trx('categories').where({ id: category.id }).del();

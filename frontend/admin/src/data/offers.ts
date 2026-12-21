@@ -5,6 +5,7 @@ import { dayOf, timeOf } from './clock';
 import { past } from './seed';
 import type { CatalogProduct, Offer, OfferStatus, Order, OrderCoupon, OrderLine, PlatformSettings } from './types';
 
+/** The design's sample offers. Only the sample support tickets use them now; the Offers pages load real ones from the API. */
 export const initialOffers: Offer[] = coupons.map((c, i) => ({ ...c, id: `OF-${101 + i}`, used: undefined }));
 
 /* ----------------------------------------------------------------- Status */

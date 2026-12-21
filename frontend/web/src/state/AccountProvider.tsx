@@ -21,7 +21,7 @@ const POLL_MS = 15_000;
  * Logging in, addresses and orders use the API. Support requests are still sample data kept in this browser (Support phase).
  */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const { location, store, changeLocation, setNewShopper } = useShop();
+  const { location, store, changeLocation, setShopper } = useShop();
   const [account, setAccount] = useState<Account | undefined>(loadAccount);
   const [leaving, setLeaving] = useState(false);
   const [synced, setSynced] = useState(false);
@@ -73,8 +73,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     );
     return () => { stopped = true; };
   }, [sync]);
-  const isNew = account?.isNew;
-  useEffect(() => { setNewShopper(isNew); }, [isNew, setNewShopper]);
+  // Coupon rules depend on the shopper's orders: tell the cart who is logged in and what they ordered
+  const shopperKey = synced && account ? `${account.user.email}|${account.orders.map((o) => `${o.id}:${o.status}`).join(',')}` : undefined;
+  useEffect(() => { setShopper(shopperKey); }, [shopperKey, setShopper]);
 
   // Orders move as the store works on them: look again while one is on its way
   const moving = account?.orders.some((o) => isActive(o) || (isPlaced(o) && o.checking)) ?? false;

@@ -6,7 +6,6 @@ import { initialCustomers, initialStaff, riders } from '@admin/data/people';
 import { initialActivity, initialProducts, initialSettings, pastOrder } from '@admin/data/seed';
 import { ApiError } from '@/api/client';
 import { getOrder, moveOrder, toOrder, type OrderMove } from '@admin/api/orders';
-import { initialOffers } from '@admin/data/offers';
 import { seedPayouts } from '@admin/data/payouts';
 import { seedSupport } from '@admin/data/ticketSeed';
 import type { Activity, ActivityArea, CatalogProduct, Customer, Fix, Inventory, Offer, Order, OrderLine, OrderStatus, Partner, PayoutRecord, PlatformSettings, Staff, StockRecord, StoreRecord, SubCategory, Ticket, TicketMessage } from '@admin/data/types';
@@ -41,8 +40,10 @@ export interface AdminDataValue {
   /** An order from the API, or a sample one a support ticket points at, by its number. */
   findOrder: (id: string | undefined) => Order | undefined;
 
-  saveOffer: (offer: Offer, by: string, did?: string) => void;
-  deleteOffer: (id: string, by: string) => void;
+  /** Offers from the API replace the list; a saved one comes back through putOffer. */
+  replaceOffers: (offers: Offer[]) => void;
+  putOffer: (offer: Offer) => void;
+  removeOffer: (id: string) => void;
   /** `did` goes into the payout history and the activity log. */
   savePayout: (id: string, change: Partial<PayoutRecord>, did: string, by: string) => void;
 
@@ -188,7 +189,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     if (beforeName && beforeName !== sub.name) setProducts((list) => list.map((p) => (p.subcategory === beforeName && sub.categoryIds.includes(p.categoryId) ? { ...p, subcategory: sub.name } : p)));
   }, []);
   const removeSubCategory = useCallback((id: string) => setSubCategories((list) => list.filter((s) => s.id !== id)), []);
-  const [offers, setOffers] = useState(initialOffers);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const replaceOffers = useCallback((list: Offer[]) => setOffers(list), []);
+  const putOffer = useCallback((offer: Offer) => setOffers((list) => upsert(list, offer)), []);
+  const removeOffer = useCallback((id: string) => setOffers((list) => list.filter((o) => o.id !== id)), []);
   const [payouts, setPayouts] = useState(seedPay);
   const seq = useRef(0);
 
@@ -347,16 +351,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         log(by, `Opened ${ticketId} again`, 'support', ticketStore(ticketId));
       },
 
-      saveOffer: (offer, by, did) => {
-        const isNew = !offers.some((o) => o.id === offer.id);
-        const id = offer.id || `OF-${Math.max(100, ...offers.map((o) => Number(o.id.slice(3)))) + 1}`;
-        setOffers((list) => upsert(list, { ...offer, id }));
-        log(by, did ?? `${isNew ? 'Added' : 'Updated'} the offer ${offer.code}`, 'offers');
-      },
-      deleteOffer: (id, by) => {
-        log(by, `Deleted the offer ${offers.find((o) => o.id === id)?.code ?? id}`, 'offers');
-        setOffers((list) => list.filter((o) => o.id !== id));
-      },
+      // The server writes the activity log for offers
+      replaceOffers, putOffer, removeOffer,
       savePayout: (id, change, did, by) => {
         setPayouts((list) => list.map((p) => (p.id === id ? { ...p, ...change, events: [...p.events, { label: did, at: clock.current, by }] } : p)));
         log(by, `${did} (${id})`, 'payouts');
@@ -393,7 +389,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory,
     };
   }, [partners, stores, staff, roles, orders, sampleOrders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
-    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory, replaceOrders, putOrder]);
+    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory, replaceOrders, putOrder, replaceOffers, putOffer, removeOffer]);
 
   return <AdminDataCtx.Provider value={value}><NowCtx.Provider value={now}>{children}</NowCtx.Provider></AdminDataCtx.Provider>;
 }
