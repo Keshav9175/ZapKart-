@@ -23,11 +23,12 @@ import { RoleEdit } from '@admin/pages/Roles';
 import { Settings } from '@admin/pages/Settings';
 import Stores, { StoreDetail } from '@admin/pages/Stores';
 import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
-import { getPublicSettings, getSettings, useFailure } from '@admin/api/access';
+import { getPublicSettings, getSettings, getSupportSettings, useFailure } from '@admin/api/access';
 import { getAdminCatalog } from '@admin/api/catalog';
 import { listPartners, listStock, listStores, toInventory } from '@admin/api/stores';
 import { listOrders, shoppersOf, toOrder } from '@admin/api/orders';
 import { listOffers } from '@admin/api/offers';
+import { listTickets, ticketShoppers, toTicket } from '@admin/api/support';
 import { AuthProvider, SessionProvider, toRole, toStaff, useAuth, useSession } from '@admin/state/Session';
 
 const Components = lazy(() => import('@admin/pages/Components'));
@@ -48,7 +49,8 @@ function CantReach({ onRetry }: { onRetry: () => void }) {
 
 /**
  * After logging in: fees and order rules from the API replace the sample values, so every
- * screen that works out a bill uses the real ones. Managers get every setting, others the public ones.
+ * screen that works out a bill uses the real ones. Managers get every setting, others the public ones
+ * plus the reply targets and refund limit.
  */
 function SettingsSync() {
   const { replaceSettings } = useAdmin();
@@ -56,7 +58,8 @@ function SettingsSync() {
   const all = can('settings.manage');
   useEffect(() => {
     let live = true;
-    (all ? getSettings() : getPublicSettings()).then((s) => { if (live) replaceSettings(s); }).catch(() => undefined); // sample values stay if it fails
+    const load = all ? getSettings() : Promise.all([getPublicSettings(), getSupportSettings()]).then(([a, b]) => ({ ...a, ...b }));
+    load.then((s) => { if (live) replaceSettings(s); }).catch(() => undefined); // sample values stay if it fails
     return () => { live = false; };
   }, [all, replaceSettings]);
   return null;
@@ -68,7 +71,7 @@ function SettingsSync() {
  * empty list for a moment.
  */
 function StoresGate({ children }: { children: ReactNode }) {
-  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, products: shown } = useAdmin();
+  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, products: shown } = useAdmin();
   const { can } = useSession();
   const failed = useFailure();
   const owners = can('partners.view');
@@ -76,24 +79,28 @@ function StoresGate({ children }: { children: ReactNode }) {
   const products = can('products.view');
   const orders = can('orders.view');
   const offers = can('offers.view');
+  const tickets = can('tickets.view');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [stores, partners, rows, catalog, list, offerList] = await Promise.all([listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : [], offers ? listOffers() : []]);
+      const [stores, partners, rows, catalog, list, offerList, ticketList] = await Promise.all([
+        listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : [], offers ? listOffers() : [], tickets ? listTickets() : [],
+      ]);
       replaceStores(stores);
       replacePartners(partners);
       replaceInventory(toInventory(rows, stores));
       if (catalog) replaceCatalog(catalog); // without products.view, the website's live products stay
       replaceOrders(list.map((o) => toOrder(o, catalog?.products ?? shown)), shoppersOf(list));
       replaceOffers(offerList);
+      replaceTickets(ticketList.map((t) => toTicket(t, catalog?.products ?? shown)), ticketShoppers(ticketList));
       setState('ready');
     } catch (error) {
       if (failed(error)) setState('error'); // '' = the login ended, the login page takes over
     }
     // shown: only read when this person can't see the whole catalogue, so it doesn't need to reload the page
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owners, stock, products, orders, offers, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers]);
+  }, [owners, stock, products, orders, offers, tickets, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets]);
   useEffect(() => { void load(); }, [load]);
   if (state === 'loading') return <PageLoader scope="page" label="Loading stores and products" />;
   if (state === 'error') {
@@ -128,6 +135,25 @@ function OrdersSync() {
   return null;
 }
 
+/** New tickets and shoppers' answers show up by themselves, the same way: every 15 seconds while the tab is on screen. */
+function TicketsSync() {
+  const { replaceTickets, products } = useAdmin();
+  const { can } = useSession();
+  const on = can('tickets.view');
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return;
+      listTickets().then((list) => { if (live) replaceTickets(list.map((t) => toTicket(t, products)), ticketShoppers(list)); }).catch(() => undefined);
+    };
+    const id = window.setInterval(tick, 15_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { live = false; window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [on, products, replaceTickets]);
+  return null;
+}
+
 /** One app for everyone. Who is logged in (from the API) decides what it shows. */
 function Pages() {
   const { status, me, check } = useAuth();
@@ -142,6 +168,7 @@ function Pages() {
       <SettingsSync />
       <StoresGate>
       <OrdersSync />
+      <TicketsSync />
       <Routes>
         <Route element={<AppFrame />}>
           <Route index element={<Home />} />

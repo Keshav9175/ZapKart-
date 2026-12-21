@@ -1,6 +1,6 @@
 import { products } from '@/data/shop';
 import { DAY, MINUTE, seeded, START } from './clock';
-import { eventsFor, makePast, packersAt, pastShopper, toOrder } from './past';
+import { eventsFor, makePast, packersAt, pastShopper } from './past';
 import { initialCustomers, riders } from './people';
 import { initialStores } from './stores';
 import type { Activity, CatalogProduct, Customer, Inventory, Order, OrderLine, OrderStatus, PlatformSettings } from './types';
@@ -148,14 +148,8 @@ export const past = makePast(Object.entries(history).map(([id, list]) => ({ id, 
 // Day totals follow the orders, so reports and payouts agree
 Object.entries(history).forEach(([id, list]) => list.slice(-PAST_DAYS).forEach((d, i) => { d.sales = past.sales[id][i]; }));
 
-const pastById = new Map(past.orders.map((o) => [o.id, o]));
 /** Someone from the sample list, or a shopper from an older order. */
 export const shopperOf = (customers: Customer[], id: string, storeId: string): Customer => customers.find((c) => c.id === id) ?? pastShopper(id, initialStores.find((s) => s.id === storeId)?.name);
-/** An older order by its number. */
-export function pastOrder(id: string | undefined): Order | undefined {
-  const o = id ? pastById.get(id) : undefined;
-  return o && toOrder(o, pastShopper(o.customerId).name);
-}
 
 /* ---------------------------------------------------------------- Activity */
 

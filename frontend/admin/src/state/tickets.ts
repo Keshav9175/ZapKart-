@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { listHelpers, type Helper } from '@admin/api/support';
 import { isOpen } from '@admin/data/support';
 import type { Ticket } from '@admin/data/types';
 import { useAdmin } from './AdminData';
@@ -18,8 +19,17 @@ export function useMyTickets(): Ticket[] {
 
 export const openCount = (list: Ticket[]) => list.filter(isOpen).length;
 
-/** People who can answer shoppers. */
-export function useHelpers() {
-  const { staff, roles } = useAdmin();
-  return useMemo(() => staff.filter((s) => s.status === 'active' && roles.find((r) => r.id === s.roleId)?.permissions.includes('tickets.reply')), [staff, roles]);
+/** Loaded once and shared, so every Assign dialog and filter shows the same people without asking again. */
+let helperList: Promise<Helper[]> | undefined;
+
+/** People who can answer shoppers, from the server. With a store: only people who work there or at every store. */
+export function useHelpers(storeId?: string): Helper[] {
+  const [all, setAll] = useState<Helper[]>([]);
+  useEffect(() => {
+    let live = true;
+    helperList ??= listHelpers().catch((e: unknown) => { helperList = undefined; throw e; });
+    helperList.then((list) => { if (live) setAll(list); }).catch(() => { /* the list stays empty; assigning still works for the server's own checks */ });
+    return () => { live = false; };
+  }, []);
+  return useMemo(() => (storeId ? all.filter((h) => !h.storeIds || h.storeIds.includes(storeId)) : all), [all, storeId]);
 }

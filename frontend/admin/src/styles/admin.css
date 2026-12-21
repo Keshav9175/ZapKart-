@@ -528,7 +528,8 @@
 .adm-reply-tools { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .adm-reply-tools.is-off { visibility: hidden; }
 .adm-assigned { display: inline-flex; align-items: center; gap: 8px; }
-.adm-affected .is-hit { margin-inline: -8px; padding-inline: 8px; border-radius: var(--r-md); background: var(--warning-subtle); border-bottom-color: transparent; }
+.adm-affected .is-hit { margin: 4px -8px; padding: 10px 8px; border-radius: var(--r-md); background: var(--warning-subtle); border-bottom-color: transparent; }
+.adm-affected .is-hit:first-child { margin-top: 0; }
 .adm-affected .is-hit .adm-product-text span { color: var(--warning-fg); }
 .adm-fixes { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 10px; }
 .adm-fixes li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }

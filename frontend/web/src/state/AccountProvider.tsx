@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import * as accountApi from '@/api/account';
+import * as supportApi from '@/api/support';
 import { logOut as endSession, restoreSession } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { isPlaced } from '@/checkout/orders';
 import { isActive, type Account } from '@/data/account';
 import { places, storeFor } from '@/data/shop';
-import { refundValue } from '@/data/order-rules';
-import { replyTime } from '@/data/support';
-import { fullName, useToast, type AccountMode, type DeliveryLocation } from '@/zapkart';
+import type { SupportRequest } from '@/data/support';
+import { useToast, type AccountMode, type DeliveryLocation } from '@/zapkart';
 import { AccountContext, logInPath, onAccountPage, type AccountState, type LogInState } from './account-context';
 import { loadAccount, saveAccount } from './account-storage';
 import { useShop } from './shop-context';
 
-/** While an order is on its way (or its payment is being checked), ask the API this often. */
+/** While an order is on its way, its payment is being checked, or a request is open, ask the API this often. */
 const POLL_MS = 15_000;
 
 /**
- * Who is logged in, with their details, addresses and orders.
- * Logging in, addresses and orders use the API. Support requests are still sample data kept in this browser (Support phase).
+ * Who is logged in, with their details, addresses, orders and help requests. All of it comes from the API;
+ * the browser keeps a copy only for the first paint.
  */
 export function AccountProvider({ children }: { children: ReactNode }) {
   const { location, store, changeLocation, setShopper } = useShop();
@@ -37,15 +37,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { saveAccount(account && { ...account, deliverTo: location.id }); }, [account, location.id]);
 
-  /** Addresses and orders from the API. The browser's copy is only a cache for the first paint. */
+  /** Addresses, orders and requests from the API. The browser's copy is only a cache for the first paint. */
   const sync = useCallback(async () => {
     try {
-      const [addresses, orders] = await Promise.all([accountApi.getAddresses(), accountApi.getOrders()]);
+      const [addresses, orders, requests] = await Promise.all([accountApi.getAddresses(), accountApi.getOrders(), supportApi.getRequests()]);
       setAccount((a) => a && {
         ...a,
         addresses: addresses.map(accountApi.toLocation),
         defaultId: addresses.find((x) => x.isDefault)?.id.toString(),
         orders,
+        requests,
       });
       setSynced(true);
     } catch (error) {
@@ -77,8 +78,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const shopperKey = synced && account ? `${account.user.email}|${account.orders.map((o) => `${o.id}:${o.status}`).join(',')}` : undefined;
   useEffect(() => { setShopper(shopperKey); }, [shopperKey, setShopper]);
 
-  // Orders move as the store works on them: look again while one is on its way
-  const moving = account?.orders.some((o) => isActive(o) || (isPlaced(o) && o.checking)) ?? false;
+  // Orders move as the store works on them, and the team answers requests: look again while either is going on
+  const moving = (account?.orders.some((o) => isActive(o) || (isPlaced(o) && o.checking)) || account?.requests.some((r) => r.status !== 'solved')) ?? false;
   useEffect(() => {
     if (!moving) return;
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void sync(); }, POLL_MS);
@@ -119,21 +120,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const order = await accountApi.cancelOrder(id, reason);
         update((a) => ({ ...a, orders: a.orders.map((o) => (o.id === id ? order : o)) }));
       },
-      sendRequest: ({ text, photos, ...request }) => {
-        const now = Date.now();
-        const id = `TK-${Math.max(1041, ...(account?.requests ?? []).map((r) => Number(r.id.slice(3)))) + 1}`;
-        const { orderId, wants, lines, upi } = request;
-        update((a) => ({
-          ...a,
-          requests: [{ ...request, id, status: 'new', createdAt: now, replyIn: replyTime(a.orders.find((o) => o.id === orderId)?.status), messages: [{ from: 'shopper', by: fullName(a.user), text, photos, at: now }] }, ...a.requests],
-          orders: !wants ? a.orders : a.orders.map((o) => (o.id === orderId && isPlaced(o) ? { ...o, fixes: [...(o.fixes ?? []), { id: `f${now}`, kind: wants, lines, amount: refundValue(o, lines), state: 'checking' as const, askedAt: now, requestId: id, upi }] } : o)),
-        }));
-        return id;
+      // The team decides refunds: a request only says what the shopper would like
+      sendRequest: async ({ lines, ...request }) => {
+        const items = lines.map((l) => ({ packId: accountApi.packIdOf(l.productId, l.packId) ?? 0, quantity: l.quantity }));
+        const saved = await supportApi.sendRequest({ ...request, items });
+        update((a) => ({ ...a, requests: [saved, ...a.requests.filter((r) => r.id !== saved.id)] }));
+        return saved;
       },
-      replyTo: (id, text, photos) => update((a) => ({
-        ...a,
-        requests: a.requests.map((r) => (r.id === id ? { ...r, status: r.status === 'new' ? 'new' : 'progress', messages: [...r.messages, { from: 'shopper', by: fullName(a.user), text, photos, at: Date.now() }] } : r)),
-      })),
+      replyTo: async (id, text, photos) => {
+        const saved = await supportApi.replyTo(id, text, photos);
+        update((a) => ({ ...a, requests: a.requests.map((r): SupportRequest => (r.id === id ? saved : r)) }));
+      },
       updateUser: (next) => update((a) => ({ ...a, user: { ...a.user, ...next } })),
       setOffers: (offers) => update((a) => ({ ...a, offers })),
       // Shown at once, then swapped for the server's copy (a new address gets its real id)

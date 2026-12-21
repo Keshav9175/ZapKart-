@@ -109,6 +109,8 @@ export interface OrderLine {
   name?: string;
   packLabel?: string;
   image?: string;
+  /** The size's id in the database (orders and tickets from the API). Refunds send it. */
+  dbPackId?: number;
 }
 
 /** Kept on the order as it was. Later changes to the offer never touch it. */
@@ -206,8 +208,12 @@ export interface Ticket {
   /** Affected items. */
   lines: OrderLine[];
   wants?: 'refund' | 'replacement';
+  /** Where the shopper wants a cash order's refund to go. */
+  upi?: string;
   status: TicketStatus;
   assignedTo?: string;
+  /** The assigned person's name, from the server. */
+  assignedName?: string;
   createdAt: number;
   /** Which reply target counts: where the order was when the problem came in. */
   speed: 'moving' | 'delivered' | 'other';

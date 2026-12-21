@@ -187,11 +187,13 @@ export interface FormWizardProps {
   onStepChange?: (step: number) => void;
   onFinish?: () => void;
   finishLabel?: ReactNode;
+  /** The finish button shows a spinner while the last step is being saved. */
+  busy?: boolean;
   className?: string;
 }
 
 /** Multi-step form: stepper, one step at a time, Back / Next with per-step validation. */
-export function FormWizard({ steps, step, defaultStep = 0, onStepChange, onFinish, finishLabel = 'Finish', className }: FormWizardProps) {
+export function FormWizard({ steps, step, defaultStep = 0, onStepChange, onFinish, finishLabel = 'Finish', busy, className }: FormWizardProps) {
   const [cur, setCur] = useControllable(step, defaultStep, onStepChange);
   const [err, setErr] = useState<string | null>(null);
   const s = steps[cur];
@@ -221,7 +223,7 @@ export function FormWizard({ steps, step, defaultStep = 0, onStepChange, onFinis
       </div>
       <div className="mn-wizard-foot">
         <Button variant="ghost" disabled={cur === 0} onClick={() => (setErr(null), setCur(cur - 1))}>Back</Button>
-        <Button variant="primary" onClick={next}>{last ? finishLabel : 'Continue'}</Button>
+        <Button variant="primary" loading={last && busy} onClick={next}>{last ? finishLabel : 'Continue'}</Button>
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import type { Env } from '../config/env.js';
 
 /** The folders photos can go in. Each is a sub-folder of UPLOADS_DIR and of the /uploads/ address. */
-export const uploadFolders = ['products', 'categories'] as const;
+export const uploadFolders = ['products', 'categories', 'tickets'] as const;
 export type UploadFolder = (typeof uploadFolders)[number];
 
 /** Largest photo we keep: 2 MB. */

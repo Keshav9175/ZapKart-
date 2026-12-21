@@ -249,6 +249,16 @@ export async function getPublicSettings(): Promise<Partial<PlatformSettings>> {
   };
 }
 
+/** Reply targets and refund limit, for every staff member (the Refund dialog and the support queue use them). */
+export async function getSupportSettings(): Promise<Partial<PlatformSettings>> {
+  const s = await api<Pick<ApiSettings, 'replyTargets' | 'refundLimit'>>('/admin/settings/support');
+  return {
+    replyMoving: s.replyTargets.moving, replyDelivered: s.replyTargets.delivered,
+    replyOther: Math.round(s.replyTargets.other / 60), // minutes → hours, as toSettings does
+    refundLimit: rupeesOf(s.refundLimit),
+  };
+}
+
 /* ---------------------------------------------------------------- Activity */
 
 interface ApiActivity {
