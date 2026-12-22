@@ -13,10 +13,13 @@ export interface EmptyStateProps extends Omit<HTMLAttributes<HTMLDivElement>, 't
   actions?: ReactNode;
   /** Error page layout with a large code such as 404. */
   code?: ReactNode;
+  /** It is the whole page: the title becomes the page's main heading, for screen readers. */
+  page?: boolean;
 }
 
 /** Empty, success and error states. Say what happened and what to do next. */
-export function EmptyState({ title, text, illustration, art, actions, code, className, ...rest }: EmptyStateProps) {
+export function EmptyState({ title, text, illustration, art, actions, code, page, className, ...rest }: EmptyStateProps) {
+  const Title = page ? 'h1' : 'p';
   return (
     <div className={cx(code !== undefined ? 'mn-error-page' : 'mn-empty', className)} {...rest}>
       {art && <div className="mn-empty-art mn-empty-art--scene">{art}</div>}
@@ -26,7 +29,7 @@ export function EmptyState({ title, text, illustration, art, actions, code, clas
         </div>
       )}
       {code !== undefined && <span className="mn-error-code">{code}</span>}
-      <p className="mn-empty-title">{title}</p>
+      <Title className="mn-empty-title">{title}</Title>
       {text && <p className="mn-empty-text">{text}</p>}
       {actions && <div className="u-row u-wrap u-center">{actions}</div>}
     </div>

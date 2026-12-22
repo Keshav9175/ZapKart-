@@ -177,8 +177,8 @@ function TicketPage({ id }: { id: string }) {
           </Card>
           {order && <OrderSummary order={order} ticket={ticket} onRefund={m.refund ? () => ask('refund', ticket) : undefined} onReplace={m.replace ? () => ask('replacement', ticket) : undefined} />}
           <Card as="section" title="Shopper" titleAs="h2" actions={can('customers.view') && <Link to={`/shoppers?open=${ticket.customerId}`}>See shopper</Link>}>
-            <div className="adm-person"><Avatar name={customer?.name ?? ''} size="md" /><div><strong>{customer?.name}</strong><span>{plural(customer?.pastOrders ?? 0, 'order')} before today</span></div></div>
-            {contact ? <ul className="adm-facts"><li><Phone aria-hidden />{customer?.phone}</li><li><MapPin aria-hidden />{customer?.address}</li></ul> : <ul className="adm-facts"><li><Lock aria-hidden />Phone and address are hidden for your role.</li></ul>}
+            <div className="adm-person"><Avatar name={customer?.name ?? ''} size="md" /><div><strong>{customer?.name}</strong>{customer?.totals && <span>{plural(customer.totals.orders, 'order')} so far</span>}</div></div>
+            {contact ? <ul className="adm-facts"><li><Phone aria-hidden />{customer?.phone}</li>{customer?.address && <li><MapPin aria-hidden />{customer.address}</li>}</ul> : <ul className="adm-facts"><li><Lock aria-hidden />Phone and address are hidden for your role.</li></ul>}
           </Card>
           {past.length > 0 && <Card as="section" title="Other tickets" titleAs="h2" flush><TicketRows tickets={past} showShopper={false} /></Card>}
           <Card as="section" title="History" titleAs="h2"><ol className="adm-history">{[...ticket.events].reverse().map((e, i) => <li key={i}><strong>{e.label}</strong><span>{e.by}, {ago(e.at, now).replace(/^(Just|Yesterday)/, (w) => w.toLowerCase())}</span></li>)}</ol></Card>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Ban, Lock, Mail, MapPin, Phone, RotateCcw, Send, ShieldCheck, UserPlus, UserX } from 'lucide-react';
 import { Alert, Avatar, Badge, Button, Checkbox, DescriptionList, Drawer, Field, Input, List, ListItem, Person, RadioGroup, rupees, Status, useToast } from '@/zapkart';
@@ -9,11 +9,12 @@ import { TicketRows } from '@admin/components/Ticket';
 import { ResourceTable } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
 import { ago } from '@admin/data/clock';
-import { isSaleToday, orderTotal, staffStatusInfo } from '@admin/data/rules';
+import { orderTotal, staffStatusInfo } from '@admin/data/rules';
 import type { Customer, Staff as StaffMember } from '@admin/data/types';
 import type { Role } from '@admin/access/permissions';
 import { ApiError } from '@/api/client';
 import { inviteStaff, resendInvite, updateStaff, useFailure, useTeam, type RoleRow, type StaffRow } from '@admin/api/access';
+import { blockCustomer, listCustomers } from '@admin/api/customers';
 import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
 
@@ -26,42 +27,53 @@ function useOpen() {
 /* --------------------------------------------------------------- Customers */
 
 export function Shoppers() {
-  const { customers, orders, products, settings, setBlocked, tickets } = useAdmin();
+  const { customers: known, orders, products, settings, replaceCustomers, putCustomer, tickets } = useAdmin();
+  const customers = known.filter((c) => c.totals);
   const now = useNow();
-  const { can, user } = useSession();
+  const { can } = useSession();
   const { toast } = useToast();
+  const failure = useFailure();
   const go = useNavigate();
   const [open, setOpen] = useOpen();
   const [ask, setAsk] = useState(false);
   const picked = customers.find((c) => c.id === open);
   const mine = (c: Customer) => orders.filter((o) => o.customerId === c.id);
-  // Older orders are already in their past numbers
-  const today = (c: Customer) => mine(c).filter((o) => isSaleToday(o, now));
   const theirTickets = tickets.filter((t) => t.customerId === picked?.id);
   const contact = can('customers.contact');
-  const spend = (c: Customer) => c.pastSpend + today(c).filter((o) => o.status !== 'cancelled').reduce((n, o) => n + orderTotal(o, products, settings).total, 0);
-  const count = (c: Customer) => c.pastOrders + today(c).length;
+  const spend = (c: Customer) => c.totals?.spent ?? 0;
+  const count = (c: Customer) => c.totals?.orders ?? 0;
+  // New sign-ups and orders since the admin was opened
+  useEffect(() => { listCustomers().then(replaceCustomers, () => undefined); }, [replaceCustomers]);
+  const newThisMonth = new Date(now);
+  newThisMonth.setDate(1);
+  newThisMonth.setHours(0, 0, 0, 0);
+  const block = async (c: Customer, blocked: boolean) => {
+    try {
+      putCustomer(await blockCustomer(c.id, blocked));
+      toast(blocked ? { title: `${c.name} is blocked`, tone: 'info' } : { title: `${c.name} can order again` });
+    } catch (error) { const text = failure(error); if (text) toast({ title: 'Not changed', text, tone: 'danger' }); }
+  };
   return (
     <Screen title="Shoppers" needs="customers.view">
       <ResourceTable
-        uses={[orders, products, settings, contact]} label="Shoppers" noun="shoppers" rows={customers} rowKey={(c) => c.id} onRowClick={(c) => setOpen(c.id)} defaultSort={{ key: 'spend', direction: 'desc' }} empty={{ art: 'no-team', title: 'No shoppers yet', text: 'People show up here after they sign up on the website.' }}
+        uses={[contact]} label="Shoppers" noun="shoppers" rows={customers} rowKey={(c) => c.id} onRowClick={(c) => setOpen(c.id)} defaultSort={{ key: 'spend', direction: 'desc' }} empty={{ art: 'no-team', title: 'No shoppers yet', text: 'People show up here after they sign up on the website.' }}
         search={{ placeholder: contact ? 'Search by name, phone or email' : 'Search by name', text: (c) => `${c.name} ${c.area} ${contact ? `${c.phone} ${c.email}` : ''}` }}
-        filters={[{ id: 'area', label: 'Area', options: [...new Set(customers.map((c) => c.area))].map((a) => ({ value: a, label: a })), test: (c, v) => c.area === v }, { id: 'state', label: 'Status', options: [{ value: 'blocked', label: 'Blocked' }, { value: 'new', label: 'New this month' }], test: (c, v) => (v === 'blocked' ? !!c.blocked : c.joined === 'Dec 2026') }]}
+        filters={[{ id: 'area', label: 'Area', options: [...new Set(customers.map((c) => c.area).filter(Boolean))].sort().map((a) => ({ value: a, label: a })), test: (c, v) => c.area === v }, { id: 'state', label: 'Status', options: [{ value: 'blocked', label: 'Blocked' }, { value: 'new', label: 'New this month' }], test: (c, v) => (v === 'blocked' ? !!c.blocked : (c.joinedAt ?? 0) >= newThisMonth.getTime()) }]}
         columns={[
-          { key: 'name', header: 'Shopper', width: '30%', sortable: true, render: (c) => <Person name={c.name} meta={contact ? c.phone : c.area} /> },
+          { key: 'name', header: 'Shopper', width: '30%', sortable: true, render: (c) => <Person name={c.name} meta={contact ? c.phone : c.area || undefined} /> },
           { key: 'area', header: 'Area', hide: 'tablet', sortable: true },
           { key: 'orders', header: 'Orders', className: 'adm-col-num', numeric: true, sortable: true, sortValue: count, render: count },
           { key: 'spend', header: 'Spent', numeric: true, className: 'adm-key', sortable: true, sortValue: spend, render: (c) => rupees(spend(c)), hide: 'phone' },
-          { key: 'joined', header: 'Joined', hide: 'tablet' },
+          { key: 'joined', header: 'Joined', hide: 'tablet', sortable: true, sortValue: (c) => c.joinedAt },
           { key: 'state', header: '', srHeader: 'Status', width: 112, className: 'adm-col-num', render: (c) => c.blocked && <Badge tone="danger">Blocked</Badge> },
         ]}
       />
       <Drawer open={!!picked} onClose={() => setOpen(null)} title={picked?.name} leading={picked && <Person name={picked.name} label="" size="sm" />}
-        footer={picked && can('customers.block') && (picked.blocked ? <Button icon={RotateCcw} onClick={() => { setBlocked(picked.id, false, user.name); toast({ title: `${picked.name} can order again` }); }}>Unblock shopper</Button> : <Button variant="danger-ghost" icon={Ban} onClick={() => setAsk(true)}>Block shopper</Button>)}>
+        footer={picked && can('customers.block') && (picked.blocked ? <Button icon={RotateCcw} onClick={() => void block(picked, false)}>Unblock shopper</Button> : <Button variant="danger-ghost" icon={Ban} onClick={() => setAsk(true)}>Block shopper</Button>)}>
         {picked && (
           <div className="adm-drawer">
             {picked.blocked && <Alert tone="danger" title="Blocked" text="This shopper can’t place orders." />}
-            {contact ? <ul className="adm-facts"><li><Phone aria-hidden />{picked.phone}</li><li><Mail aria-hidden />{picked.email}</li><li><MapPin aria-hidden />{picked.address}</li></ul> : <ul className="adm-facts"><li><Lock aria-hidden />Your role can’t see contact details.</li></ul>}
+            {contact ? <ul className="adm-facts"><li><Phone aria-hidden />{picked.phone}</li><li><Mail aria-hidden />{picked.email}</li>{picked.address && <li><MapPin aria-hidden />{picked.address}</li>}</ul> : <ul className="adm-facts"><li><Lock aria-hidden />Your role can’t see contact details.</li></ul>}
             <DescriptionList items={[{ term: 'Orders', detail: count(picked) }, { term: 'Spent', detail: rupees(spend(picked)) }, { term: 'Joined', detail: picked.joined }]} />
             {can('tickets.view') && theirTickets.length > 0 && <div><h3 className="adm-sub">Support tickets</h3><TicketRows tickets={theirTickets} showShopper={false} /></div>}
             <div><h3 className="adm-sub">Recent orders</h3>
@@ -69,7 +81,7 @@ export function Shoppers() {
           </div>
         )}
       </Drawer>
-      <ConfirmDialog open={ask} onClose={() => setAsk(false)} icon={Ban} title={`Block ${picked?.name}?`} confirm="Block shopper" text="They can log in but can’t place orders. You can unblock them any time." onConfirm={() => { if (picked) { setBlocked(picked.id, true, user.name); toast({ title: `${picked.name} is blocked`, tone: 'info' }); } }} />
+      <ConfirmDialog open={ask} onClose={() => setAsk(false)} icon={Ban} title={`Block ${picked?.name}?`} confirm="Block shopper" text="They can log in but can’t place orders. You can unblock them any time." onConfirm={() => { if (picked) void block(picked, true); }} />
     </Screen>
   );
 }

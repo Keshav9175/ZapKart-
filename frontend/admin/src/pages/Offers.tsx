@@ -46,7 +46,7 @@ export default function Offers() {
         view={tab} uses={[offers, can, now]} label="Offers" noun="offers" rows={offers.filter((o) => statusOf(o) === tab)} rowKey={(o) => o.id} onRowClick={(o) => go(`/offers/${o.id}`)} empty={empties[tab]}
         search={{ placeholder: 'Search by code or discount', text: (o) => `${o.code} ${couponTitle(o)}` }}
         columns={[
-          { key: 'code', header: 'Code', width: '12%', strong: true, sortable: true, render: (o) => <Link to={`/offers/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.code}</Link> },
+          { key: 'code', header: 'Code', width: '12%', className: 'adm-col-code', strong: true, sortable: true, render: (o) => <Link to={`/offers/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.code}</Link> },
           { key: 'off', header: 'Discount', width: '16%', className: 'adm-read', render: couponTitle },
           { key: 'min', header: 'Minimum order', width: '12%', numeric: true, hide: 'tablet', sortable: true, sortValue: (o) => o.minOrder, render: (o) => (o.minOrder ? rupees(o.minOrder) : 'None') },
           { key: 'dates', header: 'Dates', width: '20%', hide: 'phone', sortable: true, sortValue: (o) => o.endsAt, render: offerDates },

@@ -75,7 +75,7 @@ export function toTicket(t: ApiTicket, products: CatalogProduct[]): Ticket {
 /** The shoppers of these tickets, so their names show in the queue. Counts come from their orders. */
 export const ticketShoppers = (list: ApiTicket[]): Customer[] => [...new Map(list.map((t) => [t.customer.id, {
   id: customerIdOf(t.customer.id), name: t.customer.name, phone: t.customer.phone ?? '', email: t.customer.email ?? '',
-  address: '', area: '', joined: '', pastOrders: 0, pastSpend: 0,
+  address: '', area: '', joined: '',
 } satisfies Customer])).values()];
 
 /* ----------------------------------------------------------------- Calls */

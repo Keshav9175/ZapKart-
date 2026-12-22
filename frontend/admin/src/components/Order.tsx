@@ -26,7 +26,7 @@ export function PaymentTag({ order }: { order: Order }) {
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-/** How long the order has waited. Turns amber when the store is slow and red when the customer is waiting too long. */
+/** How long the order has waited. Turns amber when the store is slow. Red past the promised time: then it says how late the order is. */
 export function OrderAge({ order }: { order: Order }) {
   const { settings } = useAdmin();
   const now = useNow();
@@ -36,10 +36,11 @@ export function OrderAge({ order }: { order: Order }) {
   }
   const late = isLate(order, now, settings);
   const slow = !late && isSlow(order, now, settings);
+  const waited = minutesSince(order.placedAt, now);
+  const over = waited - settings.deliverWithin;
   return (
     <span className={cx('adm-age', late && 'is-late', slow && 'is-slow')}>
-      <Clock3 aria-hidden />{duration(minutesSince(order.placedAt, now))}
-      {late && <span>late</span>}
+      <Clock3 aria-hidden />{late ? (over > 0 ? `${duration(over)} late` : 'Late') : duration(waited)}
     </span>
   );
 }

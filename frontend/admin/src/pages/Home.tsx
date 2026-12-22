@@ -103,11 +103,12 @@ function BestSellers() {
 
 function Team() {
   const { staff, roles } = useAdmin();
-  const { shownStores } = useSession();
-  const on = staff.filter((s) => s.onShift && s.storeIds.some((id) => shownStores.some((x) => x.id === id)));
+  const { shownStores, can } = useSession();
+  const team = staff.filter((s) => s.status === 'active' && s.storeIds.some((id) => shownStores.some((x) => x.id === id))).slice(0, 6);
+  if (!can('staff.view')) return null;
   return (
-    <Card as="section" title="On shift" titleAs="h2" flush actions={<ButtonLink as={Link} to="/staff" variant="ghost" size="sm">See team</ButtonLink>}>
-      <List>{on.map((s) => <ListItem key={s.id} leading={<Avatar name={s.name} size="md" status="online" />} title={s.name} sub={roles.find((r) => r.id === s.roleId)?.name} />)}</List>
+    <Card as="section" title="Team" titleAs="h2" flush actions={<ButtonLink as={Link} to="/staff" variant="ghost" size="sm">See team</ButtonLink>}>
+      {team.length === 0 ? <State art="no-team" title="No team yet" text="Invite people from the Staff page." /> : <List>{team.map((s) => <ListItem key={s.id} leading={<Avatar name={s.name} src={s.photo} size="md" />} title={s.name} sub={roles.find((r) => r.id === s.roleId)?.name} meta={<span className="u-muted">{s.lastSeen}</span>} />)}</List>}
     </Card>
   );
 }

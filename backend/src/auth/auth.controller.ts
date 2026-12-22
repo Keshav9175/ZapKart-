@@ -78,7 +78,7 @@ export class AuthController {
     description: 'Uses the "zk_refresh" cookie (sent by the browser by itself). The cookie is replaced with a new one every time.',
   })
   @ApiOk(sessionSchema, 'Still logged in')
-  @ApiErrors([401, 'NO_SESSION: no cookie, or it was logged out; REFRESH_RACE: two refreshes at once, try again'])
+  @ApiErrors([401, 'NO_SESSION: no cookie, or it was logged out'])
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.sendSession(res, await this.auth.refresh(req.cookies?.[REFRESH_COOKIE]));
   }

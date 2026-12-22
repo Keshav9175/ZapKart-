@@ -28,7 +28,7 @@ function useSearchItems(): CommandItem[] {
       })) : []),
       ...tickets.map((t): CommandItem => ({ id: t.id, label: t.id, group: 'Support', icon: problemInfo[t.problem].icon, description: `${customers.find((c) => c.id === t.customerId)?.name}, ${problemInfo[t.problem].label.toLowerCase()}`, keywords: t.orderId, onSelect: () => go(`/support/${t.id}`) })),
       ...(can('products.view') ? products.map((p): CommandItem => ({ id: `p-${p.id}`, label: p.name, group: 'Products', description: p.brand, keywords: p.keywords?.join(' '), onSelect: () => go(`/products/${p.id}`) })) : []),
-      ...(can('customers.view') ? customers.map((c): CommandItem => ({ id: c.id, label: c.name, group: 'Shoppers', leading: <Avatar name={c.name} size="xs" />, description: c.area, onSelect: () => go(`/shoppers?open=${c.id}`) })) : []),
+      ...(can('customers.view') ? customers.filter((c) => c.totals).map((c): CommandItem => ({ id: c.id, label: c.name, group: 'Shoppers', leading: <Avatar name={c.name} size="xs" />, description: c.area, onSelect: () => go(`/shoppers?open=${c.id}`) })) : []),
       ...(can('staff.view') ? staff.filter((s) => role.scope === 'all' || s.storeIds.some((id) => ids.includes(id))).map((s): CommandItem => ({ id: s.id, label: s.name, group: 'Staff', leading: <Avatar name={s.name} size="xs" />, description: s.email, onSelect: () => go(`/staff?open=${s.id}`) })) : []),
       ...(can('stores.view') ? stores.filter((s) => ids.includes(s.id)).map((s): CommandItem => ({ id: `st-${s.id}`, label: s.name, group: 'Stores', description: s.pincodes[0], keywords: can('partners.view') ? owner(s.partnerId) : undefined, onSelect: () => go(`/stores/${s.id}`) })) : []),
     ];

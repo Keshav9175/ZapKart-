@@ -34,7 +34,7 @@ export function useAlerts(): AlertItem[] {
       const mine = orders.filter((o) => o.storeId === store.id);
       const many = shownStores.length > 1;
       const at = many ? ` at ${store.name}` : '';
-      mine.filter((o) => isLate(o, now, settings)).forEach((o) => list.push({ id: `late-${o.id}`, icon: Clock3, tone: 'danger', text: `${o.id} is late${at}`, meta: `Waiting ${minutesSince(o.placedAt, now)} min, promised ${store.etaMinutes} min`, at: o.placedAt, to: `/orders/${o.id}`, needs: 'orders.view' }));
+      mine.filter((o) => isLate(o, now, settings)).forEach((o) => list.push({ id: `late-${o.id}`, icon: Clock3, tone: 'danger', text: `${o.id} is late${at}`, meta: `Waiting ${minutesSince(o.placedAt, now)} min, target ${settings.deliverWithin} min`, at: o.placedAt, to: `/orders/${o.id}`, needs: 'orders.view' }));
       const waiting = mine.filter((o) => o.status === 'placed' && minutesSince(o.placedAt, now) >= 2);
       if (waiting.length) list.push({ id: `new-${store.id}-${waiting.length}`, icon: Sparkle, tone: 'warning', text: `${plural(waiting.length, 'new order')} not accepted${at}`, meta: 'Waiting more than 2 min', at: waiting[0].placedAt, to: '/orders', needs: 'orders.view' });
       mine.forEach((o) => {
