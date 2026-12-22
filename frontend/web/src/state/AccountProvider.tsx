@@ -93,7 +93,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const state = useMemo<AccountState>(() => {
     const update = (change: (a: Account) => Account) => setAccount((a) => a && change(a));
     // Keeps the area and the store, forgets the address.
-    const forgetAddress = () => changeLocation(places.find((p) => p.pincode === location.pincode) ?? places[0], store);
+    const forgetAddress = () => changeLocation(places.find((p) => p.pincode === location.pincode) ?? { id: `area-${location.pincode}`, label: location.details?.area ?? location.pincode, line: location.pincode, pincode: location.pincode }, store);
     const failed = (title: string, error: unknown) => toast({ title, text: error instanceof Error ? error.message : 'Try again in a moment.' });
     const leave = () => {
       // The cart's last change goes out first: after logging out it can't be saved any more

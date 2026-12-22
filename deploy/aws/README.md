@@ -118,7 +118,7 @@ Wait for this before part 8, because Caddy can only get certificates for names t
 sudo mkdir -p /opt/zapkart && sudo chown ubuntu:ubuntu /opt/zapkart
 git clone https://github.com/Keshav9175/ZapKart-.git /opt/zapkart/app
 cp /opt/zapkart/app/deploy/aws/deploy.conf.example /opt/zapkart/deploy.conf
-nano /opt/zapkart/deploy.conf        # your bucket name
+nano /opt/zapkart/deploy.conf        # your bucket name, and the "ZapKart website" map key
 bash /opt/zapkart/app/deploy/aws/setup-server.sh
 nano /opt/zapkart/app/backend/.env   # the TODO lines
 ```

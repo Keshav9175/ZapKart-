@@ -15,6 +15,7 @@ import { StaffModule } from './staff/staff.module.js';
 import { StoresModule } from './stores/stores.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { AddressesModule } from './addresses/addresses.module.js';
+import { PlacesModule } from './places/places.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { CouponsModule } from './coupons/coupons.module.js';
 import { SupportModule } from './support/support.module.js';
@@ -45,6 +46,7 @@ import { ReviewsModule } from './reviews/reviews.module.js';
     StoresModule,
     UploadsModule,
     AddressesModule,
+    PlacesModule,
     OrdersModule,
     CouponsModule,
     SupportModule,

@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArrowLeft, Briefcase, Check, Home, LocateFixed, MapPin } from 'lucide-react';
+import { ArrowLeft, Briefcase, Check, Home, LocateFixed, MapPin, Search } from 'lucide-react';
 import { cx } from '../core/utils';
 import { EmptyState } from '../feedback/EmptyState';
 import { Art } from '../illustrations/Art';
@@ -14,9 +14,10 @@ import { Text } from '../primitives/Text';
 import { focusFirstError, PhoneField } from './Account';
 import { cleanText, phoneError } from './contact';
 import { plural } from './format';
-import { PinMap, streetAt } from './PinMap';
+import { hasMap } from '@/maps/google-maps';
+import { PinMap } from './PinMap';
 import { DeliveryTime } from './Product';
-import type { AddressDetails, DeliveryLocation, Product, StoreBranch } from './types';
+import type { AddressDetails, DeliveryLocation, MapPoint, Product, StoreBranch } from './types';
 
 const ICONS = { Home, Work: Briefcase, Other: MapPin };
 /** Home, Work or Other. Places without details, such as an area, go by their name. */
@@ -56,7 +57,7 @@ export function PlaceOption({ place, store, current, onPick }: PlaceOptionProps)
 const PLACE_NAMES = [{ value: 'Home', label: 'Home', icon: Home }, { value: 'Work', label: 'Work', icon: Briefcase }, { value: 'Other', label: 'Other', icon: MapPin }];
 
 /** Everything typed in the address form. */
-export interface AddressDraft extends Omit<AddressDetails, 'street'> {
+export interface AddressDraft extends Omit<AddressDetails, 'area'> {
   /** Name of an "Other" address: "Parents". */
   name: string;
   receiver: string;
@@ -65,10 +66,10 @@ export interface AddressDraft extends Omit<AddressDetails, 'street'> {
 
 /** Starts the form from a saved address, or from the person who is logged in. */
 export function draftOf(address?: DeliveryLocation, person?: { name?: string; phone?: string }, kind: AddressDetails['kind'] = 'Home'): AddressDraft {
-  const { house = '', floor = '', building = '', landmark = '' } = address?.details ?? {};
+  const { house = '', floor = '', building = '', landmark = '', street = '' } = address?.details ?? {};
   const k = address ? placeKind(address) : kind;
   return {
-    kind: k, house, floor, building, landmark, name: address && k === 'Other' ? address.label : '',
+    kind: k, house, floor, building, landmark, street, name: address && k === 'Other' ? address.label : '',
     receiver: address?.receiver ?? person?.name ?? '', phone: address?.phone ?? person?.phone ?? '',
   };
 }
@@ -76,7 +77,7 @@ export function draftOf(address?: DeliveryLocation, person?: { name?: string; ph
 export interface AddressFormProps {
   /** The area that was searched for or detected. */
   area: DeliveryLocation;
-  /** Street under the map pin. */
+  /** Street under the map pin. Empty when the map doesn't know it. */
   street: string;
   /** What the fields start with. See `draftOf`. */
   initial?: AddressDraft;
@@ -92,7 +93,7 @@ type AddressErrors = Partial<Record<keyof AddressDraft, string>>;
 
 /** After the map: flat, floor and building, then who receives the order. */
 export function AddressForm({ area, street, initial, onDraft, id, onBack, onSave }: AddressFormProps) {
-  const [d, setD] = useState<AddressDraft>(() => initial ?? draftOf());
+  const [d, setD] = useState<AddressDraft>(() => { const start = initial ?? draftOf(); return { ...start, street: street || start.street }; });
   const [errors, setErrors] = useState<AddressErrors>({});
   const change = (next: Partial<AddressDraft>) => {
     const all = { ...d, ...next };
@@ -104,26 +105,27 @@ export function AddressForm({ area, street, initial, onDraft, id, onBack, onSave
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const v = { ...d, house: cleanText(d.house), floor: cleanText(d.floor), building: cleanText(d.building), landmark: cleanText(d.landmark), name: cleanText(d.name), receiver: cleanText(d.receiver) };
+    const v = { ...d, house: cleanText(d.house), floor: cleanText(d.floor), building: cleanText(d.building), landmark: cleanText(d.landmark), street: cleanText(d.street), name: cleanText(d.name), receiver: cleanText(d.receiver) };
     const label = v.kind === 'Other' ? v.name : v.kind;
     const next: AddressErrors = {
       name: label ? undefined : 'Give this address a name',
       house: v.house ? undefined : 'Enter your flat or house number',
+      street: v.street ? undefined : 'Enter your street',
       receiver: v.receiver ? undefined : 'Enter a name',
       phone: phoneError(v.phone),
     };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return void focusFirstError(e.currentTarget);
-    const line = [v.house, v.floor && `floor ${v.floor}`, v.building, street, v.landmark && `near ${v.landmark}`, area.label].filter(Boolean).join(', ');
+    const line = [v.house, v.floor && `floor ${v.floor}`, v.building, v.street, v.landmark && `near ${v.landmark}`, area.label].filter(Boolean).join(', ');
     const { kind, house, floor, building, landmark } = v;
-    onSave({ id: id ?? `address-${Date.now()}`, label, line, pincode: area.pincode, receiver: v.receiver, phone: v.phone, details: { kind, house, floor, building, landmark, street } });
+    onSave({ id: id ?? `address-${Date.now()}`, label, line, pincode: area.pincode, receiver: v.receiver, phone: v.phone, details: { kind, house, floor, building, landmark, street: v.street, area: area.label } });
   };
 
   return (
     <form className="mn-address" onSubmit={submit} noValidate>
       <div className="mn-address-area">
         <MapPin aria-hidden className="mn-place-icon" />
-        <span className="mn-place-text"><span className="mn-place-name">{area.label}</span><span className="mn-place-line">{street}, {area.line}</span></span>
+        <span className="mn-place-text"><span className="mn-place-name">{area.label}</span><span className="mn-place-line">{area.line}</span></span>
         <Button variant="link" onClick={onBack}>Change</Button>
       </div>
       <Field group label="Save address as">
@@ -134,6 +136,7 @@ export function AddressForm({ area, street, initial, onDraft, id, onBack, onSave
         <Field label="Flat or house number" error={errors.house}><Input data-autofocus autoComplete="address-line1" {...text('house')} /></Field>
         <Field label="Floor (optional)"><Input {...text('floor')} /></Field>
         <Field full label="Building or apartment (optional)"><Input autoComplete="address-line2" {...text('building')} /></Field>
+        <Field full label="Street" error={errors.street}><Input {...text('street')} maxLength={200} /></Field>
         <Field full label="Landmark (optional)"><Input {...text('landmark')} /></Field>
         <Field label="Receiver’s name" error={errors.receiver}><Input autoComplete="name" {...text('receiver')} /></Field>
         <PhoneField size="md" label="Receiver’s phone" error={errors.phone} value={d.phone} onChange={(phone) => change({ phone })} />
@@ -145,46 +148,103 @@ export function AddressForm({ area, street, initial, onDraft, id, onBack, onSave
 
 /* ---------------------------------------------------------------- MapStep */
 
+/** What the map asks the server and the browser. Every answer can fail with a message for the shopper. */
+export interface MapTools {
+  /** Places in India that match, without their point. Few a day, so ask only when the person presses Enter. */
+  find: (query: string) => Promise<{ id: string; label: string; line: string }[]>;
+  pointOf: (id: string) => Promise<MapPoint>;
+  /** The address under the pin. */
+  lookUp: (at: MapPoint) => Promise<{ street: string; area: string; city: string; pincode: string }>;
+  /** Where the person is now. */
+  detect: () => Promise<MapPoint>;
+}
+
+/** Shown when we know the pincode but not the point. */
+const CITY: MapPoint = { lat: 12.9716, lng: 77.5946 };
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
+/** Closer than this, in degrees: 0.0005 is about 50 m, 0.027 about 3 km. */
+const within = (reach: number, a: MapPoint, b?: MapPoint) => b !== undefined && Math.hypot(a.lat - b.lat, a.lng - b.lng) < reach;
+
 export interface MapStepProps {
   area: DeliveryLocation;
-  /** Street to start with, for an address that is edited. */
-  street?: string;
   storeFor: (pincode: string) => StoreBranch | undefined;
   search: (query: string) => DeliveryLocation[];
-  detect: () => Promise<DeliveryLocation>;
+  tools: MapTools;
+  /** The area under the pin, and its street ('' when unknown: the person types it). */
   onConfirm: (area: DeliveryLocation, street: string) => void;
 }
 
-/** Put the pin on the door: drag the map, search for a place, or go to where you are now. */
-export function MapStep({ area: first, street: firstStreet, storeFor, search, detect, onConfirm }: MapStepProps) {
+/**
+ * Put the pin on the door: drag the map, search for a place, or go to where you are now. The address is looked up
+ * once, on Confirm. When the map or the look-up doesn't work, the picked area is used and the street is typed.
+ */
+export function MapStep({ area: first, storeFor, search, tools, onConfirm }: MapStepProps) {
   const [area, setArea] = useState(first);
-  const [street, setStreet] = useState(() => firstStreet ?? streetAt(0, 0));
+  const [center, setCenter] = useState<MapPoint>(first.at ?? CITY);
+  const pin = useRef(center);
   const [query, setQuery] = useState('');
-  const [locating, setLocating] = useState(false);
+  const [results, setResults] = useState<{ query: string; places: { id: string; label: string; line: string }[] }>();
+  const [busy, setBusy] = useState<'find' | 'locate' | 'confirm'>();
+  const [problem, setProblem] = useState('');
+  const [noMap, setNoMap] = useState(!hasMap);
+  // The pin was dragged away from the place that is named under the map
+  const [moved, setMoved] = useState(false);
   const store = storeFor(area.pincode);
+  const typed = query.trim();
   const found = search(query);
-  const show = (next: DeliveryLocation) => { setArea(next); setStreet(streetAt(0, 0)); setQuery(''); };
-  const locate = async () => { setLocating(true); show(await detect()); setLocating(false); };
+  const places = results?.query === typed ? results.places : undefined;
+
+  const run = async (what: NonNullable<typeof busy>, job: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(what);
+    setProblem('');
+    try { await job(); } catch (error) { setProblem(messageOf(error)); }
+    setBusy(undefined);
+  };
+  const show = (next: DeliveryLocation) => { const at = { ...(next.at ?? CITY) }; setArea(next); setCenter(at); setMoved(false); pin.current = at; setQuery(''); setProblem(''); };
+  const spot = (label: string, line: string, at: MapPoint) => show({ id: 'spot', label, line, pincode: '', at });
+  const locate = () => run('locate', async () => { const at = await tools.detect(); spot('Your current location', 'Check that the pin is on your building', at); });
+  const find = () => run('find', async () => { const list = await tools.find(typed); setResults({ query: typed, places: list }); });
+  const open = (p: { id: string; label: string; line: string }) => run('find', async () => { const at = await tools.pointOf(p.id); spot(p.label, p.line, at); });
+  const confirm = () => run('confirm', async () => {
+    if (noMap) return onConfirm(area, '');
+    const at = pin.current;
+    let under: Awaited<ReturnType<MapTools['lookUp']>>;
+    try {
+      under = await tools.lookUp(at);
+    } catch (error) {
+      // No answer from the look-up: the area that was picked by name still tells us the store
+      if ((error as { code?: string }).code !== 'NO_ADDRESS_HERE' && store && within(0.027, at, area.at)) return onConfirm(area, '');
+      throw error;
+    }
+    if (!storeFor(under.pincode)) throw new Error(`We don’t deliver to ${under.area} (${under.pincode}) yet. Move the pin or choose another area.`);
+    onConfirm({ id: `area-${under.pincode}`, label: under.area, line: `${under.city} ${under.pincode}`.trim(), pincode: under.pincode, at }, under.street);
+  });
+
   return (
     <div className="mn-mapstep">
-      <div className="mn-mapstep-map">
-        <PinMap key={area.id} onStreet={setStreet} onLocate={locate} locating={locating} />
-        <form role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) show(found[0]); }}>
-          <SearchInput aria-label="Search on the map" placeholder="Search area or pincode" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {query.trim() && (
-            <ul aria-label="Matching areas">
+      {noMap && <Alert tone="info" title="The map isn’t available right now" text="Pick your area here. You type your street on the next page." />}
+      <div className={cx('mn-mapstep-map', noMap && 'is-off')}>
+        {!noMap && <PinMap center={center} zoom={area.at ? 17 : 12} onMove={(at) => { if (at.lat !== pin.current.lat || at.lng !== pin.current.lng) setProblem(''); pin.current = at; setMoved(!within(0.0005, at, area.at ?? CITY)); }} onLocate={locate} locating={busy === 'locate'} onFail={() => setNoMap(true)} />}
+        <form role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) show(found[0]); else if (!noMap && typed.length >= 3) void find(); }}>
+          <SearchInput aria-label="Search on the map" placeholder={noMap ? 'Search area or pincode' : 'Search area, building or pincode'} autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {typed && (
+            <ul aria-label="Matching places">
               {found.map((p) => <li key={p.id}><button type="button" onClick={() => show(p)}><MapPin aria-hidden /><span>{p.label}<small>{p.line}</small></span></button></li>)}
-              {found.length === 0 && <li role="status">No area found. Check the spelling.</li>}
+              {places?.map((p) => <li key={p.id}><button type="button" onClick={() => open(p)}><MapPin aria-hidden /><span>{p.label}<small>{p.line}</small></span></button></li>)}
+              {!noMap && !places && typed.length >= 3 && <li><button type="button" disabled={Boolean(busy)} onClick={find}><Search aria-hidden /><span>{busy === 'find' ? 'Searching…' : `Search the map for “${typed}”`}</span></button></li>}
+              {found.length === 0 && (places ? places.length === 0 : noMap || typed.length < 3) && <li role="status">{!noMap && typed.length < 3 ? 'Type at least 3 letters.' : 'No place found. Check the spelling.'}</li>}
             </ul>
           )}
         </form>
       </div>
+      {problem && <Alert tone="warning" role="alert" text={problem} />}
       <div className="mn-address-area">
         <MapPin aria-hidden className="mn-place-icon" />
-        <span className="mn-place-text" aria-live="polite"><span className="mn-place-name">{area.label}</span><span className="mn-place-line">{store ? `${street}, ${area.line}` : 'We don’t deliver here yet'}</span></span>
-        {store?.open && <DeliveryTime minutes={store.etaMinutes} />}
+        <span className="mn-place-text" aria-live="polite"><span className="mn-place-name">{moved && !noMap ? 'Pin moved' : area.label}</span><span className="mn-place-line">{moved && !noMap ? 'Confirm to see the address here' : !noMap || store ? area.line : area.pincode ? 'We don’t deliver here yet' : 'Pick your area above'}</span></span>
+        {store?.open && (noMap || !moved) && <DeliveryTime minutes={store.etaMinutes} />}
       </div>
-      <Button variant="primary" size="lg" block disabled={!store} onClick={() => onConfirm(area, street)}>Confirm location</Button>
+      <Button variant="primary" size="lg" block loading={busy === 'confirm'} disabled={noMap && !store} onClick={confirm}>{noMap ? 'Continue' : 'Confirm location'}</Button>
     </div>
   );
 }
@@ -201,8 +261,7 @@ export interface LocationPickerProps {
   storeFor: (pincode: string) => StoreBranch | undefined;
   /** Areas that match what was typed. */
   search: (query: string) => DeliveryLocation[];
-  /** Finds where the person is now. */
-  detect: () => Promise<DeliveryLocation>;
+  tools: MapTools;
   /** Cart products the new store does not carry. */
   missingAt: (store: StoreBranch) => Product[];
   onChange: (location: DeliveryLocation, store: StoreBranch) => void;
@@ -220,7 +279,7 @@ export interface LocationPickerProps {
 
 type Step =
   | { name: 'choose' }
-  | { name: 'map'; location: DeliveryLocation; street?: string }
+  | { name: 'map'; location: DeliveryLocation }
   | { name: 'details'; location: DeliveryLocation; store?: StoreBranch; street: string }
   | { name: 'not-served'; location: DeliveryLocation }
   | { name: 'missing'; location: DeliveryLocation; store: StoreBranch; products: Product[] };
@@ -230,13 +289,14 @@ type Step =
  * delivery time. Warns before switching to a store that lacks something in the cart, and says so plainly
  * when an area is not served.
  */
-export function LocationPicker({ open, onClose, addresses, current, storeFor, search, detect, missingAt, onChange, onSave, person, onLogIn, purpose = 'deliver', editing }: LocationPickerProps) {
+export function LocationPicker({ open, onClose, addresses, current, storeFor, search, tools, missingAt, onChange, onSave, person, onLogIn, purpose = 'deliver', editing }: LocationPickerProps) {
   const saving = purpose === 'save';
   const [step, setStep] = useState<Step>({ name: 'choose' });
   const [draft, setDraft] = useState<AddressDraft>();
   const [wasOpen, setWasOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [locating, setLocating] = useState(false);
+  const [problem, setProblem] = useState('');
   // Goes up on close, so a late answer from `detect` is ignored.
   const visit = useRef(0);
 
@@ -248,7 +308,9 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
     setWasOpen(open);
     if (open && editing) {
       setDraft(undefined);
-      setStep({ name: 'details', location: search(editing.pincode)[0] ?? editing, store: storeFor(editing.pincode), street: editing.details?.street ?? streetAt(0, 0) });
+      const known = search(editing.pincode)[0];
+      const label = editing.details?.area ?? known?.label ?? editing.pincode;
+      setStep({ name: 'details', location: { id: `area-${editing.pincode}`, label, line: known?.at ? known.line : editing.pincode, pincode: editing.pincode, at: known?.at }, store: storeFor(editing.pincode), street: editing.details?.street ?? '' });
     }
   }
 
@@ -258,6 +320,7 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
     setStep({ name: 'choose' });
     setQuery('');
     setLocating(false);
+    setProblem('');
   };
   const close = () => {
     onClose();
@@ -284,16 +347,24 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
   const confirm = (location: DeliveryLocation, street: string) => {
     const store = storeFor(location.pincode);
     if (!store) return;
+    // What was typed stays, but the street belongs to the new pin
+    setDraft((d) => d && { ...d, street });
     if (onSave) setStep({ name: 'details', location, store, street });
     else deliverTo(location, store);
   };
   const useCurrent = async () => {
     const started = visit.current;
     setLocating(true);
-    const place = await detect();
-    if (visit.current !== started) return;
+    setProblem('');
+    try {
+      const at = await tools.detect();
+      if (visit.current !== started) return;
+      setStep({ name: 'map', location: { id: 'spot', label: 'Your current location', line: 'Check that the pin is on your building', pincode: '', at } });
+    } catch (error) {
+      if (visit.current !== started) return;
+      setProblem(messageOf(error));
+    }
     setLocating(false);
-    setStep({ name: 'map', location: place });
   };
 
   const list = (places: DeliveryLocation[], label: string) => (
@@ -337,7 +408,8 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
             </>
           ) : (
             <>
-              <Button block icon={LocateFixed} loading={locating} onClick={useCurrent}>Use my current location</Button>
+              {hasMap && <Button block icon={LocateFixed} loading={locating} onClick={useCurrent}>Use my current location</Button>}
+              {problem && <Alert tone="warning" role="alert" text={problem} />}
               {!saving && addresses.length > 0 && (
                 <section>
                   <h3 className="mn-picker-title">Saved addresses</h3>
@@ -349,7 +421,7 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
           )}
         </div>
       )}
-      {step.name === 'map' && <MapStep area={step.location} street={step.street} storeFor={storeFor} search={search} detect={detect} onConfirm={confirm} />}
+      {step.name === 'map' && <MapStep area={step.location} storeFor={storeFor} search={search} tools={tools} onConfirm={confirm} />}
       {step.name === 'details' && (
         <AddressForm
           area={step.location}
@@ -357,7 +429,7 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
           id={editing?.id}
           initial={draft ?? draftOf(editing, person, addresses.some((a) => placeKind(a) === 'Home') ? 'Other' : 'Home')}
           onDraft={setDraft}
-          onBack={() => setStep({ name: 'map', location: step.location, street: step.street })}
+          onBack={() => setStep({ name: 'map', location: step.location })}
           onSave={(address) => deliverTo(address, step.store)}
         />
       )}

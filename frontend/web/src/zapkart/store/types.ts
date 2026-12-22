@@ -77,6 +77,12 @@ export interface StoreBranch {
   unavailable: string[];
 }
 
+/** A point on the map. */
+export interface MapPoint {
+  lat: number;
+  lng: number;
+}
+
 export interface DeliveryLocation {
   id: string;
   label: string;
@@ -87,6 +93,8 @@ export interface DeliveryLocation {
   phone?: string;
   /** What was typed for a saved address, so it can be edited. */
   details?: AddressDetails;
+  /** Where the map opens for this place. Never saved. */
+  at?: MapPoint;
 }
 
 export interface AddressDetails {
@@ -95,8 +103,9 @@ export interface AddressDetails {
   floor: string;
   building: string;
   landmark: string;
-  /** Street under the map pin. */
   street: string;
+  /** Locality, without the rest of the address: "Indiranagar". */
+  area?: string;
 }
 
 export interface CartLine {

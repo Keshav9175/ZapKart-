@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
-import { detectPlace, searchPlaces, storeFor } from '@/data/shop';
+import { mapTools } from '@/api/places';
+import { searchPlaces, storeFor } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
 import { AccountPage, AddressRow, Art, Button, ConfirmDialog, EmptyState, fullName, LocationPicker, useToast, type DeliveryLocation } from '@/zapkart';
@@ -50,7 +51,7 @@ export function AddressesPage() {
         current={location}
         storeFor={storeFor}
         search={searchPlaces}
-        detect={detectPlace}
+        tools={mapTools}
         // Only the address we deliver to now can change what is in the cart
         missingAt={(store) => (editing?.id === location.id ? missingAt(store) : [])}
         onChange={() => undefined}

@@ -22,7 +22,7 @@ main() {
   say 'Build the shop and the admin'
   cd "$app/frontend"
   npm ci --no-audit --no-fund
-  VITE_API_URL="https://$API_DOMAIN" npm run build
+  VITE_API_URL="https://$API_DOMAIN" VITE_GOOGLE_MAPS_KEY="${MAPS_WEBSITE_KEY:-}" npm run build
 
   say 'Update the database tables, then restart the API'
   cd "$app/backend"
