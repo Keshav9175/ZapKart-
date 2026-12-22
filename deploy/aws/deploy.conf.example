@@ -6,8 +6,6 @@ WEB_DOMAIN=zapkart.dpdns.org
 ADMIN_DOMAIN=admin.zapkart.dpdns.org
 API_DOMAIN=api.zapkart.dpdns.org
 
-# S3 buckets. Bucket names are shared by everyone on AWS, so add something of your own at the end.
+# The S3 bucket for uploaded photos. Bucket names are shared by everyone on AWS, so add something of your own at the end.
 AWS_REGION=ap-south-1
-WEB_BUCKET=zapkart-web-CHANGE-ME
-ADMIN_BUCKET=zapkart-admin-CHANGE-ME
 PHOTOS_BUCKET=zapkart-photos-CHANGE-ME

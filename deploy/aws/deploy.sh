@@ -9,7 +9,6 @@ main() {
   local app=/opt/zapkart/app
   # shellcheck source=/dev/null
   . /opt/zapkart/deploy.conf
-  export AWS_REGION
 
   say 'Newest code from GitHub'
   cd "$app"
@@ -31,9 +30,9 @@ main() {
   sudo systemctl restart zapkart-api
   wait_for_api
 
-  say 'Send the websites to S3'
-  upload "$app/frontend/web/dist" "$WEB_BUCKET"
-  upload "$app/frontend/admin/dist" "$ADMIN_BUCKET"
+  say 'Put the new websites in place'
+  publish "$app/frontend/web/dist" /opt/zapkart/www/web
+  publish "$app/frontend/admin/dist" /opt/zapkart/www/admin
 
   say "Online: https://$WEB_DOMAIN and https://$ADMIN_DOMAIN"
 }
@@ -50,14 +49,18 @@ wait_for_api() {
   exit 1
 }
 
-# index.html goes last, and browsers always ask for it again, so nobody gets a page whose files aren't there yet.
-upload() {
-  local from=$1 bucket=$2
-  # Files in assets/ have a new name whenever they change, so browsers may keep them for a year.
-  # Old ones stay in the bucket: a page that is still open somewhere may need them.
-  aws s3 sync "$from/assets" "s3://$bucket/assets" --only-show-errors --cache-control 'public,max-age=31536000,immutable'
-  aws s3 sync "$from" "s3://$bucket" --only-show-errors --delete --exclude 'assets/*' --exclude index.html --cache-control 'public,max-age=86400'
-  aws s3 cp "$from/index.html" "s3://$bucket/index.html" --only-show-errors --cache-control 'no-cache'
+# index.html goes last, so nobody gets a page whose files aren't there yet.
+publish() {
+  local from=$1 to=$2
+  # Files in assets/ have a new name whenever they change. The old ones stay for 30 days:
+  # a page that is still open somewhere may need them.
+  rsync -r --times "$from/assets/" "$to/assets/"
+  rsync -r --times --delete --exclude /assets --exclude /index.html "$from/" "$to/"
+  install -m 644 "$from/index.html" "$to/index.html.new"
+  mv "$to/index.html.new" "$to/index.html"
+  find "$to/assets" -type f -mtime +30 -print0 | while IFS= read -r -d '' old; do
+    [ -e "$from/assets/${old#"$to/assets/"}" ] || rm -f "$old"
+  done
 }
 
 main "$@"

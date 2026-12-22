@@ -1,5 +1,52 @@
-# Caddy is the web server in front of the API. It gets the free HTTPS certificate and renews it by itself.
-# setup-server.sh replaces the word between @ signs and saves this as /etc/caddy/Caddyfile.
+# Caddy is the web server in front of everything. It gets the free HTTPS certificates and renews them by itself.
+# setup-server.sh replaces the words between @ signs and saves this as /etc/caddy/Caddyfile.
+
+# A built React website: plain files in a folder.
+(website) {
+	encode zstd gzip
+	root * {args[0]}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Files in assets/ get a new name whenever they change, so browsers may keep them for a year.
+	# A missing one is a real 404, never the page below.
+	handle /assets/* {
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other address: the file if there is one, and otherwise index.html,
+	# because pages like /cart exist only inside the React app.
+	handle {
+		# "route" keeps these lines in the order they are written.
+		route {
+			# Always ask again for the page itself, so an update shows at once. Pictures may be kept for a day.
+			header Cache-Control "no-cache"
+			@picture {
+				file
+				not path / /index.html
+			}
+			header @picture Cache-Control "public, max-age=86400"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}
+
+@WEB_DOMAIN@ {
+	import website /opt/zapkart/www/web
+}
+
+@ADMIN_DOMAIN@ {
+	import website /opt/zapkart/www/admin
+}
+
 @API_DOMAIN@ {
 	encode zstd gzip
 	request_body {

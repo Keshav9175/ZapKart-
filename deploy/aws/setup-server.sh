@@ -13,7 +13,7 @@ say() { printf '\n==> %s\n' "$*"; }
 [ "$(id -un)" != root ] || { echo 'Run this as the ubuntu user, not as root.'; exit 1; }
 [ -d "$APP/.git" ] || { echo "Clone the project into $APP first (see the guide)."; exit 1; }
 [ -f "$CONF" ] || { echo "Make $CONF first: cp $HERE/deploy.conf.example $CONF"; exit 1; }
-! grep -q '^[^#]*CHANGE-ME' "$CONF" || { echo "Put your own bucket names in $CONF first."; exit 1; }
+! grep -q '^[^#]*CHANGE-ME' "$CONF" || { echo "Put your own bucket name in $CONF first."; exit 1; }
 # shellcheck source=/dev/null
 . "$CONF"
 
@@ -26,16 +26,15 @@ if [ ! -f /swapfile ]; then
 fi
 swapon --show | grep -q /swapfile || sudo swapon /swapfile
 
-say 'Node.js 24, Caddy, the MySQL client and the AWS command line'
+say 'Node.js 24, Caddy and the MySQL client'
 sudo apt-get update
-sudo apt-get install -y ca-certificates curl git gnupg mysql-client debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades
+sudo apt-get install -y ca-certificates curl git gnupg rsync mysql-client debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades
 curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt | sudo tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
 sudo chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
 sudo apt-get update
 sudo apt-get install -y nodejs caddy
-command -v aws >/dev/null || sudo snap install aws-cli --classic
 
 say 'The certificates that prove the RDS database is the real one'
 curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o "$BASE/rds-global-bundle.pem"
@@ -59,7 +58,12 @@ sudo chown ubuntu:zapkart "$APP/backend/.env"
 sudo chmod 640 "$APP/backend/.env"
 
 say 'Caddy and the API service'
-sed "s|@API_DOMAIN@|$API_DOMAIN|g" "$HERE/Caddyfile" | sudo tee /etc/caddy/Caddyfile >/dev/null
+mkdir -p "$BASE/www/web" "$BASE/www/admin" # deploy.sh puts the built websites here
+caddyfile=$(mktemp)
+sed -e "s|@WEB_DOMAIN@|$WEB_DOMAIN|g" -e "s|@ADMIN_DOMAIN@|$ADMIN_DOMAIN|g" -e "s|@API_DOMAIN@|$API_DOMAIN|g" "$HERE/Caddyfile" > "$caddyfile"
+caddy validate --adapter caddyfile --config "$caddyfile" # a mistake stops here, and the running Caddy keeps its old settings
+sudo install -m 644 "$caddyfile" /etc/caddy/Caddyfile
+rm -f "$caddyfile"
 sudo systemctl reload-or-restart caddy
 sudo cp "$HERE/zapkart-api.service" /etc/systemd/system/zapkart-api.service
 sudo systemctl daemon-reload
