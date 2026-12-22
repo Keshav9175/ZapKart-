@@ -3,7 +3,7 @@ import { BadgeIndianRupee, ChevronDown, Grid2x2, Heart, House, Leaf, MapPin, Plu
 import { Link, NavLink } from 'react-router';
 import { sampleAccount } from '@/data/account';
 import { accountLinks, menuLinks } from '@/layout/account-links';
-import { addresses, bestSellers, detectPlace, searchPlaces, places, billRules, budget, budgetProducts, categories, faqs, findProduct, heroSlides, lowestPrice, offers, popularSearches, products, reviews, storeFor, stores, testimonials } from '@/data/shop';
+import { addresses, bestSellers, detectPlace, searchPlaces, places, billRules, budget, budgetProducts, categories, faqs, findProduct, heroSlides, lowestPrice, offers, popularSearches, products, storeFor, stores, testimonials } from '@/data/shop';
 import { coupons, TODAY } from '@/data/offers';
 import { ShopProductCard } from '@/layout/ShopProductCard';
 import {
@@ -467,7 +467,7 @@ export function PreviewPage() {
           <Demo name="PackSizeSelector"><State label="Selected, available, sold out" wide><PackSizeSelector packs={get('milk').packs.map((p, i) => (i === 2 ? { ...p, stock: 0 } : p))} value={pack} onChange={setPack} /></State></Demo>
           <Demo name="ReviewSummary, ReviewCard">
             <State label="Summary" width={340}><ReviewSummary rating={4.6} count={5120} spread={[68, 20, 7, 3, 2]} /></State>
-            <State label="Review" width={340}><ReviewCard review={reviews[0]} /></State>
+            <State label="Review" width={340}><ReviewCard review={{ id: 'r1', productId: 'milk', name: 'Kavya N.', rating: 5, date: '2 Dec 2026', title: 'Always cold when it arrives', text: 'Packets never leak and the date is always fresh.' }} /></State>
           </Demo>
           <Demo name="StickyBuyBar"><State label="Phones only" width={343}><StickyBuyBar inline pack={get('milk').packs[0]} action={<AddDemo start={0} max={10} size="lg" label="Add to cart" />} /></State></Demo>
         </Group>

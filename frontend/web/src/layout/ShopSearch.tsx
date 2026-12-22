@@ -1,13 +1,15 @@
 import { Clock, TrendingUp } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { categories, findCategory, popularSearches, recentSearches, searchProducts } from '@/data/shop';
+import { categories, findCategory, popularSearches, searchProducts } from '@/data/shop';
+import { recentSearches } from '@/state/recent-searches';
 import { defaultPack, rupees, SearchBar, type SuggestionGroup } from '@/zapkart';
 
 function suggest(query: string): SuggestionGroup[] {
   const text = query.trim().toLowerCase();
   if (!text) {
+    const recent = recentSearches();
     return [
-      { id: 'recent', label: 'Recent searches', layout: 'chips', items: recentSearches.map((label) => ({ id: label, label, icon: Clock })) },
+      ...(recent.length ? [{ id: 'recent', label: 'Recent searches', layout: 'chips' as const, items: recent.map((label) => ({ id: label, label, icon: Clock })) }] : []),
       { id: 'popular', label: 'Popular near you', layout: 'chips', items: popularSearches.map((label) => ({ id: label, label, icon: TrendingUp })) },
     ];
   }
@@ -31,7 +33,7 @@ function suggest(query: string): SuggestionGroup[] {
   ];
 }
 
-/** SearchBar joined to the sample data and the router. */
+/** SearchBar joined to the catalogue and the router. */
 export function ShopSearch() {
   const navigate = useNavigate();
   return (

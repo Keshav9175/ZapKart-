@@ -24,8 +24,6 @@ interface SeedProduct {
   image: string | null;
   diet: 'veg' | 'non-veg' | null;
   keywords: string[];
-  rating: number;
-  ratingCount: number;
   packs: { label: string; quantity: number; unit: 'g' | 'ml' | 'pc'; price: number; mrp: number }[];
   description: string;
   highlights: string[];
@@ -92,8 +90,9 @@ export async function seed(knex: Knex): Promise<void> {
         diet: product.diet,
         keywords: product.keywords.join(','),
         status: 'live',
-        rating_avg: product.rating,
-        rating_count: product.ratingCount,
+        // The stars come from the reviews (seeds/reviews.ts fills the sample ones)
+        rating_avg: 0,
+        rating_count: 0,
       });
       await trx('product_packs').insert(
         product.packs.map((pack, order) => ({
@@ -115,6 +114,7 @@ export async function seed(knex: Knex): Promise<void> {
   try {
     const content = mongoose.connection.collection('product_content');
     await content.deleteMany({});
+    await mongoose.connection.collection('reviews').deleteMany({}); // they point at the old product ids
     await content.insertMany(
       data.products.map((product) => ({
         productId: productIds.get(product.slug),

@@ -2,7 +2,7 @@
  * All sample content for the ZapKart design prototype: categories, products, offers, reviews,
  * stores and addresses. Brands, people and prices are made up. Photos are AI-generated stand-ins.
  */
-import type { BillRules, Category, DeliveryLocation, Product, Review, StoreBranch, Tint } from '@/zapkart/store/types';
+import type { BillRules, Category, DeliveryLocation, Product, StoreBranch, Tint } from '@/zapkart/store/types';
 import type { HeroSlide } from '@/zapkart/store/Promo';
 import { discountPercent, isSoldOut, rupees } from '@/zapkart/store/format';
 import { catalog } from './catalog';
@@ -115,24 +115,6 @@ export const faqs = ({ etaMinutes }: Pick<StoreBranch, 'etaMinutes'>) => [
   { id: 'area', question: 'Do you deliver to my area?', answer: 'Select your location at the top of the page and search for your area or pincode. We show your nearest store right away.' },
 ];
 
-/* ----------------------------------------------------------------- Reviews */
-
-export const reviews: Review[] = [
-  { id: 'r1', productId: 'milk', name: 'Kavya Nair', rating: 5, date: '2 Dec 2026', title: 'Always cold when it arrives', text: 'Packets never leak and the date is always fresh. Sets good thick curd too.' },
-  { id: 'r2', productId: 'milk', name: 'Rohan Desai', rating: 4, date: '24 Nov 2026', title: 'Good for tea', text: 'A bit thin for coffee, but perfect for chai. The six pack saves a few rupees.' },
-  { id: 'r3', productId: 'milk', name: 'Ishita Bose', rating: 5, date: '11 Nov 2026', title: 'My daily order', text: 'Delivery before 7 am has never been late for me.' },
-  { id: 'r4', productId: 'atta', name: 'Sunita Yadav', rating: 5, date: '30 Nov 2026', title: 'Rotis stay soft', text: 'Even at lunch four hours later. Needs slightly more water than my old brand.' },
-  { id: 'r5', productId: 'atta', name: 'Imran Qureshi', rating: 4, date: '18 Nov 2026', title: 'Good value', text: 'The 10 kg bag works out cheaper. Wish it had a zip lock.' },
-  { id: 'r6', productId: 'tea', name: 'Dev Malhotra', rating: 5, date: '5 Dec 2026', title: 'Properly kadak', text: 'One spoon is enough for two cups. Strong colour and no bitterness.' },
-];
-
-/** How a rating splits into 5, 4, 3, 2 and 1 stars, in percent. Sample numbers that match the average. */
-export function ratingSpread(rating: number): [number, number, number, number, number] {
-  const five = Math.round((rating - 3.2) * 50);
-  const [four, three, two] = [Math.round((100 - five) * 0.62), Math.round((100 - five) * 0.2), Math.round((100 - five) * 0.08)];
-  return [five, four, three, two, 100 - five - four - three - two];
-}
-
 /* ----------------------------------------------------- Stores and addresses */
 
 /** Stores from GET /stores (loaded with the catalogue). Set-up and archived stores aren't in the list. */
@@ -175,7 +157,6 @@ export const detectPlace = () => new Promise<DeliveryLocation>((resolve) => wind
 /* ------------------------------------------------------------------ Search */
 
 export const popularSearches = ['Milk', 'Atta', 'Noodles', 'Eggs', 'Chai'];
-export const recentSearches = ['Paneer', 'Brown bread'];
 
 /** Ranks name matches first, then brand, category and keywords. Every typed word has to match. */
 export function searchProducts(query: string): Product[] {
