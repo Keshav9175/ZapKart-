@@ -235,7 +235,7 @@ export class TicketsService {
       if (Number(open[0].n) >= MAX_OPEN) throw new ConflictException({ code: 'TOO_MANY_TICKETS', message: 'You have many open requests. We’ll answer those first.' });
     }
 
-    const customer = await this.db('customers').where({ id: customerId }).first<{ first_name: string | null; last_name: string | null } | undefined>('first_name', 'last_name');
+    const customer = await this.db('customers').where({ id: customerId }).whereNull('deleted_at').first<{ first_name: string | null; last_name: string | null } | undefined>('first_name', 'last_name');
     if (!customer) throw new NotFoundException({ code: 'NO_CUSTOMER', field: 'customerId', message: 'We can’t find this shopper.' });
     const now = new Date();
     const [id] = await this.db('tickets').insert({

@@ -54,7 +54,7 @@ export function ShopCart() {
     else logInFor('/checkout');
   };
   const accept = () => {
-    const left = lines.filter((l) => !changes.some((c) => c.productId === l.product.id && c.price === undefined));
+    const left = lines.filter((l) => !changes.some((c) => c.productId === l.product.id && c.packId === l.pack.id && c.price === undefined));
     acceptChanges();
     setAsking(false);
     // Still enough to order? Otherwise the cart says how much to add.

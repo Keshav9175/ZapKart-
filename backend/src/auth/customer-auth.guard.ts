@@ -18,6 +18,7 @@ export class CustomerAuthGuard implements CanActivate {
     if (scheme !== 'Bearer' || !token) throw new UnauthorizedException({ code: 'NO_TOKEN', message: 'Please log in.' });
 
     const payload = await this.tokens.verifyAccess(token, 'customer'); // a staff token is refused here
+    await this.tokens.checkCustomer(payload); // deleted, or logged out everywhere, since the token was made
     request.customerId = Number(payload.sub);
     return true;
   }

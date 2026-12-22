@@ -33,21 +33,39 @@ export class MailService implements OnModuleInit {
     }
   }
 
-  /** The 6-digit login code. Throws if Gmail refuses. */
-  async sendLoginCode(to: string, code: string): Promise<void> {
+  /** A 6-digit code. `what`: "login code", "code to change your email". Throws if Gmail refuses. */
+  async sendCode(to: string, code: string, what: string): Promise<void> {
     await this.deliver({
       from: this.from,
       to,
       subject: `${code} is your ZapKart code`,
       // Plain text for every mail app, HTML for the ones that show it.
-      text: `Your ZapKart login code is ${code}.\nIt works for 10 minutes. Never share it with anyone.\n\nDidn't ask for it? You can ignore this email.`,
+      text: `Your ZapKart ${what} is ${code}.\nIt works for 10 minutes. Never share it with anyone.\n\nDidn't ask for it? You can ignore this email.`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#1d2319">
           <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
-          <p style="margin:0 0 8px">Your login code is</p>
+          <p style="margin:0 0 8px">Your ${what} is</p>
           <p style="margin:0 0 16px;font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p>
           <p style="margin:0 0 8px">It works for 10 minutes. Never share it with anyone.</p>
           <p style="margin:0;color:#5f6658;font-size:13px">Didn't ask for it? You can ignore this email.</p>
+        </div>`,
+    });
+  }
+
+  /** Tells the old email that the account moved to a new one. */
+  async sendEmailChanged(to: string): Promise<void> {
+    const text = 'The email of your ZapKart account was just changed, so we will not write to this address any more.';
+    const after = "Wasn't you? Contact ZapKart support right away.";
+    await this.deliver({
+      from: this.from,
+      to,
+      subject: 'Your ZapKart email was changed',
+      text: `${text}\n\n${after}`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#1d2319">
+          <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
+          <p style="margin:0 0 12px">${text}</p>
+          <p style="margin:0;color:#5f6658;font-size:13px">${after}</p>
         </div>`,
     });
   }

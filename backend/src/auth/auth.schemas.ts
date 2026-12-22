@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 // The same rules the website checks, checked again here: never trust the browser.
-const phone = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number');
-const email = z.string().trim().toLowerCase().max(190, 'This email is too long').pipe(z.email('Enter a valid email'));
-const name = (which: 'first' | 'last') =>
+export const phone = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number');
+export const email = z.string().trim().toLowerCase().max(190, 'This email is too long').pipe(z.email('Enter a valid email'));
+export const name = (which: 'first' | 'last') =>
   z.string().trim().min(1, `Enter your ${which} name`).max(60, `Your ${which} name is too long`);
-const code = z.string().regex(/^\d{6}$/, 'Enter all 6 digits');
+export const code = z.string().regex(/^\d{6}$/, 'Enter all 6 digits');
 
 // Log in: a mobile number OR an email, not both.
 const loginShape = { mode: z.literal('login'), phone: phone.optional(), email: email.optional() };

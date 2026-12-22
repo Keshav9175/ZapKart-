@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLocation, useNavigate } from 'react-router';
 import * as accountApi from '@/api/account';
 import * as supportApi from '@/api/support';
-import { logOut as endSession, restoreSession } from '@/api/auth';
+import { logOut as endSession, restoreSession, type Customer } from '@/api/auth';
+import * as profileApi from '@/api/profile';
 import { ApiError } from '@/api/client';
 import { isPlaced } from '@/checkout/orders';
 import { isActive, type Account } from '@/data/account';
@@ -13,6 +14,8 @@ import { AccountContext, logInPath, onAccountPage, type AccountState, type LogIn
 import { loadAccount, saveAccount } from './account-storage';
 import { useShop } from './shop-context';
 
+const userOf = ({ firstName, lastName, phone, email }: Customer): Account['user'] => ({ firstName, lastName, phone, email });
+
 /** While an order is on its way, its payment is being checked, or a request is open, ask the API this often. */
 const POLL_MS = 15_000;
 
@@ -21,7 +24,7 @@ const POLL_MS = 15_000;
  * the browser keeps a copy only for the first paint.
  */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const { location, store, changeLocation, setShopper } = useShop();
+  const { location, store, changeLocation, setShopper, linkCart, unlinkCart } = useShop();
   const [account, setAccount] = useState<Account | undefined>(loadAccount);
   const [leaving, setLeaving] = useState(false);
   const [synced, setSynced] = useState(false);
@@ -51,9 +54,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setSynced(true);
     } catch (error) {
       // Logged out meanwhile: forget the shopper. Offline: keep what this browser remembers.
-      if (error instanceof ApiError && error.status === 401) setAccount(undefined);
+      if (error instanceof ApiError && error.status === 401) { setAccount(undefined); void unlinkCart(); }
     }
-  }, []);
+  }, [unlinkCart]);
 
   // After a reload: ask the API if the login is still good (the refresh cookie), and get fresh details.
   // Only when this browser remembers a login, so guests don't make a request on every page.
@@ -63,8 +66,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     restoreSession().then(
       (customer) => {
         if (stopped) return;
-        if (!customer) return setAccount(undefined); // logged out, or the login ran out
-        const user = { firstName: customer.firstName, lastName: customer.lastName, phone: customer.phone, email: customer.email };
+        if (!customer) { setAccount(undefined); void unlinkCart(); return; } // logged out, or the login ran out
+        const user = userOf(customer);
+        void linkCart(customer.id);
         setAccount((a) => (a && a.user.phone === customer.phone
           ? { ...a, user, offers: customer.wantsOffers }
           : { user, offers: customer.wantsOffers, isNew: false, addresses: [], orders: [], requests: [] }));
@@ -73,7 +77,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       () => { /* The API can't be reached: keep what this browser remembers for now. */ },
     );
     return () => { stopped = true; };
-  }, [sync]);
+  }, [sync, linkCart, unlinkCart]);
   // Coupon rules depend on the shopper's orders: tell the cart who is logged in and what they ordered
   const shopperKey = synced && account ? `${account.user.email}|${account.orders.map((o) => `${o.id}:${o.status}`).join(',')}` : undefined;
   useEffect(() => { setShopper(shopperKey); }, [shopperKey, setShopper]);
@@ -91,6 +95,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     // Keeps the area and the store, forgets the address.
     const forgetAddress = () => changeLocation(places.find((p) => p.pincode === location.pincode) ?? places[0], store);
     const failed = (title: string, error: unknown) => toast({ title, text: error instanceof Error ? error.message : 'Try again in a moment.' });
+    const leave = () => {
+      // The cart's last change goes out first: after logging out it can't be saved any more
+      void unlinkCart().then(endSession).catch(() => { /* Offline: the page forgets the shopper anyway. */ });
+      if (onAccountPage(pathname)) {
+        setLeaving(true);
+        navigate('/');
+      }
+      setAccount(undefined);
+      setSynced(false);
+      forgetAddress();
+    };
     return {
       account,
       leaving,
@@ -98,23 +113,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       openLogIn,
       logInFor,
       // The API already checked the code. Addresses and orders come from the API straight after.
-      enter: (user, how, offers = true) => {
-        setAccount({ user: user as Account['user'], offers, isNew: how === 'signup', addresses: [], orders: [], requests: [] });
+      enter: (customer, how) => {
+        setAccount({ user: userOf(customer), offers: customer.wantsOffers, isNew: how === 'signup', addresses: [], orders: [], requests: [] });
         setSynced(false);
+        void linkCart(customer.id);
         void sync();
       },
       // Every real account has a name (sign up asks for it), so it is never asked after the code.
       needsName: () => false,
-      logOut: () => {
-        endSession().catch(() => { /* Offline: the page forgets the shopper anyway. */ });
-        if (onAccountPage(pathname)) {
-          setLeaving(true);
-          navigate('/');
-        }
-        setAccount(undefined);
-        setSynced(false);
-        forgetAddress();
-      },
+      logOut: leave,
       putOrder: (order) => update((a) => ({ ...a, orders: a.orders.some((o) => o.id === order.id) ? a.orders.map((o) => (o.id === order.id ? order : o)) : [order, ...a.orders] })),
       cancelOrder: async (id, reason) => {
         const order = await accountApi.cancelOrder(id, reason);
@@ -131,8 +138,27 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const saved = await supportApi.replyTo(id, text, photos);
         update((a) => ({ ...a, requests: a.requests.map((r): SupportRequest => (r.id === id ? saved : r)) }));
       },
-      updateUser: (next) => update((a) => ({ ...a, user: { ...a.user, ...next } })),
-      setOffers: (offers) => update((a) => ({ ...a, offers })),
+      saveName: async (name) => {
+        const saved = await profileApi.saveProfile(name);
+        update((a) => ({ ...a, user: userOf(saved) }));
+      },
+      saveContact: async (contact, code) => {
+        const saved = await profileApi.changeContact(contact, code);
+        update((a) => ({ ...a, user: userOf(saved) }));
+      },
+      setOffers: async (offers) => {
+        update((a) => ({ ...a, offers }));
+        try {
+          await profileApi.saveProfile({ wantsOffers: offers });
+        } catch (error) {
+          update((a) => ({ ...a, offers: !offers }));
+          failed('Offer messages didn’t change', error);
+        }
+      },
+      deleteAccount: async () => {
+        await profileApi.deleteAccount();
+        leave();
+      },
       // Shown at once, then swapped for the server's copy (a new address gets its real id)
       saveAddress: async (address) => {
         const before = account?.addresses;
@@ -177,7 +203,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [account, leaving, synced, pathname, navigate, openLogIn, logInFor, location, store, changeLocation, sync, toast]);
+  }, [account, leaving, synced, pathname, navigate, openLogIn, logInFor, location, store, changeLocation, sync, toast, linkCart, unlinkCart]);
 
   return <AccountContext.Provider value={state}>{children}</AccountContext.Provider>;
 }

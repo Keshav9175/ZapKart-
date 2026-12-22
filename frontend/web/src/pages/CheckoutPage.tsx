@@ -34,7 +34,7 @@ function problemOf(error: unknown): Problem {
 
 export function CheckoutPage() {
   const shop = useShop();
-  const { account, logInFor, putOrder } = useAccount();
+  const { account, synced, logInFor, putOrder } = useAccount();
   const { bill, lines, store, location, changeLocation, openLocation } = shop;
   const navigate = useNavigate();
   const [way, setWay] = useState<PaymentWay>('upi');
@@ -60,14 +60,19 @@ export function CheckoutPage() {
   useEffect(() => {
     if (guest && !empty) logInFor('/checkout', { replace: true });
   }, [guest, empty, logInFor]);
+  // Once, on arrival. Right after log in the addresses and the saved cart are still on their way: wait for both.
+  const placeAsked = useRef(false);
+  const ready = !guest && !empty && (synced || Boolean(address));
   useEffect(() => {
-    if (guest || address || empty) return;
+    if (!ready || placeAsked.current) return;
+    placeAsked.current = true;
+    if (address) return;
     // The usual address is used when the same store delivers there. Otherwise we ask.
     if (usual && storeFor(usual.pincode)?.id === store.id) changeLocation(usual, store);
     else openLocation();
-    // Only on arrival
+    // Only on arrival, not when the address changes later
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guest]);
+  }, [ready]);
 
   // Brings the message into view. On phones the button is far below it.
   useEffect(() => {

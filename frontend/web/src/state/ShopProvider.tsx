@@ -9,16 +9,9 @@ import { computeBill } from '@/zapkart/store/format';
 import { couponProblem, shownCoupons } from '@/zapkart/store/offers';
 import type { CartLine, Coupon, DeliveryLocation, Pack, Product, StoreBranch } from '@/zapkart/store/types';
 import { loadAccount } from './account-storage';
+import type { Entry } from './cart-storage';
 import { ShopContext, type CartChange, type ShopState } from './shop-context';
-
-/** Two sample problems. Each happens once, the first time its product goes to checkout. */
-const LATE: Record<string, { price?: number }> = { lemon: {}, peanuts: { price: 49 } };
-
-interface Entry {
-  productId: string;
-  packId: string;
-  quantity: number;
-}
+import { useSavedCart } from './useSavedCart';
 
 /** The saved address that was chosen before the refresh. */
 function startPlace(): DeliveryLocation {
@@ -27,9 +20,9 @@ function startPlace(): DeliveryLocation {
   return place && storeFor(place.pincode) ? place : places[0];
 }
 
-/** Cart and delivery location for the whole prototype. The cart is kept in memory: a refresh empties it. */
+/** Cart, coupons, store and delivery location for the whole website. useSavedCart keeps the cart. */
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const { entries, setEntries, coupon: code, setCoupon, linkCart, unlinkCart } = useSavedCart();
   const [location, setLocation] = useState<DeliveryLocation>(startPlace);
   const [store, setStore] = useState<StoreBranch>(() => storeFor(location.pincode) ?? stores[0] ?? noStore);
   // "productSlug/packKey" → units, for the store it was loaded for. Numbers of another store are never used.
@@ -55,8 +48,19 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const typedRef = useRef(typed);
   typedRef.current = typed;
   const known = useMemo(() => [...listed, ...typed.filter((t) => !listed.some((l) => l.code === t.code))], [listed, typed]);
-  const [code, setCoupon] = useState<string | null>(null);
   const coupon = known.find((c) => c.code === code);
+  // A saved hidden code isn't in the public list: ask for it by name. Gone: take it off.
+  const knownRef = useRef(known);
+  knownRef.current = known;
+  useEffect(() => {
+    if (!code || knownRef.current.some((c) => c.code === code)) return;
+    let live = true;
+    getCoupon(code).then(
+      (c) => { if (live) setTyped((prev) => [c, ...prev.filter((x) => x.code !== c.code)]); },
+      (error: unknown) => { if (live && error instanceof ApiError && error.status === 404) setCoupon(null); },
+    );
+    return () => { live = false; };
+  }, [code, setCoupon]);
   // The logged-in shopper's coupon uses (GET /me/coupons). undefined for a guest.
   const [shopper, setShopper] = useState<string>();
   const [mine, setMine] = useState<MyCoupons>();
@@ -89,19 +93,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
 
-  // Products from LATE that already changed
-  const [changed, setChanged] = useState<string[]>([]);
+  // Products the server said just sold out
   const [gone, setGone] = useState<string[]>([]);
 
   const inStore = useCallback(
     (product: Product): Product => {
-      const late = changed.includes(product.id) ? LATE[product.id] : undefined;
-      if (!store.id || store.unavailable.includes(product.id) || gone.includes(product.id) || (late && late.price === undefined)) return { ...product, packs: product.packs.map((p) => ({ ...p, stock: 0 })) };
+      if (!store.id || store.unavailable.includes(product.id) || gone.includes(product.id)) return { ...product, packs: product.packs.map((p) => ({ ...p, stock: 0 })) };
       // A pack the store has no row for counts as sold out.
-      const counted = stock ? { ...product, packs: product.packs.map((p) => ({ ...p, stock: stock.get(`${product.id}/${p.id}`) ?? 0 })) } : product;
-      return late ? { ...counted, packs: counted.packs.map((p) => ({ ...p, price: late.price! })) } : counted;
+      return stock ? { ...product, packs: product.packs.map((p) => ({ ...p, stock: stock.get(`${product.id}/${p.id}`) ?? 0 })) } : product;
     },
-    [store, changed, gone, stock],
+    [store, gone, stock],
   );
 
   const lines = useMemo<CartLine[]>(
@@ -115,22 +116,27 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     [entries, inStore],
   );
 
-  const cartChanges = useMemo<CartChange[]>(() => lines.filter((l) => l.product.id in LATE && !changed.includes(l.product.id)).map(({ product, pack }) => ({ productId: product.id, name: product.name, was: pack.price, price: LATE[product.id].price })), [lines, changed]);
+  // Sold out at this store, or a different price than when it went into the cart
+  const cartChanges = useMemo<CartChange[]>(() => lines.flatMap(({ product, pack }) => {
+    const was = entries.find((e) => e.productId === product.id && e.packId === pack.id)?.price ?? pack.price;
+    if (pack.stock > 0 && was === pack.price) return [];
+    return [{ productId: product.id, packId: pack.id, name: product.name, was, price: pack.stock > 0 ? pack.price : undefined }];
+  }), [lines, entries]);
 
   const setQuantity = useCallback((product: Product, pack: Pack, quantity: number) => {
     setEntries((prev) => {
       const same = (e: Entry) => e.productId === product.id && e.packId === pack.id;
       if (quantity <= 0) return prev.filter((e) => !same(e));
       if (prev.some(same)) return prev.map((e) => (same(e) ? { ...e, quantity } : e));
-      return [...prev, { productId: product.id, packId: pack.id, quantity }];
+      return [...prev, { productId: product.id, packId: pack.id, quantity, price: pack.price }];
     });
-  }, []);
+  }, [setEntries]);
 
   const changeLocation = useCallback((next: DeliveryLocation, nextStore: StoreBranch) => {
     setLocation(next);
     setStore(nextStore);
     setEntries((prev) => prev.filter((e) => !nextStore.unavailable.includes(e.productId)));
-  }, []);
+  }, [setEntries]);
 
   const problemOf = useCallback((c: Coupon | undefined) => couponProblem(c, {
     items: lines.map((l) => ({ categoryId: l.product.categoryId, amount: l.pack.price * l.quantity })),
@@ -170,6 +176,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       lookupCoupon,
       refreshCoupons,
       setShopper,
+      linkCart,
+      unlinkCart,
       cartOpen,
       locationOpen,
       openCart: () => setCartOpen(true),
@@ -182,8 +190,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setQuantity,
       cartChanges,
       acceptChanges: () => {
-        setChanged((prev) => [...prev, ...cartChanges.map((c) => c.productId)]);
-        setEntries((prev) => prev.filter((e) => !cartChanges.some((c) => c.productId === e.productId && c.price === undefined)));
+        setEntries((prev) => prev.flatMap((e): Entry[] => {
+          const change = cartChanges.find((c) => c.productId === e.productId && c.packId === e.packId);
+          if (!change) return [e];
+          return change.price === undefined ? [] : [{ ...e, price: change.price }];
+        }));
       },
       takeOrdered: (ordered) => {
         setEntries((prev) => prev.flatMap((e) => {
@@ -199,7 +210,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       missingAt: (other) => lines.map((l) => l.product).filter((p, i, all) => other.unavailable.includes(p.id) && all.indexOf(p) === i),
       changeLocation,
     }),
-    [location, store, lines, cartChanges, coupon, problem, listed, newShopper, checkCoupon, lookupCoupon, refreshCoupons, entries, cartOpen, locationOpen, inStore, setQuantity, changeLocation],
+    [location, store, lines, cartChanges, coupon, problem, listed, newShopper, checkCoupon, lookupCoupon, refreshCoupons, entries, cartOpen, locationOpen, inStore, setQuantity, changeLocation, setEntries, setCoupon, linkCart, unlinkCart],
   );
 
   return <ShopContext.Provider value={state}>{children}</ShopContext.Provider>;

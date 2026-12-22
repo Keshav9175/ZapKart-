@@ -34,6 +34,7 @@ interface CustomerRow {
   wants_offers: number; // MySQL BOOLEAN comes back as 0 or 1
   blocked: number;
   token_version: number;
+  deleted_at: Date | null;
 }
 
 const fromRow = (row: CustomerRow): Customer => ({
@@ -53,7 +54,7 @@ export class CustomersService {
   constructor(@Inject(MYSQL) private readonly db: Knex) {}
 
   async findById(id: number): Promise<Customer | undefined> {
-    const row = await this.db<CustomerRow>('customers').where({ id }).first();
+    const row = await this.db<CustomerRow>('customers').where({ id }).whereNull('deleted_at').first();
     return row && fromRow(row);
   }
 

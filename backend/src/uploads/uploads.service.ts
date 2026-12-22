@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Env } from '../config/env.js';
 
@@ -46,5 +46,14 @@ export class UploadsService {
     await mkdir(resolve(this.root, folder), { recursive: true });
     await writeFile(resolve(this.root, folder, name), bytes, { flag: 'wx' }); // wx = never overwrite
     return { url: `${this.config.get('PUBLIC_API_URL', { infer: true })}/uploads/${folder}/${name}` };
+  }
+
+  /** Deletes photos of ONE folder by their address. Anything else (another folder, not our file name) is skipped. */
+  async remove(from: UploadFolder, urls: string[]): Promise<void> {
+    for (const url of urls) {
+      const [, folder, name] = /\/uploads\/([a-z]+)\/([0-9a-f-]{36}\.(?:jpg|png|webp))$/.exec(url) ?? [];
+      if (!name || folder !== from) continue;
+      await rm(resolve(this.root, folder, name), { force: true }); // force: already gone is fine
+    }
   }
 }

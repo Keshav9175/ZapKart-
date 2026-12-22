@@ -8,7 +8,7 @@ import type { HydratedDocument } from 'mongoose';
  */
 @Schema({ collection: 'otps', timestamps: { createdAt: true, updatedAt: false } })
 export class Otp {
-  /** The email the code was sent to. */
+  /** What the code is for: the email that is logging in, or "change-phone:12:9876543210" on the profile page. */
   @Prop({ type: String, required: true, index: true })
   target!: string;
 

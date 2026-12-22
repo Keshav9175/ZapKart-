@@ -22,6 +22,6 @@ import { TokensService } from './tokens.service.js';
   ],
   controllers: [AuthController],
   providers: [AuthService, OtpService, TokensService, CustomerAuthGuard],
-  exports: [TokensService, CustomerAuthGuard], // later modules (cart, orders) protect their routes with it
+  exports: [TokensService, OtpService, CustomerAuthGuard], // other modules protect their routes with the guard; the profile page sends codes too
 })
 export class AuthModule {}

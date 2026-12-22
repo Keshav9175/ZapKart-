@@ -169,6 +169,7 @@ export function CodeForm({ action, backLabel, onBack, onDone, onCheck, onResend,
   const [error, setError] = useState<string>();
   const [checking, setChecking] = useState(false);
   const [wait, setWait] = useState(onResend ? resendAfter : 0);
+  const form = useRef<HTMLFormElement>(null);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   // Counts down to "Send a new code".
@@ -191,7 +192,13 @@ export function CodeForm({ action, backLabel, onBack, onDone, onCheck, onResend,
     setChecking(true);
     if (onCheck) {
       // Stays "checking" on success: the page moves on.
-      onCheck(entered).then(onDone, (e: unknown) => { setChecking(false); setError(errorText(e)); });
+      onCheck(entered).then(onDone, (e: unknown) => {
+        setChecking(false);
+        setError(errorText(e));
+        // Empty boxes for the next try: left full, the first new digit would send a mix of the old and the new code
+        setCode('');
+        form.current?.querySelector('input')?.focus();
+      });
       return;
     }
     timer.current = window.setTimeout(() => {
@@ -202,7 +209,7 @@ export function CodeForm({ action, backLabel, onBack, onDone, onCheck, onResend,
   };
 
   return (
-    <form className="mn-account-form" onSubmit={(e) => { e.preventDefault(); check(code); }} noValidate>
+    <form ref={form} className="mn-account-form" onSubmit={(e) => { e.preventDefault(); check(code); }} noValidate>
       <Field group error={error} hint={hint ?? (onCheck ? undefined : 'Prototype: any code works, except 000000.')}>
         <OTPInput aria-label={`${CODE_LENGTH}-digit code`} length={CODE_LENGTH} autoFocus={autoFocus} value={code} onChange={(v) => { setCode(v); setError(undefined); }} onComplete={check} />
       </Field>
