@@ -1,7 +1,9 @@
 import { createContext, useContext } from 'react';
 import type { Account, AccountOrder } from '@/data/account';
 import type { SupportRequest } from '@/data/support';
-import type { AccountMode, AccountUser, Contact, DeliveryLocation } from '@/zapkart';
+import type { Customer } from '@/api/auth';
+import type { NewContact } from '@/api/profile';
+import type { AccountMode, Contact, DeliveryLocation } from '@/zapkart';
 
 export interface AccountState {
   /** Undefined for a guest. */
@@ -14,13 +16,19 @@ export interface AccountState {
   openLogIn: (mode?: AccountMode) => void;
   /** Goes to the log in page. Afterwards the shopper goes to `path`. `replace` when this page cannot be seen as a guest. */
   logInFor: (path: string, options?: { replace?: boolean }) => void;
-  /** Called after the API checked the code. `offers`: the shopper's offer-messages setting. */
-  enter: (user: AccountUser, mode: AccountMode, offers?: boolean) => void;
+  /** Called after the API checked the code. */
+  enter: (customer: Customer, mode: AccountMode) => void;
   /** Older account without a name that was not asked yet. */
   needsName: (contact: Contact) => boolean;
   logOut: () => void;
-  updateUser: (next: Partial<AccountUser>) => void;
-  setOffers: (on: boolean) => void;
+  /** Saves the name. Throws ApiError. */
+  saveName: (name: Pick<Customer, 'firstName' | 'lastName'>) => Promise<void>;
+  /** Saves a new number or email with the code that was sent for it. Throws ApiError (wrong code, taken). */
+  saveContact: (contact: NewContact, code: string) => Promise<void>;
+  /** Shown at once, and put back (with a toast) if the API said no. */
+  setOffers: (on: boolean) => Promise<void>;
+  /** Deletes the account on the server, then logs out here. Throws ApiError (an order is on its way). */
+  deleteAccount: () => Promise<void>;
   /** Puts a new order first, or replaces the one with the same number. */
   putOrder: (order: AccountOrder) => void;
   /** Money paid online goes back by itself. Throws ApiError (already packed, offline). */

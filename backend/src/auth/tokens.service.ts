@@ -116,4 +116,10 @@ export class TokensService {
     if (payload.typ !== type) throw new UnauthorizedException({ code: 'WRONG_TOKEN', message: 'Please log in again.' });
     return payload;
   }
+
+  /** An access token lives 15 minutes by itself. This makes a deleted account stop working at once. */
+  async checkCustomer(payload: AccessPayload): Promise<void> {
+    const row = await this.db('customers').where({ id: Number(payload.sub) }).whereNull('deleted_at').first<{ token_version: number } | undefined>('token_version');
+    if (!row || row.token_version !== payload.tv) throw new UnauthorizedException({ code: 'NO_SESSION', message: 'Please log in again.' });
+  }
 }

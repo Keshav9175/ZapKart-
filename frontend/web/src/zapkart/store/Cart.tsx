@@ -58,10 +58,13 @@ export function CartItem({ line: { product, pack, quantity }, tint, fallbackIcon
           {to ? <LinkTag {...(LinkTag === 'a' ? { href: to } : { to })} onClick={onNavigate} className="mn-plain-link">{product.name}</LinkTag> : product.name}
         </Text>
         <Text variant="meta">{pack.label}</Text>
-        {quantity >= max && <span className="mn-product-low">{max === pack.stock ? `Only ${max} in stock` : `Limit of ${max} per order`}</span>}
+        {quantity >= max && <span className="mn-product-low">{max <= 0 ? 'Sold out' : max === pack.stock ? `Only ${max} in stock` : `Limit of ${max} per order`}</span>}
       </div>
       <div className="mn-cart-item-end">
-        <AddToCart name={product.name} quantity={quantity} max={max} onChange={onQuantityChange} />
+        {/* Sold out while it was in the cart: the only thing left to do is take it out */}
+        {max <= 0 && quantity > 0
+          ? <Button size="sm" aria-label={`Remove ${product.name}`} onClick={() => onQuantityChange(0)}>Remove</Button>
+          : <AddToCart name={product.name} quantity={quantity} max={max} onChange={onQuantityChange} />}
         <span className="mn-cart-item-price"><span className="u-sr">Price </span>{rupees(pack.price * Math.max(1, quantity))}</span>
       </div>
     </li>

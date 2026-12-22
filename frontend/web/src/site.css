@@ -44,3 +44,6 @@
 .zk-review-own { display: flex; gap: 8px; }
 .zk-review-more { margin-top: 16px; }
 .mn-review p { overflow-wrap: anywhere; white-space: pre-line; }
+
+/* Profile */
+.zk-profile-note { margin: 0; color: var(--fg-secondary); }

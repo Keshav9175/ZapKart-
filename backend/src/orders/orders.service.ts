@@ -5,6 +5,7 @@ import type { Model } from 'mongoose';
 import { canSeeStore, storeLimit, type StaffPrincipal } from '../access/access.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { AddressesService } from '../addresses/addresses.service.js';
+import { CartService } from '../cart/cart.service.js';
 import { CouponsService, type AppliedCoupon } from '../coupons/coupons.service.js';
 import { MYSQL } from '../database/mysql.provider.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -67,6 +68,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly razorpay: RazorpayService,
     private readonly activity: ActivityService,
     private readonly coupons: CouponsService,
+    private readonly cart: CartService,
     @InjectModel(TicketThread.name) private readonly threads: Model<TicketThread>,
   ) {}
 
@@ -229,6 +231,9 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     let orderId: number;
     try {
       orderId = await this.db.transaction(async (trx) => {
+        // Holds the shopper's row: their account can't be deleted while the order is being made
+        const still = await trx('customers').where({ id: customerId }).whereNull('deleted_at').forShare().first('id');
+        if (!still) throw new NotFoundException({ code: 'NO_ACCOUNT', message: 'We can’t find your account.' });
         for (const l of lines) {
           const took = await trx('inventory').where({ store_id: store.id, pack_id: l.id, hidden: false }).where('stock', '>=', l.quantity).decrement('stock', l.quantity);
           if (!took) {
@@ -271,6 +276,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       }
       throw error;
     }
+    // Paid online: the cart waits until the money is in (settlePayment)
+    if (cash) await this.cart.takeOut(customerId, lines.map((l) => ({ packId: l.id, quantity: l.quantity })));
     return this.placedAnswer(customerId, orderId);
   }
 
@@ -322,7 +329,11 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       if (changed) await trx('order_events').insert({ order_id: payment.order_id, label: `Paid by ${methodNames[method ?? 'upi']}`, at: now });
       return changed > 0;
     });
-    if (!accepted) {
+    if (accepted) {
+      const order = await this.db('orders').where({ id: payment.order_id }).first<{ customer_id: number }>('customer_id');
+      const items = await this.db('order_items').where({ order_id: payment.order_id }).select<{ pack_id: number; quantity: number }[]>('pack_id', 'quantity');
+      await this.cart.takeOut(Number(order.customer_id), items.map((i) => ({ packId: Number(i.pack_id), quantity: i.quantity })));
+    } else {
       const order = await this.db('orders').where({ id: payment.order_id }).first<{ payment_state: PaymentState }>('payment_state');
       if (order.payment_state !== 'paid') await this.refundPayment(payment.order_id, 'The payment came after the order was cancelled');
     }

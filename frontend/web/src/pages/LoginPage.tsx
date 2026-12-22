@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { requestCode, verifyCode, type CodeRequest } from '@/api/auth';
+import { requestCode, verifyCode, type CodeRequest, type Customer } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { heroSlides } from '@/data/shop';
 import { onAccountPage, useAccount, type LogInState } from '@/state/account-context';
@@ -35,10 +35,10 @@ export function LoginPage({ mode }: { mode: AccountMode }) {
   const from = sitePath((state as LogInState | null)?.from);
   const goTo = next ?? from ?? '/';
   const [slide] = heroSlides(store);
-  // The last details a code was sent for, where it went, and whether the shopper wants offers.
+  // The last details a code was sent for, where it went, and the shopper the API gave back.
   const lastSent = useRef<string | undefined>(undefined);
   const lastSentTo = useRef('');
-  const wantsOffers = useRef(true);
+  const customer = useRef<Customer>(undefined);
 
   // Step 1 (API): email the code. Gives back where it went, to show on the code screen.
   const sendCode = async (request: AccountRequest) => {
@@ -57,16 +57,17 @@ export function LoginPage({ mode }: { mode: AccountMode }) {
   };
   // Step 2 (API): check the code. The API logs the shopper in and gives them back.
   const checkCode = async (request: AccountRequest, code: string): Promise<AccountUser> => {
-    const customer = await verifyCode(toCodeRequest(request), code);
-    wantsOffers.current = customer.wantsOffers;
-    return { firstName: customer.firstName, lastName: customer.lastName, phone: customer.phone, email: customer.email };
+    const who = await verifyCode(toCodeRequest(request), code);
+    customer.current = who;
+    return { firstName: who.firstName, lastName: who.lastName, phone: who.phone, email: who.email };
   };
 
   // Already logged in: nothing to do here. Right after logging in this sends the shopper the same way.
   if (account) return <Navigate to={goTo} replace />;
 
-  const done = (user: AccountUser, how: AccountMode) => {
-    enter(user, how, wantsOffers.current);
+  const done = (_user: AccountUser, how: AccountMode) => {
+    if (!customer.current) return;
+    enter(customer.current, how);
     // The log in page leaves the history, so Back does not return to it.
     navigate(goTo, { replace: true });
     // Someone who asked for a page goes there. Everyone else is asked where to deliver.

@@ -11,7 +11,7 @@ export function CartChanges({ changes, open, onClose, onAccept }: { changes: Car
     >
       <ul className="mn-checkout-items">
         {changes.map((c) => (
-          <li key={c.productId} className="mn-checkout-change">
+          <li key={`${c.productId}/${c.packId}`} className="mn-checkout-change">
             <div><strong>{c.name}</strong><span>{c.price === undefined ? 'Sold out. We’ll take it out of your cart.' : 'The price changed.'}</span></div>
             {c.price !== undefined && <b><s>{rupees(c.was)}</s> {rupees(c.price)}</b>}
           </li>

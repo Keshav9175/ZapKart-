@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import type { Bill, CartLine, Coupon, DeliveryLocation, Pack, Product, StoreBranch } from '@/zapkart/store/types';
 
 /** Something that is different from when it was put in the cart. No price means sold out. */
-export interface CartChange { productId: string; name: string; was: number; price?: number }
+export interface CartChange { productId: string; packId: string; name: string; was: number; price?: number }
 
 export interface ShopState {
   location: DeliveryLocation;
@@ -27,6 +27,10 @@ export interface ShopState {
    * shopper's coupon uses load again from the server: they decide "new shoppers only" and "once per shopper".
    */
   setShopper: (key: string | undefined) => void;
+  /** Logged in: opens the shopper's saved cart and adds what a guest had put in. */
+  linkCart: (customerId: number) => Promise<void>;
+  /** Logged out: sends the last change, then forgets the cart in this browser. */
+  unlinkCart: () => Promise<void>;
   cartOpen: boolean;
   locationOpen: boolean;
   openCart: () => void;
