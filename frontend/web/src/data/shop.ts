@@ -133,15 +133,15 @@ export const addresses: DeliveryLocation[] = [
 ];
 
 /** Areas people can search for. The first is where a new visitor starts. */
-export const places: DeliveryLocation[] = [
-  ['Indiranagar', 'Bengaluru', '560038'],
-  ['HAL 2nd Stage', 'Bengaluru', '560008'],
-  ['Koramangala', 'Bengaluru', '560034'],
-  ['Koramangala 5th Block', 'Bengaluru', '560095'],
-  ['HSR Layout', 'Bengaluru', '560102'],
-  ['Whitefield', 'Bengaluru', '560066'],
-  ['Fort', 'Mumbai', '400001'],
-].map(([label, city, pincode]) => ({ id: `area-${pincode}`, label, line: `${city} ${pincode}`, pincode }));
+export const places: DeliveryLocation[] = ([
+  ['Indiranagar', 'Bengaluru', '560038', 12.9784, 77.6408],
+  ['HAL 2nd Stage', 'Bengaluru', '560008', 12.9688, 77.645],
+  ['Koramangala', 'Bengaluru', '560034', 12.9352, 77.6245],
+  ['Koramangala 5th Block', 'Bengaluru', '560095', 12.9345, 77.619],
+  ['HSR Layout', 'Bengaluru', '560102', 12.9116, 77.6389],
+  ['Whitefield', 'Bengaluru', '560066', 12.9698, 77.75],
+  ['Fort', 'Mumbai', '400001', 18.935, 72.836],
+] as [string, string, string, number, number][]).map(([label, city, pincode, lat, lng]) => ({ id: `area-${pincode}`, label, line: `${city} ${pincode}`, pincode, at: { lat, lng } }));
 
 /** Areas that match a name, city or pincode. A full pincode we don't know comes back as itself. */
 export function searchPlaces(query: string): DeliveryLocation[] {
@@ -150,9 +150,6 @@ export function searchPlaces(query: string): DeliveryLocation[] {
   const found = places.filter((p) => `${p.label} ${p.line}`.toLowerCase().split(/\s+/).some((_, i, words) => words.slice(i).join(' ').startsWith(q)));
   return found.length || !/^[1-9]\d{5}$/.test(q) ? found : [{ id: `area-${q}`, label: q, line: 'Pincode', pincode: q }];
 }
-
-/** Stand-in for the phone's location: always finds the same area after a short wait. */
-export const detectPlace = () => new Promise<DeliveryLocation>((resolve) => window.setTimeout(() => resolve(places[1]), 900));
 
 /* ------------------------------------------------------------------ Search */
 

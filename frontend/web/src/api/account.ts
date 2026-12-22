@@ -5,7 +5,6 @@
  */
 import type { PlacedOrder } from '@/checkout/orders';
 import { catalog, packKey } from '@/data/catalog';
-import { places } from '@/data/shop';
 import type { Bill, CartLine, DeliveryLocation, PaymentWay } from '@/zapkart';
 import { restoreSession } from './auth';
 import { api, ApiError } from './client';
@@ -32,14 +31,14 @@ export interface ApiAddress {
 
 export const toLocation = (a: ApiAddress): DeliveryLocation => ({
   id: String(a.id), label: a.label, line: a.line, pincode: a.pincode, receiver: a.receiverName, phone: a.receiverPhone,
-  details: { kind: a.kind, house: a.house, floor: a.floor ?? '', building: a.building ?? '', landmark: a.landmark ?? '', street: a.street },
+  details: { kind: a.kind, house: a.house, floor: a.floor ?? '', building: a.building ?? '', landmark: a.landmark ?? '', street: a.street, area: a.area },
 });
 
-/** The address form's answer → what the API saves. The area is the place picked on the map (the end of the line). */
+/** The address form's answer → what the API saves. The point on the map isn't sent: Google's rules don't allow keeping it. */
 function addressBody(a: DeliveryLocation) {
   const d = a.details;
   if (!d) throw new Error('Only a full address can be saved');
-  const area = places.find((p) => p.pincode === a.pincode && a.line.endsWith(p.label))?.label ?? a.line.split(', ').at(-1) ?? '';
+  const area = d.area ?? a.line.split(', ').at(-1) ?? '';
   return {
     kind: d.kind, name: d.kind === 'Other' ? a.label : undefined, house: d.house, floor: d.floor, building: d.building, landmark: d.landmark,
     street: d.street, area, pincode: a.pincode, receiverName: a.receiver ?? '', receiverPhone: a.phone ?? '',

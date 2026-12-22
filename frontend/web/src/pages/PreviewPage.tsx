@@ -3,7 +3,8 @@ import { BadgeIndianRupee, ChevronDown, Grid2x2, Heart, House, Leaf, MapPin, Plu
 import { Link, NavLink } from 'react-router';
 import { sampleAccount } from '@/data/account';
 import { accountLinks, menuLinks } from '@/layout/account-links';
-import { addresses, bestSellers, detectPlace, searchPlaces, places, billRules, budget, budgetProducts, categories, faqs, findProduct, heroSlides, lowestPrice, offers, popularSearches, products, storeFor, stores, testimonials } from '@/data/shop';
+import { mapTools } from '@/api/places';
+import { addresses, bestSellers, searchPlaces, places, billRules, budget, budgetProducts, categories, faqs, findProduct, heroSlides, lowestPrice, offers, popularSearches, products, storeFor, stores, testimonials } from '@/data/shop';
 import { coupons, TODAY } from '@/data/offers';
 import { ShopProductCard } from '@/layout/ShopProductCard';
 import {
@@ -482,7 +483,7 @@ export function PreviewPage() {
       <Drawer open={drawer} onClose={() => setDrawer(false)} title="Drawer"><Text>Slides in from the right.</Text></Drawer>
       <Sheet open={sheet} onClose={() => setSheet(false)} label="Sheet" title="Sheet"><Text>Slides up from the bottom.</Text></Sheet>
       <AccountDialog mode={accountMode} onModeChange={setAccountMode} onClose={() => setAccountMode(undefined)} onDone={() => undefined} />
-      <LocationPicker open={picker} onClose={() => setPicker(false)} addresses={saved} onSave={(a) => setSaved((prev) => [...prev, a])} search={searchPlaces} detect={detectPlace} current={location} storeFor={storeFor} missingAt={(s) => lines.map((l) => l.product).filter((p) => s.unavailable.includes(p.id))} onChange={(l) => setLocation(l)} />
+      <LocationPicker open={picker} onClose={() => setPicker(false)} addresses={saved} onSave={(a) => setSaved((prev) => [...prev, a])} search={searchPlaces} tools={mapTools} current={location} storeFor={storeFor} missingAt={(s) => lines.map((l) => l.product).filter((p) => s.unavailable.includes(p.id))} onChange={(l) => setLocation(l)} />
     </div>
   );
 }

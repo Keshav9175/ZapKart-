@@ -1,4 +1,5 @@
-import { detectPlace, searchPlaces, storeFor } from '@/data/shop';
+import { mapTools } from '@/api/places';
+import { searchPlaces, storeFor } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
 import { fullName, LocationPicker } from '@/zapkart';
@@ -19,7 +20,7 @@ export function ShopDialogs() {
         onClose={shop.closeLocation}
         addresses={saved}
         search={searchPlaces}
-        detect={detectPlace}
+        tools={mapTools}
         current={shop.location}
         storeFor={storeFor}
         missingAt={shop.missingAt}

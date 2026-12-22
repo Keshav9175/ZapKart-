@@ -34,6 +34,8 @@ export const envSchema = z.object({
   // Leave them out and online payment is turned off: only cash on delivery works.
   RAZORPAY_KEY_ID: z.string().regex(/^rzp_test_\w+$/, 'must be a Razorpay TEST key id (starts with rzp_test_)').optional(),
   RAZORPAY_KEY_SECRET: z.string().min(10).optional(),
+  // Google key for the address map (Places and Geocoding only). Leave it out and shoppers type their address.
+  GOOGLE_MAPS_API_KEY: z.string().min(20).optional(),
   // gmail = really send emails. log = only print them in the terminal (for tests, so no real mail goes out).
   MAIL_DELIVERY: z.enum(['gmail', 'log']).default('gmail'),
   // The Gmail account that sends the login codes.

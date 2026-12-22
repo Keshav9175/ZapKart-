@@ -9,3 +9,7 @@ API_DOMAIN=api.zapkart.dpdns.org
 # The S3 bucket for uploaded photos. Bucket names are shared by everyone on AWS, so add something of your own at the end.
 AWS_REGION=ap-south-1
 PHOTOS_BUCKET=zapkart-photos-CHANGE-ME
+
+# Google Maps key "ZapKart website", for the address map. Every visitor's browser gets it, so it isn't a secret:
+# Google accepts it only from our own website address. Not the "ZapKart backend" key. Empty = no map.
+MAPS_WEBSITE_KEY=
