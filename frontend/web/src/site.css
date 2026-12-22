@@ -19,3 +19,28 @@
 .zk-login-words { display: flex; flex-direction: column; gap: 12px; }
 .zk-login-words p { margin: 0; color: rgb(255 255 255 / 0.86); text-wrap: pretty; }
 .zk-login-title { margin: 0; font-size: var(--fs-h1); line-height: 2.75rem; font-weight: var(--fw-semibold); letter-spacing: var(--tracking-heading); text-wrap: balance; }
+
+/* Category and search pages: filters on the left, products on the right. On phones the filters slide up. */
+.zk-listing-page { display: flex; flex-direction: column; gap: 16px; padding-block: 16px 64px; }
+.zk-listing-page > h1 { margin: 0; font-size: var(--fs-h2); line-height: 2rem; font-weight: var(--fw-semibold); letter-spacing: var(--tracking-heading); }
+.zk-no-match { margin: 0; font: inherit; overflow-wrap: anywhere; }
+.zk-listing { display: grid; gap: 32px; align-items: start; }
+.zk-listing-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.zk-listing-side { display: none; }
+.zk-shelves { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; }
+.zk-shelves > * { flex: none; }
+.zk-listing-bar { display: flex; align-items: center; gap: 8px; }
+.zk-listing-bar p { flex: 1; margin: 0; font-size: var(--fs-sm); color: var(--fg-secondary); }
+@media (min-width: 1024px) {
+  .zk-listing { grid-template-columns: 220px minmax(0, 1fr); }
+  .zk-listing-side { display: block; }
+  .zk-listing-trigger { display: none; }
+}
+
+/* Reviews on the product page */
+.zk-review-side { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.zk-review-side > .mn-review-summary, .zk-review-side > .mn-skeleton { width: 100%; }
+.zk-review-side p { margin: 0; color: var(--fg-secondary); }
+.zk-review-own { display: flex; gap: 8px; }
+.zk-review-more { margin-top: 16px; }
+.mn-review p { overflow-wrap: anywhere; white-space: pre-line; }

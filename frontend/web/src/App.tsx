@@ -3,12 +3,14 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { ZapKartProvider } from '@/zapkart';
 import { CheckoutLayout } from './layout/CheckoutLayout';
 import { StoreLayout } from './layout/StoreLayout';
+import { CategoryPage } from './pages/CategoryPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
-import { NextUpPage } from './pages/NextUpPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { OrderPlacedPage } from './pages/OrderPlacedPage';
 import { ProductPage } from './pages/ProductPage';
+import { SearchPage } from './pages/SearchPage';
 import { AccountFrame, AccountHome } from './pages/account/AccountFrame';
 import { AddressesPage } from './pages/account/AddressesPage';
 import { GetHelpPage } from './pages/account/GetHelpPage';
@@ -36,6 +38,8 @@ export default function App() {
           <Routes>
             <Route element={<StoreLayout />}>
               <Route index element={<HomePage />} />
+              <Route path="category/:id" element={<CategoryPage />} />
+              <Route path="search" element={<SearchPage />} />
               <Route path="product/:id" element={<ProductPage />} />
               <Route path="account" element={<AccountFrame />}>
                 <Route index element={<AccountHome />} />
@@ -54,7 +58,7 @@ export default function App() {
                 <Route path="contact" element={<ContactPage />} />
               </Route>
               <Route path="order-placed/:id" element={<OrderPlacedPage />} />
-              <Route path="*" element={<NextUpPage />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
             <Route path="login" element={<LoginPage mode="login" />} />
             <Route path="signup" element={<LoginPage mode="signup" />} />

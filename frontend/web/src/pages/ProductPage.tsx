@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowRight, Check, Zap } from 'lucide-react';
 import { getProductContent, type ProductContent } from '@/api/catalog';
-import { categories, findCategory, findProduct, products, ratingSpread, reviews } from '@/data/shop';
+import { categories, findCategory, findProduct, products } from '@/data/shop';
 import { ShopProductCard } from '@/layout/ShopProductCard';
+import { ProductReviews } from '@/pages/ProductReviews';
 import { useShop } from '@/state/shop-context';
 import {
   AddToCart, Art, Breadcrumb, Button, ButtonLink, defaultPack, DescriptionList, EmptyState, isSoldOut, PackSizeSelector, Price, ProductGallery, ProductRow,
-  RatingLine, ReviewCard, ReviewSummary, SectionHeader, Skeleton, StickyBuyBar, unitPrice, VegMark, type Product,
+  RatingLine, Skeleton, StickyBuyBar, unitPrice, VegMark, type Product,
 } from '@/zapkart';
 
 /** Stock at or below this number shows "Only n left". */
@@ -43,7 +44,8 @@ function ProductView({ product: base }: { product: Product }) {
   const pack = product.packs.find((p) => p.id === packId) ?? product.packs[0];
   const quantity = quantityOf(product.id, pack.id);
   const gone = isSoldOut(product);
-  const written = reviews.filter((r) => r.productId === product.id);
+  // From the catalogue at first; the reviews below bring the newest numbers
+  const [totals, setTotals] = useState({ rating: base.rating, count: base.ratingCount });
   const add = (block?: boolean) => <AddToCart name={product.name} quantity={quantity} max={limitOf(pack)} onChange={(n) => setQuantity(base, pack, n)} size="lg" label="Add to cart" block={block} />;
 
   return (
@@ -60,7 +62,7 @@ function ProductView({ product: base }: { product: Product }) {
             <h1>{product.name}</h1>
             <div className="mn-pdp-meta">
               {product.diet && <VegMark diet={product.diet} withLabel />}
-              {written.length > 0 ? <a href="#reviews" className="mn-plain-link"><RatingLine rating={product.rating} count={product.ratingCount} /></a> : <RatingLine rating={product.rating} count={product.ratingCount} />}
+              {totals.count > 0 && <a href="#reviews" className="mn-plain-link"><RatingLine rating={totals.rating} count={totals.count} /></a>}
             </div>
           </header>
 
@@ -96,15 +98,7 @@ function ProductView({ product: base }: { product: Product }) {
         {similarTo(product, inStore).map((p) => <ShopProductCard key={p.id} product={p} />)}
       </ProductRow>
 
-      {written.length > 0 && (
-        <section id="reviews" aria-labelledby="reviews-title" className="mn-pdp-reviews">
-          <SectionHeader title="Ratings and reviews" headingId="reviews-title" />
-          <div>
-            <ReviewSummary rating={product.rating} count={product.ratingCount} spread={ratingSpread(product.rating)} />
-            <div>{written.map((r) => <ReviewCard key={r.id} review={r} />)}</div>
-          </div>
-        </section>
-      )}
+      <ProductReviews productId={product.id} productName={product.name} onTotals={setTotals} />
     </div>
   );
 }

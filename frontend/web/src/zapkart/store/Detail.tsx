@@ -57,7 +57,7 @@ export function ReviewSummary({ rating, count, spread, className, ...rest }: Rev
       <div className="mn-review-score">
         <Text variant="data-lg">{rating.toFixed(1)}</Text>
         <Rating readOnly value={Math.round(rating)} aria-label={`${rating.toFixed(1)} out of 5 stars`} />
-        <Text variant="caption">{count.toLocaleString('en-IN')} ratings</Text>
+        <Text variant="caption">{count.toLocaleString('en-IN')} {count === 1 ? 'rating' : 'ratings'}</Text>
       </div>
       <ul>
         {spread.map((percent, i) => (
@@ -90,8 +90,8 @@ export function ReviewCard({ review, className, ...rest }: ReviewCardProps) {
         </div>
         <Rating readOnly value={review.rating} />
       </header>
-      <Text as="h3" variant="item-title">{review.title}</Text>
-      <Text variant="body">{review.text}</Text>
+      {review.title && <Text as="h3" variant="item-title">{review.title}</Text>}
+      {review.text && <Text variant="body">{review.text}</Text>}
     </article>
   );
 }

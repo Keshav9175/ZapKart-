@@ -20,6 +20,7 @@ import { CouponsModule } from './coupons/coupons.module.js';
 import { SupportModule } from './support/support.module.js';
 import { PayoutsModule } from './payouts/payouts.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { ReportsModule } from './reports/reports.module.js';
     SupportModule,
     PayoutsModule,
     ReportsModule,
+    ReviewsModule,
   ],
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }], // the rate limit runs before every route

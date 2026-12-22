@@ -251,7 +251,7 @@ export function RatingLine({ rating, count, className, children, ...rest }: Rati
       <Star aria-hidden />
       <strong>{rating.toFixed(1)}</strong>
       <span className="u-sr"> out of 5 stars, </span>
-      <span>{count.toLocaleString('en-IN')} ratings</span>
+      <span>{count.toLocaleString('en-IN')} {count === 1 ? 'rating' : 'ratings'}</span>
       {children}
     </span>
   );
