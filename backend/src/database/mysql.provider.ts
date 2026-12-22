@@ -2,6 +2,7 @@ import { Logger, type Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { type Knex } from 'knex';
 import type { Env } from '../config/env.js';
+import { mysqlTls } from './mysql-tls.js';
 
 // A name ("token") other classes use to ask NestJS for the MySQL connection.
 export const MYSQL = Symbol('MYSQL');
@@ -15,8 +16,7 @@ export const mysqlProvider: Provider = {
       connection: {
         uri: config.get('MYSQL_URL', { infer: true }),
         // Encrypt the connection (TLS). MySQL 8.4 needs this for the first login after a restart.
-        // rejectUnauthorized: false = local MySQL uses a self-made certificate; at AWS deploy we'll verify it properly.
-        ssl: { rejectUnauthorized: false },
+        ssl: mysqlTls({ MYSQL_URL: config.get('MYSQL_URL', { infer: true }), MYSQL_CA: config.get('MYSQL_CA', { infer: true }) }),
         timezone: 'Z', // read and write dates in UTC
       },
       pool: {

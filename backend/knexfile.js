@@ -1,12 +1,14 @@
 // Settings for the Knex command line (npm run db:migrate and friends).
 // The NestJS app does not read this file: it uses src/database/mysql.provider.ts.
+import { mysqlTls } from './src/database/mysql-tls.ts'; // .ts: Node runs it directly
+
 process.loadEnvFile(); // read .env into process.env
 
 export default {
   client: 'mysql2',
   connection: {
     uri: process.env.MYSQL_URL,
-    ssl: { rejectUnauthorized: false }, // encrypted, like the app (see mysql.provider.ts)
+    ssl: mysqlTls(process.env), // encrypted, like the app
     timezone: 'Z', // dates in UTC
   },
   pool: {

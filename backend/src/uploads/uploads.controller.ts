@@ -27,7 +27,7 @@ export class UploadsController {
   @ApiOperation({
     summary: 'Upload a photo',
     description: 'Form data with one file in the field "photo": JPG, PNG or WebP, up to 2 MB. Answers with the address to save in a product or category. '
-      + 'products needs products.edit, categories needs categories.edit, tickets (photos in replies to shoppers) needs tickets.reply. Kept on the server’s disk for now (S3 later).',
+      + 'products needs products.edit, categories needs categories.edit, tickets (photos in replies to shoppers) needs tickets.reply.',
   })
   @ApiPathParam('folder', 'products, categories or tickets', 'products')
   @ApiConsumes('multipart/form-data')
