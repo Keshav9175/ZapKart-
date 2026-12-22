@@ -44,11 +44,6 @@ export function restoreSession(): Promise<Customer | undefined> {
     try {
       return await refreshOnce();
     } catch (error) {
-      // Another tab refreshed at the same moment and already has the new cookie: try once more.
-      if (error instanceof ApiError && error.code === 'REFRESH_RACE') {
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        return await refreshOnce().catch(() => undefined);
-      }
       if (error instanceof ApiError && error.status === 401) return undefined;
       throw error; // offline or server trouble: the caller decides
     } finally {

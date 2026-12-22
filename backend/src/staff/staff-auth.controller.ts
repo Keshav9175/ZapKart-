@@ -54,7 +54,7 @@ export class StaffAuthController {
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Get a new access token', description: 'Uses the "zk_staff" cookie and replaces it with a new one.' })
   @ApiOk(staffSessionSchema)
-  @ApiErrors([401, 'NO_SESSION, REFRESH_RACE'])
+  @ApiErrors([401, 'NO_SESSION'])
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.send(res, await this.auth.refresh(req.cookies?.[STAFF_COOKIE]));
   }

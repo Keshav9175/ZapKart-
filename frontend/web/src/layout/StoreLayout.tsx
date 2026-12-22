@@ -53,7 +53,7 @@ export function StoreLayout() {
         linkAs={Link}
         tagline="Groceries from a store near you, in about ten minutes."
         columns={footerColumns}
-        note="ZapKart is a design prototype. Products, prices, reviews and stores are sample data."
+        note="ZapKart is a portfolio project, not a real shop. Nothing is charged or delivered."
       />
       {bill.count > 0 && <div className="h-20 bg-surface md:hidden" />}
 

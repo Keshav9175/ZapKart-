@@ -115,30 +115,12 @@ export function toOrder(o: ApiAdminOrder, products: CatalogProduct[]): Order {
   };
 }
 
-const monthYear = (iso: string) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '');
-const startOfToday = () => new Date().setHours(0, 0, 0, 0);
-
-/**
- * The shoppers of these orders, for names on the board and the Shoppers page.
- * Orders from before today count in pastOrders/pastSpend, because the screens add today's orders on top.
- */
-export function shoppersOf(list: ApiAdminOrder[]): Customer[] {
-  const byId = new Map<number, Customer>();
-  const midnight = startOfToday();
-  for (const o of list) {
-    const c = o.customer;
-    const shopper = byId.get(c.id) ?? {
-      id: customerIdOf(c.id), name: c.name, phone: c.phone ?? '', email: c.email ?? '',
-      address: o.address.line, area: o.address.line.split(', ').at(-1) ?? '', joined: monthYear(c.since), pastOrders: 0, pastSpend: 0,
-    };
-    if (time(o.placedAt) < midnight) {
-      shopper.pastOrders += 1;
-      if (o.status !== 'cancelled') shopper.pastSpend += rupeesOf(o.bill.total);
-    }
-    byId.set(c.id, shopper);
-  }
-  return [...byId.values()];
-}
+export const monthYear = (iso: string) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '');
+/** The shoppers of these orders, for names on the board. Their totals come with the shopper list (api/customers.ts). */
+export const shoppersOf = (list: ApiAdminOrder[]): Customer[] => [...new Map(list.map((o) => [o.customer.id, {
+  id: customerIdOf(o.customer.id), name: o.customer.name, phone: o.customer.phone ?? '', email: o.customer.email ?? '',
+  address: o.address.line, area: '', joined: monthYear(o.customer.since),
+} satisfies Customer])).values()];
 
 /* ----------------------------------------------------------------- Calls */
 

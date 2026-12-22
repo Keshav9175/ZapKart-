@@ -613,12 +613,15 @@
 .mn-setting > div { min-width: 0; }
 .mn-setting-label { display: block; font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-secondary); }
 .mn-setting-value { display: block; font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.mn-setting-value > a { display: inline-block; padding-block: 6px; margin-block: -6px; }
 label.mn-setting { font-weight: var(--fw-medium); cursor: pointer; }
 label.mn-setting .u-faint { font-weight: 400; color: var(--fg-secondary); }
 .mn-quiet-danger.mn-btn { align-self: flex-start; color: var(--danger-action); }
 .mn-address-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 8px 12px 16px; }
 .mn-address-row > .mn-place-icon.lucide { margin-top: 2px; }
 .mn-address-row .mn-place-name { flex-wrap: wrap; gap: 4px 8px; white-space: normal; }
+/* The whole address, with its pincode, also on a phone */
+.mn-address-row .mn-place-line { white-space: normal; overflow-wrap: anywhere; }
 .u-break { overflow-wrap: anywhere; }
 @media (max-width: 479px) { .mn-account-title .mn-wide-only { display: none; } }
 /* The corners of the field cut off the +91 part and the input */

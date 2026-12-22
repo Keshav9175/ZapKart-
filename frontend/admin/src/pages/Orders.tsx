@@ -11,8 +11,7 @@ import { Screen } from '@admin/components/Screen';
 import { NotFound } from '@admin/components/States';
 import { ProductCell } from '@admin/components/Stock';
 import { ago, timeOf } from '@admin/data/clock';
-import { flow, isActive, isLate, isSaleToday, itemCount, lineInfo, orderTotal, statusInfo } from '@admin/data/rules';
-import { shopperOf } from '@admin/data/seed';
+import { flow, isActive, isLate, itemCount, lineInfo, orderTotal, statusInfo } from '@admin/data/rules';
 import { waitingFix } from '@admin/data/support';
 import type { Order } from '@admin/data/types';
 import { useAdmin, useNow } from '@admin/state/AdminData';
@@ -78,14 +77,14 @@ export default function Orders() {
 
 export function OrderDetail() {
   const { id } = useParams();
-  const { findOrder, orders, customers, stores, products, settings, tickets } = useAdmin();
+  const { findOrder, customers, stores, products, settings, tickets } = useAdmin();
   const now = useNow();
   const { inScope, can } = useSession();
   const order = findOrder(id);
   const back = { to: '/orders', label: 'Orders' };
   // Another store's order looks exactly like an order that does not exist
   if (!order || !inScope(order.storeId)) return <Screen title={can('orders.view') ? 'Order not found' : 'Order'} needs="orders.view" back={back}><NotFound what="order" back="/orders" backLabel="See all orders" /></Screen>;
-  const customer = shopperOf(customers, order.customerId, order.storeId);
+  const customer = customers.find((c) => c.id === order.customerId) ?? { id: order.customerId, name: 'Shopper', phone: '', email: '', address: '', area: '', joined: '' };
   const bill = orderTotal(order, products, settings);
   const store = stores.find((s) => s.id === order.storeId);
   const contact = can('customers.contact') || isActive(order);
@@ -100,7 +99,7 @@ export function OrderDetail() {
         <ApprovalAlert order={order} />
         {order.replaces && <Alert tone="info" title={<>Free replacement for <Link to={`/orders/${order.replaces.orderId}`}>{order.replaces.orderId}</Link></>} text="The shopper pays nothing. It does not count as a sale." />}
         {order.payment.state === 'refund-requested' && !waitingFix(order) && <Alert tone="warning" title="The shopper is waiting for a refund" text={can('orders.refund') ? 'Check the items below, then refund.' : 'Support will check it.'} />}
-        {isLate(order, now, settings) && <Alert tone="danger" title="This order is late" text={`The shopper was promised ${store?.etaMinutes} minutes.${order.rider ? ` ${order.rider} is on the way with it.` : ' Pack it first.'}`} />}
+        {isLate(order, now, settings) && <Alert tone="danger" title="This order is late" text={`Orders should arrive within ${settings.deliverWithin} minutes.${order.rider ? ` ${order.rider} is on the way with it.` : ' Pack it first.'}`} />}
         {order.status !== 'cancelled' && <div className="mn-card"><OrderSteps order={order} /></div>}
         <div className="adm-two">
           <div className="adm-stack">
@@ -112,7 +111,7 @@ export function OrderDetail() {
           </div>
           <div className="adm-stack">
             <Card as="section" title="Shopper" titleAs="h2">
-              <div className="adm-person"><Avatar name={customer.name} size="md" /><div><strong>{customer.name}</strong><span>{plural(customer.pastOrders + Math.max(1, orders.filter((o) => o.customerId === customer.id && isSaleToday(o, now)).length), 'order')} so far</span></div></div>
+              <div className="adm-person"><Avatar name={customer.name} size="md" /><div><strong>{customer.name}</strong><span>{customer.totals ? `${plural(customer.totals.orders, 'order')} so far` : `Joined ${customer.joined}`}</span></div></div>
               {contact ? <ul className="adm-facts">{order.address && order.address.receiver !== customer.name && <li><User aria-hidden />{order.address.receiver} receives it</li>}<li><Phone aria-hidden />{order.address?.phone ?? customer.phone}</li><li><MapPin aria-hidden />{order.address?.line ?? customer.address}</li></ul> : <ul className="adm-facts"><li><Lock aria-hidden />Phone and address are hidden once an order is finished.</li></ul>}
             </Card>
             <Card as="section" title="Payment" titleAs="h2" actions={<PaymentTag order={order} />}><p className="u-m-0">{order.replaces ? 'Nothing to pay' : order.payment.method}</p><FixRows order={order} /></Card>

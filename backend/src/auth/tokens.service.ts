@@ -77,19 +77,15 @@ export class TokensService {
     }
 
     if (row.revoked_at) {
-      if (Date.now() - row.revoked_at.getTime() < RACE_GRACE_MS) {
-        // Another tab swapped this token a moment ago. The browser already has the new cookie.
-        throw new UnauthorizedException({ code: 'REFRESH_RACE', message: 'Try again.' });
-      }
+      // Two tabs opened together, or a page reloaded before the new cookie arrived: the same person, a moment later.
+      if (Date.now() - row.revoked_at.getTime() < RACE_GRACE_MS) return Number(row.subject_id);
       // An old, already-used token came back: someone may have copied it. Log this person out everywhere.
       await this.revokeAll(type, Number(row.subject_id));
       throw new UnauthorizedException({ code: 'NO_SESSION', message: 'Please log in again.' });
     }
 
-    // Revoke it. "whereNull" makes sure only one of two requests at the same moment wins.
-    const changed = await this.db('refresh_tokens').where({ id: row.id }).whereNull('revoked_at').update({ revoked_at: new Date() });
-    if (changed !== 1) throw new UnauthorizedException({ code: 'REFRESH_RACE', message: 'Try again.' });
-
+    // Mark it as used. "whereNull" keeps the first time, so the few seconds above can't be stretched.
+    await this.db('refresh_tokens').where({ id: row.id }).whereNull('revoked_at').update({ revoked_at: new Date() });
     return Number(row.subject_id);
   }
 

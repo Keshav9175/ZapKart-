@@ -69,10 +69,10 @@ function StoreList() {
         search={{ placeholder: owners ? 'Search by store, owner or PIN code' : 'Search by store or PIN code', text: (s) => `${s.name} ${addressText(s.address)} ${s.pincodes.join(' ')} ${manager(s)} ${owners ? `${owner(s)?.name} ${owner(s)?.owner}` : ''}` }}
         filters={owners ? [{ id: 'owner', label: 'Owner', options: partners.map((p) => ({ value: p.id, label: p.name })), test: (s, v) => s.partnerId === v }] : []}
         columns={[
-          { key: 'name', header: 'Store', strong: true, sortable: true, width: '16%' },
+          { key: 'name', header: 'Store', className: 'adm-col-store', strong: true, sortable: true, width: '16%' },
           ...(owners ? [{ key: 'owner', header: 'Owner', width: '20%', hide: 'tablet' as const, sortable: true, sortValue: (s: StoreRecord) => owner(s)?.name ?? '', render: (s: StoreRecord) => owner(s)?.name }] : []),
           num('orders', 'Orders today', { hide: 'phone' }), num('sales', 'Sales today', { className: 'adm-key' }), num('waiting', 'Waiting now', { hide: 'phone' }), num('late', 'Late', { hide: 'tablet' }), num('refill', 'To refill', { hide: 'tablet' }),
-          { key: 'status', header: 'Status', width: 144, render: (s) => <StoreStatusTag store={s} /> },
+          { key: 'status', header: 'Status', width: 144, className: 'adm-col-tag', render: (s) => <StoreStatusTag store={s} /> },
           { key: 'act', header: '', srHeader: 'Actions', width: 64, className: 'adm-col-more', render: menu },
         ]}
         render={view === 'cards' ? (rows) => <div className="adm-store-grid">{rows.map((s) => <StoreCard key={s.id} store={s} menu={menu(s)} />)}</div> : undefined}
@@ -92,12 +92,10 @@ export function StoreDetail() {
 }
 
 function StoreView({ store }: { store: StoreRecord }) {
-  const { staff: sample, roles: sampleRoles, inventory, partners } = useAdmin();
+  const { inventory, partners } = useAdmin();
   const { can, myStores } = useSession();
-  // The real team from the API (staff.view). Without that permission, the sample list is all there is.
-  const real = useTeam(can('staff.view'));
-  const staff = real.ready ? real.staff : sample;
-  const roles = real.ready ? real.roles : sampleRoles;
+  // Asked for again each time the page opens, so a new invite shows. Empty without staff.view
+  const { staff, roles } = useTeam(can('staff.view'));
   const { toast } = useToast();
   const change = useStoreStatus();
   const { ask, bringBack, sendLogin, canSendLogin, panels } = useStoreActions();
@@ -140,9 +138,9 @@ function StoreView({ store }: { store: StoreRecord }) {
             </Card>
           )}
           </div>
-          <Card as="section" title="Team" titleAs="h2" flush actions={can('staff.view') && <ButtonLink as={Link} to="/staff" size="sm" variant="ghost">Manage team</ButtonLink>}>
+          {can('staff.view') && <Card as="section" title="Team" titleAs="h2" flush actions={<ButtonLink as={Link} to="/staff" size="sm" variant="ghost">Manage team</ButtonLink>}>
             {team.length === 0 ? <State art="no-team" title="No team yet" text="Invite a manager and a packer to start." /> : <List>{team.map((s) => <ListItem key={s.id} leading={<Avatar name={s.name} size="md" status={s.onShift ? 'online' : false} />} title={s.name} sub={roles.find((r) => r.id === s.roleId)?.name} meta={<span className="u-muted">{s.status === 'invited' ? 'Invited' : s.onShift ? 'On shift' : ''}</span>} />)}</List>}
-          </Card>
+          </Card>}
         </div>
       </div>
       <ConfirmDialog open={opening} onClose={() => setOpening(false)} icon={Rocket} danger={false} title={`Make ${store.name} active?`} confirm="Make active" cancel="Not yet" text="Shoppers nearby can see it and place orders right away." onConfirm={() => { void change(store, 'open').then((ok) => ok && toast({ title: `${store.name} is active` })); }} />

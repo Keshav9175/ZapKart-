@@ -75,6 +75,9 @@
 .adm-title { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .adm-title .mn-badge { letter-spacing: 0; }
 .adm-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px -4px; color: var(--fg-secondary); font-size: var(--fs-sm); line-height: 1.25rem; text-decoration: none; }
+/* Easier to tap: 40px tall without moving anything */
+.adm-back, .adm-list .mn-th-sort { position: relative; }
+.adm-back::after, .adm-list .mn-th-sort::after { content: ""; position: absolute; inset: -10px 0; }
 .adm-back:hover { color: var(--fg); }
 .adm-back svg { width: 16px; height: 16px; }
 .adm-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -218,6 +221,9 @@
 .adm-order-card { cursor: pointer; }
 .adm-order-card:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .adm-order-card > strong { display: block; }
+/* "Replacement" goes under the number when the card is too narrow for both */
+.adm-order-card > strong .u-row > .u-row { flex-wrap: wrap; row-gap: 4px; }
+.adm-order-card > strong .u-row > :last-child:not(:first-child) { flex: none; }
 .adm-order-items { color: var(--fg-secondary); }
 .adm-col-empty { margin: 0; padding: 16px 8px; text-align: center; color: var(--fg-tertiary); }
 .adm-steps { display: flex; list-style: none; margin: 0; padding: 16px; }
@@ -441,6 +447,10 @@
   .adm-list--rows .adm-product-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .adm-list--rows .adm-product-text span { flex: none; font-size: var(--fs-xs); white-space: nowrap; }
 }
+@media (min-width: 641px) and (max-width: 1100px) {
+  /* Tablets: long names and discounts wrap instead of being cut off */
+  .adm-list--rows .mn-table tr:not(.is-message) > td.adm-read:not(.adm-wrap), .adm-list--rows .adm-product-text strong { white-space: normal; }
+}
 @media (max-width: 640px) {
   .adm-list--rows .mn-table { table-layout: fixed; }
   .adm-list--rows.is-wide .mn-table { min-width: 760px; }
@@ -451,8 +461,17 @@
   .adm-list--rows .mn-table td { overflow: hidden; text-overflow: ellipsis; }
   .adm-list--rows .mn-table td:has(.mn-dropdown) { overflow: visible; }
   .adm-list--rows .mn-table :is(th, td):has(> .mn-checkbox) { display: none; }
-  .adm-list--rows .adm-product-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .adm-list--rows .adm-product-text span { font-size: var(--fs-xs); line-height: 1rem; }
+  /* Names, emails and discounts take a second line instead of being cut off */
+  .adm-list--rows .mn-table tr:not(.is-message) > td:not(.adm-wrap) { white-space: normal; }
+  .adm-list--rows .mn-table :is(.adm-key, .adm-col-num) > * { white-space: nowrap; }
+  .adm-list--rows :is(.adm-product-text strong, .adm-product-text span, .mn-person-name, .mn-person-meta) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+  .adm-list--rows:not(.is-wide) .mn-table :is(th:first-child, th:has(> .mn-checkbox) + th):not(.adm-col-first, .adm-col-num, .adm-col-store) { width: 54% !important; }
+  .adm-list--rows:not(.is-wide) .mn-table :is(th:first-child, th:has(> .mn-checkbox) + th).adm-col-code { width: 38% !important; }
+  .adm-list--rows .mn-table th.adm-col-store { width: 28% !important; }
+  .adm-list--rows .mn-table th.adm-col-tag { width: 96px !important; }
+  /* Stock rows carry an Update button, so the name gets the photo's room */
+  .adm-list--rows .mn-table:has(th.adm-col-act) .adm-product .mn-product-image { display: none; }
 }
 @media (max-width: 800px) {
   .adm-settings, .adm-settings.is-wide { grid-template-columns: minmax(0, 1fr); gap: 12px; }

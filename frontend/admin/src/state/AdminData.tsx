@@ -2,18 +2,18 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { categories as initialCategories } from '@/data/shop';
 import { type Category } from '@/zapkart';
 import { defaultRoles, type Role } from '@admin/access/permissions';
-import { initialCustomers, initialStaff, riders } from '@admin/data/people';
-import { initialActivity, initialProducts, initialSettings } from '@admin/data/seed';
+import { riders } from '@admin/data/people';
+import { initialProducts, initialSettings } from '@admin/data/seed';
 import { ApiError } from '@/api/client';
 import { getOrder, moveOrder, toOrder, type ApiAdminOrder, type OrderMove } from '@admin/api/orders';
 import * as support from '@admin/api/support';
 import type { ApiPayout } from '@admin/api/payouts';
-import type { Activity, ActivityArea, CatalogProduct, Customer, Fix, Inventory, Offer, Order, OrderLine, Partner, PlatformSettings, ProblemType, Staff, StockRecord, StoreRecord, SubCategory, Ticket, TicketMessage } from '@admin/data/types';
+import type { CatalogProduct, Customer, Fix, Inventory, Offer, Order, OrderLine, Partner, PlatformSettings, ProblemType, Staff, StockRecord, StoreRecord, SubCategory, Ticket, TicketMessage } from '@admin/data/types';
 import { nextStatus } from '@admin/data/rules';
 import { AdminDataCtx, NowCtx } from './contexts';
 
 /**
- * The data every screen shares. Stores, stock, products, settings, orders, offers, support tickets,
+ * The data every screen shares. Stores, shoppers, the team, stock, products, settings, orders, offers, support tickets,
  * refunds and payouts come from the API (the gates in App.tsx load them).
  */
 export interface AdminDataValue {
@@ -29,7 +29,6 @@ export interface AdminDataValue {
   categories: Category[];
   subCategories: SubCategory[];
   customers: Customer[];
-  activity: Activity[];
   tickets: Ticket[];
   settings: PlatformSettings;
   offers: Offer[];
@@ -97,12 +96,12 @@ export interface AdminDataValue {
   putSubCategory: (sub: SubCategory, beforeName?: string) => void;
   removeSubCategory: (id: string) => void;
 
-  saveStaff: (person: Staff, by: string) => void;
-  saveRole: (role: Role, by: string) => void;
-  deleteRole: (id: string, by: string) => void;
-  setBlocked: (customerId: string, blocked: boolean, by: string) => void;
-  saveSettings: (settings: PlatformSettings, by: string) => void;
-  /** Settings the API sent: replaces the sample values without writing to the sample activity log. */
+  /** Shoppers from the API; one that was blocked or unblocked comes back through putCustomer. */
+  replaceCustomers: (customers: Customer[]) => void;
+  putCustomer: (customer: Customer) => void;
+  /** The team from the API. Empty for people who may not see it. */
+  replaceTeam: (staff: Staff[], roles: Role[]) => void;
+  /** Settings the API sent: replaces the sample values. */
   replaceSettings: (change: Partial<PlatformSettings>) => void;
 }
 
@@ -139,7 +138,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   // which the database seed uses too (npm run db:seed).
   const [partners, setPartners] = useState<Partner[]>([]);
   const [stores, setStores] = useState<StoreRecord[]>([]);
-  const [staff, setStaff] = useState(initialStaff);
+  const [staff, setStaff] = useState<Staff[]>([]);
   const [roles, setRoles] = useState(defaultRoles);
   const [orders, setOrders] = useState<Order[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -148,20 +147,19 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const [plainCategories, setCategories] = useState<Category[]>(initialCategories);
   const [subCategories, setSubCategories] = useState(seedSubCategories);
   const categories = useMemo(() => plainCategories.map((c) => ({ ...c, subcategories: subCategories.filter((s) => s.categoryIds.includes(c.id)).map((s) => s.name) })), [plainCategories, subCategories]);
-  const [customers, setCustomers] = useState(initialCustomers);
-  const replaceOrders = useCallback((list: Order[], shoppers: Customer[]) => {
-    setOrders(list);
-    // Real shoppers join the list (matched by id), so names show on the board and the Shoppers page
-    setCustomers((now) => [...shoppers.map((c) => ({ ...c, blocked: now.find((x) => x.id === c.id)?.blocked })), ...now.filter((x) => !shoppers.some((c) => c.id === x.id))]);
-  }, []);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  // People the list doesn't have yet (or who may not see the list): their names come with their orders and tickets
+  const addKnown = useCallback((known: Customer[]) => setCustomers((now) => {
+    const listed = now.filter((x) => x.totals || !known.some((c) => c.id === x.id));
+    return [...listed, ...known.filter((c) => !listed.some((x) => x.id === c.id))];
+  }), []);
+  const replaceCustomers = useCallback((list: Customer[]) => setCustomers((now) => [...list, ...now.filter((x) => !x.totals && !list.some((c) => c.id === x.id))]), []);
+  const putCustomer = useCallback((customer: Customer) => setCustomers((list) => upsert(list, customer)), []);
+  const replaceTeam = useCallback((people: Staff[], theirRoles: Role[]) => { setStaff(people); setRoles(theirRoles); }, []);
+  const replaceOrders = useCallback((list: Order[], shoppers: Customer[]) => { setOrders(list); addKnown(shoppers); }, [addKnown]);
   const putOrder = useCallback((order: Order) => setOrders((list) => (list.some((o) => o.id === order.id) ? list.map((o) => (o.id === order.id ? order : o)) : [order, ...list])), []);
-  const replaceTickets = useCallback((list: Ticket[], shoppers: Customer[]) => {
-    setTickets(list);
-    // Shoppers who only wrote to us (no order in the list) join too, so their names show
-    setCustomers((now) => [...now, ...shoppers.filter((c) => !now.some((x) => x.id === c.id))]);
-  }, []);
+  const replaceTickets = useCallback((list: Ticket[], shoppers: Customer[]) => { setTickets(list); addKnown(shoppers); }, [addKnown]);
   const putTicket = useCallback((ticket: Ticket) => setTickets((list) => upsert(list, ticket)), []);
-  const [activity, setActivity] = useState(initialActivity);
   const [settings, setSettings] = useState(initialSettings);
   // Kept the same between renders, so code that loads settings when it changes runs only once
   const replaceSettings = useCallback((change: Partial<PlatformSettings>) => setSettings((s) => ({ ...s, ...change })), []);
@@ -205,7 +203,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     setPayoutDetails((all) => ({ ...all, [p.id]: p }));
     setPayouts((list) => list.map((x) => (x.id === p.id ? p : x)));
   }, []);
-  const seq = useRef(0);
 
   // Time moves on while the page is open, so waiting orders really get older.
   useEffect(() => {
@@ -214,12 +211,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       setNow(clock.current);
     }, 15_000);
     return () => window.clearInterval(id);
-  }, []);
-
-  const log = useCallback((who: string, text: string, area: ActivityArea, storeId?: string) => {
-    seq.current += 1;
-    const id = `new-${seq.current}`;
-    setActivity((list) => [{ id, who, text, area, storeId, at: clock.current }, ...list]);
   }, []);
 
   const value = useMemo<AdminDataValue>(() => {
@@ -268,7 +259,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     };
 
     return {
-      partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, payoutDetails, findOrder,
+      partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, settings, tickets, offers, payouts, payoutDetails, findOrder,
       replaceOrders, putOrder, replaceTickets, putTicket, replacePayouts, putPayout,
 
       advanceOrder: async (id) => {
@@ -321,38 +312,12 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       // The server writes the activity log for offers
       replaceOffers, putOffer, removeOffer,
 
-      saveStaff: (person, by) => {
-        const before = staff.find((s) => s.id === person.id);
-        setStaff((list) => upsert(list, person));
-        const role = roles.find((r) => r.id === person.roleId)?.name ?? 'staff';
-        const text = !before ? `Invited ${person.name} as ${role}`
-          : before.status !== person.status && person.status === 'off' ? `Turned off access for ${person.name}`
-          : before.status === 'off' && person.status === 'active' ? `Turned on access for ${person.name}`
-          : `Updated ${person.name}: ${role}`;
-        log(by, text, 'staff', person.storeIds[0]);
-      },
-      saveRole: (role, by) => {
-        const isNew = !roles.some((r) => r.id === role.id);
-        setRoles((list) => (isNew ? [...list, role] : upsert(list, role)));
-        log(by, `${isNew ? 'Created' : 'Updated'} the role ${role.name}`, 'staff');
-      },
-      deleteRole: (id, by) => {
-        log(by, `Deleted the role ${roles.find((r) => r.id === id)?.name ?? id}`, 'staff');
-        setRoles((list) => list.filter((r) => r.id !== id));
-      },
-      setBlocked: (id, blocked, by) => {
-        setCustomers((list) => list.map((c) => (c.id === id ? { ...c, blocked } : c)));
-        log(by, `${blocked ? 'Blocked' : 'Unblocked'} ${customers.find((c) => c.id === id)?.name ?? 'a shopper'}`, 'orders');
-      },
-      saveSettings: (next, by) => {
-        setSettings(next);
-        log(by, 'Changed platform settings', 'settings');
-      },
+      replaceCustomers, putCustomer, replaceTeam,
       replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
       replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory,
     };
-  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, payoutDetails, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
-    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory, replaceOrders, putOrder, replaceTickets, putTicket, replaceOffers, putOffer, removeOffer, replacePayouts, putPayout]);
+  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, settings, tickets, offers, payouts, payoutDetails, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
+    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory, replaceOrders, putOrder, replaceTickets, putTicket, replaceOffers, putOffer, removeOffer, replacePayouts, putPayout, replaceCustomers, putCustomer, replaceTeam]);
 
   return <AdminDataCtx.Provider value={value}><NowCtx.Provider value={now}>{children}</NowCtx.Provider></AdminDataCtx.Provider>;
 }

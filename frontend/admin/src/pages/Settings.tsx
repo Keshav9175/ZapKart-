@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { Bell, Clock3, Headset, IndianRupee, KeyRound, ShieldCheck, UserRound } from 'lucide-react';
 import { ConfirmDialog } from '@admin/components/Dialogs';
@@ -63,6 +63,12 @@ export function Settings() {
   const kept = { ...settings, ...edit }, mine = { ...user, ...me };
   const { dialog } = useUnsavedPage(accessChanged(roles, access) || pass.now !== '' || pass.next !== '' || (Object.keys(edit) as (keyof PlatformSettings)[]).some((k) => kept[k] !== settings[k]) || (Object.keys(me) as (keyof Me)[]).some((k) => mine[k] !== user[k]), /^\/settings(\/[^/]*)?$/);
 
+  // On phones the menu is one row that scrolls: keep the open section in view
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = menu.current, item = row?.querySelector<HTMLElement>('.is-active');
+    if (row && item) row.scrollLeft += item.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - item.clientWidth) / 2;
+  }, [section]);
   const current = all.find((s) => s.id === section);
   if (!current) return <Navigate to="/settings/profile" replace />;
 
@@ -181,7 +187,7 @@ export function Settings() {
   return (
     <Screen title="Settings" needs={current.needs}>
       <div className={cx('adm-settings', current.id === 'roles' && 'is-wide')}>
-        <nav className="adm-settings-menu" aria-label="Settings">
+        <nav ref={menu} className="adm-settings-menu" aria-label="Settings">
           {groups.map((g) => {
             const mine = g.sections.filter((s) => !s.needs || can(s.needs));
             return mine.length > 0 && (

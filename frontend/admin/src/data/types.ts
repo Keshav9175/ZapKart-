@@ -272,9 +272,11 @@ export interface Customer {
   email: string;
   address: string;
   area: string;
+  /** "Dec 2026" */
   joined: string;
-  pastOrders: number;
-  pastSpend: number;
+  /** Set for people from the shopper list. Missing for someone only known from an order or a ticket. */
+  joinedAt?: number;
+  totals?: { orders: number; spent: number };
   blocked?: boolean;
 }
 

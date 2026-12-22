@@ -8,7 +8,7 @@ export function CategoryPage() {
   if (!category) {
     return (
       <div className="mn-container py-16">
-        <EmptyState art={<Art name="no-results" />} title="We can’t find this category" text="It may have been removed." actions={<ButtonLink as={Link} to="/" variant="primary" size="lg">Back to home</ButtonLink>} />
+        <EmptyState art={<Art name="no-results" />} page title="We can’t find this category" text="It may have been removed." actions={<ButtonLink as={Link} to="/" variant="primary" size="lg">Back to home</ButtonLink>} />
       </div>
     );
   }

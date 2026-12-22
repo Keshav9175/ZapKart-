@@ -83,7 +83,7 @@ export function StoreCard({ store, menu }: { store: StoreRecord; menu?: ReactNod
         <StoreStatusTag store={store} />
         {menu}
       </div>
-      <MetaRow items={[...(can('partners.view') ? [{ icon: BriefcaseBusiness, label: partners.find((p) => p.id === store.partnerId)?.name ?? 'No owner' }] : []), { icon: MapPin, label: store.pincodes.join(', ') || 'No PIN codes yet' }, { icon: Clock3, label: `${clockTime(store.opensAt)} to ${clockTime(store.closesAt)}` }, { icon: UserRound, label: manager?.name ?? 'No manager yet' }]} />
+      <MetaRow items={[...(can('partners.view') ? [{ icon: BriefcaseBusiness, label: partners.find((p) => p.id === store.partnerId)?.name ?? 'No owner' }] : []), { icon: MapPin, label: store.pincodes.join(', ') || 'No PIN codes yet' }, { icon: Clock3, label: `${clockTime(store.opensAt)} to ${clockTime(store.closesAt)}` }, ...(can('staff.view') ? [{ icon: UserRound, label: manager?.name ?? 'No manager yet' }] : [])]} />
       {setup ? (
         <p className="adm-store-note">Add stock and a team, then make it active.</p>
       ) : (

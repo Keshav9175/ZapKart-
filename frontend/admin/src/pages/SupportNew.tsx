@@ -29,6 +29,8 @@ export default function SupportNew() {
   const check = (e: Record<string, string | false>) => { const bad = Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as Record<string, string>; setErrors(bad); return Object.keys(bad).length ? 'Check the fields marked in red.' : null; };
 
   const customer = customers.find((c) => c.id === d.customerId);
+  // The shopper list if this person may see it, else everyone they know from orders and tickets
+  const listed = customers.filter((c) => c.totals), people = listed.length ? listed : customers;
   const theirs = orders.filter((o) => o.customerId === d.customerId && !o.replaces).sort((a, b) => b.placedAt - a.placedAt).slice(0, 5);
   const order = orders.find((o) => o.id === d.orderId);
   const asksItems = !!order && !!d.problem && !!problemInfo[d.problem].items;
@@ -55,7 +57,7 @@ export default function SupportNew() {
           {
             title: 'Shopper', validate: () => check({ customer: !customer && 'Choose a shopper.', order: !!customer && !d.orderId && 'Choose an order, or “Not about an order”.' }), content: (
               <div className="adm-stack">
-                <Field label="Shopper" required error={errors.customer}><Select searchable value={d.customerId} placeholder="Search by name or phone" onChange={(customerId) => set({ customerId, orderId: '', lines: [] })} options={customers.map((c) => ({ value: c.id, label: `${c.name}, ${c.phone}` }))} /></Field>
+                <Field label="Shopper" required error={errors.customer}><Select searchable value={d.customerId} placeholder="Search by name or phone" onChange={(customerId) => set({ customerId, orderId: '', lines: [] })} options={people.map((c) => ({ value: c.id, label: c.phone ? `${c.name}, ${c.phone}` : c.name }))} /></Field>
                 {customer && <Field label="Which order?" group required error={errors.order}>
                   <div className="adm-choices">
                     {theirs.map((o) => <ChoiceCard key={o.id} name="order" value={o.id} checked={d.orderId === o.id} onChange={() => set({ orderId: o.id, lines: [] })} title={o.id} description={`${ago(o.placedAt, now)} · ${rupees(orderTotal(o, products, settings).total)} · ${statusInfo[o.status].label}`} />)}

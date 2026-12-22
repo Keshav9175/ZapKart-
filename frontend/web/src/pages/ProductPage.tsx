@@ -28,7 +28,7 @@ export function ProductPage() {
   if (!product) {
     return (
       <div className="mn-container py-16">
-        <EmptyState art={<Art name="no-results" />} title="We can’t find this product" text="It may have been removed. Try searching for it." actions={<ButtonLink as={Link} to="/" variant="primary" size="lg">Back to home</ButtonLink>} />
+        <EmptyState art={<Art name="no-results" />} page title="We can’t find this product" text="It may have been removed. Try searching for it." actions={<ButtonLink as={Link} to="/" variant="primary" size="lg">Back to home</ButtonLink>} />
       </div>
     );
   }

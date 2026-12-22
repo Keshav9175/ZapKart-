@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router';
 import { Art, Button, EmptyState, PageLoader, ZapKartProvider } from '@/zapkart';
 import { AppFrame } from '@admin/components/AppFrame';
@@ -23,16 +23,16 @@ import { RoleEdit } from '@admin/pages/Roles';
 import { Settings } from '@admin/pages/Settings';
 import Stores, { StoreDetail } from '@admin/pages/Stores';
 import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
-import { getPublicSettings, getSettings, getSupportSettings, useFailure } from '@admin/api/access';
+import { getPublicSettings, getSettings, getSupportSettings, listRoles, listStaff, useFailure } from '@admin/api/access';
 import { getAdminCatalog } from '@admin/api/catalog';
 import { listPayouts } from '@admin/api/payouts';
 import { listPartners, listStock, listStores, toInventory } from '@admin/api/stores';
 import { listOrders, shoppersOf, toOrder } from '@admin/api/orders';
+import { listCustomers } from '@admin/api/customers';
 import { listOffers } from '@admin/api/offers';
 import { listTickets, ticketShoppers, toTicket } from '@admin/api/support';
 import { AuthProvider, SessionProvider, toRole, toStaff, useAuth, useSession } from '@admin/state/Session';
 
-const Components = lazy(() => import('@admin/pages/Components'));
 
 /** No answer from the API while checking the login. */
 function CantReach({ onRetry }: { onRetry: () => void }) {
@@ -72,7 +72,7 @@ function SettingsSync() {
  * empty list for a moment.
  */
 function StoresGate({ children }: { children: ReactNode }) {
-  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, replacePayouts, products: shown } = useAdmin();
+  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, replacePayouts, replaceCustomers, replaceTeam, products: shown } = useAdmin();
   const { can } = useSession();
   const failed = useFailure();
   const owners = can('partners.view');
@@ -82,17 +82,22 @@ function StoresGate({ children }: { children: ReactNode }) {
   const offers = can('offers.view');
   const tickets = can('tickets.view');
   const payouts = can('payouts.view');
+  const shoppers = can('customers.view');
+  const team = can('staff.view');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [stores, partners, rows, catalog, list, offerList, ticketList, payoutList] = await Promise.all([
+      const [stores, partners, rows, catalog, list, offerList, ticketList, payoutList, people, staff, roles] = await Promise.all([
         listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : [], offers ? listOffers() : [], tickets ? listTickets() : [], payouts ? listPayouts() : [],
+        shoppers ? listCustomers() : [], team ? listStaff() : [], team ? listRoles() : [],
       ]);
       replaceStores(stores);
       replacePartners(partners);
       replaceInventory(toInventory(rows, stores));
       if (catalog) replaceCatalog(catalog); // without products.view, the website's live products stay
+      replaceCustomers(people);
+      replaceTeam(staff, roles);
       replaceOrders(list.map((o) => toOrder(o, catalog?.products ?? shown)), shoppersOf(list));
       replaceOffers(offerList);
       replaceTickets(ticketList.map((t) => toTicket(t, catalog?.products ?? shown)), ticketShoppers(ticketList));
@@ -103,7 +108,7 @@ function StoresGate({ children }: { children: ReactNode }) {
     }
     // shown: only read when this person can't see the whole catalogue, so it doesn't need to reload the page
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owners, stock, products, orders, offers, tickets, payouts, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, replacePayouts]);
+  }, [owners, stock, products, orders, offers, tickets, payouts, shoppers, team, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, replacePayouts, replaceCustomers, replaceTeam]);
   useEffect(() => { void load(); }, [load]);
   if (state === 'loading') return <PageLoader scope="page" label="Loading stores and products" />;
   if (state === 'error') {
@@ -215,7 +220,7 @@ function Pages() {
   );
 }
 
-const router = createBrowserRouter([{ errorElement: <AppCrash />, children: [{ path: '/components', element: <Components /> }, { path: '*', element: <Pages /> }] }]);
+const router = createBrowserRouter([{ errorElement: <AppCrash />, children: [{ path: '*', element: <Pages /> }] }]);
 
 export default function App() {
   return (

@@ -83,14 +83,14 @@ export function CheckoutPage() {
   if (empty) {
     return (
       <div className="mn-container py-16">
-        <EmptyState art={<Art name="empty-cart" />} title="Your cart is empty" actions={<Button variant="primary" size="lg" onClick={() => navigate('/')}>Start shopping</Button>} />
+        <EmptyState art={<Art name="empty-cart" />} page title="Your cart is empty" actions={<Button variant="primary" size="lg" onClick={() => navigate('/')}>Start shopping</Button>} />
       </div>
     );
   }
   if (!account) {
     return (
       <div className="mn-container py-16">
-        <EmptyState art={<Art name="no-access" />} title="Log in to check out" text="Your cart is saved." actions={<Button variant="primary" size="lg" onClick={() => logInFor('/checkout')}>Log in</Button>} />
+        <EmptyState art={<Art name="no-access" />} page title="Log in to check out" text="Your cart is saved." actions={<Button variant="primary" size="lg" onClick={() => logInFor('/checkout')}>Log in</Button>} />
       </div>
     );
   }
