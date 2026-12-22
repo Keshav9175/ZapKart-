@@ -41,8 +41,8 @@ const firstPack = (id: string) => pick(id)[0]?.packs[0];
 
 /* --------------------------------------------------------------- Home page */
 
-export const heroSlides = ({ etaMinutes, open, opensAt }: Pick<StoreBranch, 'etaMinutes' | 'open' | 'opensAt'>): HeroSlide[] => [
-  { id: 'groceries', title: open ? `Groceries at your door in ${etaMinutes} minutes` : `Fill your cart now, order from ${opensAt}`, text: 'Fruit, vegetables, milk and daily basics from the ZapKart store near you.', cta: 'Shop fresh produce', to: '/category/produce', tint: 'mint', image: 'images/banners/hero-grocery.webp' },
+export const heroSlides = ({ etaMinutes, open, paused, opensAt }: Pick<StoreBranch, 'etaMinutes' | 'open' | 'paused' | 'opensAt'>): HeroSlide[] => [
+  { id: 'groceries', title: open ? `Groceries at your door in ${etaMinutes} minutes` : paused ? 'Fill your cart now, order a little later' : `Fill your cart now, order from ${opensAt}`, text: 'Fruit, vegetables, milk and daily basics from the ZapKart store near you.', cta: 'Shop fresh produce', to: '/category/produce', tint: 'mint', image: 'images/banners/hero-grocery.webp' },
   { id: 'breakfast', title: 'Breakfast before your first meeting', text: 'Milk, eggs, bread and fruit. Order when you wake up and eat ten minutes later.', cta: 'Shop dairy and eggs', to: '/category/dairy', tint: 'butter', image: 'images/banners/hero-breakfast.webp' },
   { id: 'snacks', title: 'Match tonight? Snacks are covered', text: `Chips, bhujia and cold lime soda${firstPack('soda') ? `, starting at ${rupees(firstPack('soda')!.price)}` : ''}.`, cta: 'Shop snacks', to: '/category/snacks', tint: 'peach', cutouts: [photo('bhujia'), photo('chips'), photo('soda')] },
 ];

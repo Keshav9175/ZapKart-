@@ -135,6 +135,7 @@ export class StockService {
         id: s.slug, name: `ZapKart ${s.name}`, etaMinutes: s.eta_minutes, opensAt, closesAt,
         pincodes: pins.filter((p) => Number(p.store_id) === Number(s.id)).map((p) => p.pincode),
         open: s.status === 'open' && now >= opensAt && now < closesAt,
+        paused: s.status === 'paused',
         unavailable: live.filter((p) => !has.has(Number(p.id))).map((p) => p.slug),
       };
     });

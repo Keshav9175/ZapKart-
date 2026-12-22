@@ -9,6 +9,7 @@ import { useShop } from '@/state/shop-context';
 import {
   AddToCart, Art, Breadcrumb, Button, ButtonLink, defaultPack, DescriptionList, EmptyState, isSoldOut, PackSizeSelector, Price, ProductGallery, ProductRow,
   RatingLine, Skeleton, StickyBuyBar, unitPrice, VegMark, type Product,
+  closedTitle,
 } from '@/zapkart';
 
 /** Stock at or below this number shows "Only n left". */
@@ -81,7 +82,7 @@ function ProductView({ product: base }: { product: Product }) {
 
           <p className={`mn-pdp-eta${gone || !store.open ? ' is-off' : ''}`}>
             <Zap aria-hidden />
-            <span>{gone ? `Not available in ${location.label} today` : store.open ? <><strong>{store.etaMinutes} min</strong> to {location.label}</> : `${store.name} opens at ${store.opensAt}`}</span>
+            <span>{gone ? `Not available in ${location.label} today` : store.open ? <><strong>{store.etaMinutes} min</strong> to {location.label}</> : store.paused ? closedTitle(store) : `${store.name} opens at ${store.opensAt}`}</span>
             <button type="button" onClick={openLocation}>Change</button>
           </p>
 

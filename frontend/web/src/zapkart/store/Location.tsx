@@ -17,6 +17,7 @@ import { plural } from './format';
 import { hasMap } from '@/maps/google-maps';
 import { PinMap } from './PinMap';
 import { DeliveryTime } from './Product';
+import { closedTitle, whenOpen } from './store-hours';
 import type { AddressDetails, DeliveryLocation, MapPoint, Product, StoreBranch } from './types';
 
 const ICONS = { Home, Work: Briefcase, Other: MapPin };
@@ -47,7 +48,7 @@ export function PlaceOption({ place, store, current, onPick }: PlaceOptionProps)
       </span>
       {!store ? <span className="mn-place-none">Not in our area yet</span>
         : store.open ? <DeliveryTime minutes={store.etaMinutes} />
-        : <span className="mn-eta is-closed">Opens {store.opensAt}</span>}
+        : <span className="mn-eta is-closed">{store.paused ? whenOpen(store) : `Opens ${store.opensAt}`}</span>}
     </button>
   );
 }
@@ -449,7 +450,7 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
           <ul className="mn-picker-missing">
             {step.products.map((p) => <li key={p.id}>{p.name}</li>)}
           </ul>
-          {!step.store.open && <Alert tone="warning" title="This store is closed right now" text={`You can order from ${step.store.opensAt}.`} />}
+          {!step.store.open && <Alert tone="warning" title={closedTitle(step.store)} text={step.store.paused ? 'You can save the address now and order a little later.' : `You can order from ${step.store.opensAt}.`} />}
         </div>
       )}
     </Modal>

@@ -162,6 +162,22 @@ function TicketsSync() {
   return null;
 }
 
+/** A store can become inactive or active by itself (too many orders waiting), or by a colleague: asked for again every 30 seconds. */
+function StoresSync() {
+  const { replaceStores } = useAdmin();
+  useEffect(() => {
+    let live = true;
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return;
+      listStores().then((list) => { if (live) replaceStores(list); }).catch(() => undefined);
+    };
+    const id = window.setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { live = false; window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [replaceStores]);
+  return null;
+}
+
 /** One app for everyone. Who is logged in (from the API) decides what it shows. */
 function Pages() {
   const { status, me, check } = useAuth();
@@ -177,6 +193,7 @@ function Pages() {
       <StoresGate>
       <OrdersSync />
       <TicketsSync />
+      <StoresSync />
       <Routes>
         <Route element={<AppFrame />}>
           <Route index element={<Home />} />

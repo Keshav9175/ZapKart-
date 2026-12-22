@@ -12,6 +12,7 @@ import { Button } from '../primitives/Button';
 import { Text } from '../primitives/Text';
 import { plural, rupees } from './format';
 import { AddToCart, ProductImage } from './Product';
+import { closedText, closedTitle, whenOpen } from './store-hours';
 import type { Bill, CartLine, StoreBranch, Tint } from './types';
 
 /* --------------------------------------------------- FreeDeliveryProgress */
@@ -161,7 +162,7 @@ export function CartDrawer({
       footer={
         empty ? undefined : (
           <Button variant="primary" size="lg" disabled={!store.open || short > 0} onClick={onCheckout} className="mn-cart-checkout">
-            {!store.open ? `Opens at ${store.opensAt}` : short > 0 ? `Add ${rupees(short)} more to order` : `Go to checkout · ${rupees(bill.total)}`}
+            {!store.open ? whenOpen(store) : short > 0 ? `Add ${rupees(short)} more to order` : `Go to checkout · ${rupees(bill.total)}`}
           </Button>
         )
       }
@@ -175,7 +176,7 @@ export function CartDrawer({
         />
       ) : (
         <>
-          {!store.open && <Alert tone="warning" title={`${store.name} is closed`} text={`Your cart is saved. You can order from ${store.opensAt}.`} />}
+          {!store.open && <Alert tone="warning" title={closedTitle(store)} text={closedText(store)} />}
           <FreeDeliveryProgress itemTotal={bill.itemTotal} goal={freeDeliveryFrom} />
           <ul className="mn-cart-items">{children}</ul>
           {suggestions.length > 0 && (

@@ -186,6 +186,7 @@ export const publicStoreSchema = z.object({
   pincodes: z.array(z.string()),
   etaMinutes: z.number(),
   open: z.boolean().meta({ description: 'Taking orders right now: active, and inside its hours (India time).' }),
+  paused: z.boolean().meta({ description: 'Stopped for now, by the team or by too many waiting orders. Nobody knows when it opens again.' }),
   opensAt: z.string().meta({ example: '06:00' }),
   closesAt: z.string().meta({ example: '23:30' }),
   unavailable: z.array(z.string()).meta({ description: 'Product slugs with no pack on sale at this store.' }),

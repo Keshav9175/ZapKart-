@@ -69,6 +69,8 @@ export interface ApiStore {
   pincodes: string[];
   etaMinutes: number;
   open: boolean;
+  /** Stopped for now by the team or by too many waiting orders. */
+  paused: boolean;
   opensAt: string;
   closesAt: string;
   unavailable: string[];

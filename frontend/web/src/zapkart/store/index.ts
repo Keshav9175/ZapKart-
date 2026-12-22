@@ -3,6 +3,7 @@ import './motion.css';
 
 export * from './types';
 export * from './format';
+export * from './store-hours';
 export * from './Product';
 export * from './Section';
 export * from './Header';

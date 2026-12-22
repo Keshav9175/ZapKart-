@@ -12,8 +12,8 @@ export const settingsSchema = z.object({
   packWithin: z.number().int().min(1).max(240).nullable().meta({ description: 'Minutes. Packed later = late.', example: 3 }),
   deliverWithin: z.number().int().min(1).max(240).nullable().meta({ description: 'Minutes.', example: 15 }),
   cashOnDelivery: z.boolean(),
-  autoPause: z.boolean().meta({ description: 'Pause a store by itself when it falls behind.' }),
-  alerts: z.object({ late: z.boolean(), stock: z.boolean(), refund: z.boolean(), dailyEmail: z.boolean() }),
+  autoPause: z.boolean().meta({ description: 'Make a store inactive when more than 25 orders are waiting there, and active again at 15. Checked every minute.' }),
+  alerts: z.object({ late: z.boolean(), stock: z.boolean(), refund: z.boolean(), dailyEmail: z.boolean() }).meta({ description: 'Alert emails, checked every minute, each thing told once. late: store managers. stock: stock keepers. refund: support, and whoever may approve large refunds. dailyEmail: yesterday\'s numbers to managers and owners at 7 am India time. Nobody in that role: the owner or super admin gets it.' }),
   replyTargets: z.object({
     moving: z.number().int().min(1).max(10_000).meta({ description: 'Minutes to answer about an order on its way.' }),
     delivered: z.number().int().min(1).max(10_000),
