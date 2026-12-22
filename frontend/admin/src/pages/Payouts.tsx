@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BanknoteArrowUp, Download, Pause, Play, Diff } from 'lucide-react';
 import { Alert, Badge, Button, Card, cx, DescriptionList, rupees, Table, Tabs } from '@/zapkart';
@@ -12,7 +12,10 @@ import { ago, dayOf } from '@admin/data/clock';
 import { money, weekText, type Payout, type PayoutStatus } from '@admin/data/payouts';
 import { maskAccount } from '@admin/data/storeForm';
 import { useAdmin, useNow } from '@admin/state/AdminData';
-import { usePayouts } from '@admin/state/payouts';
+import { usePayout, usePayouts, useReloadPayouts } from '@admin/state/payouts';
+import { ApiError } from '@/api/client';
+import { getPayout } from '@admin/api/payouts';
+import { useFailure } from '@admin/api/access';
 import { useSession } from '@admin/state/Session';
 
 type Tab = 'pay' | 'week' | 'hold' | 'paid';
@@ -23,6 +26,9 @@ const unique = <T,>(list: T[]) => [...new Set(list)];
 
 export default function Payouts() {
   const all = usePayouts();
+  const reload = useReloadPayouts();
+  // Fresh numbers each time the page opens: orders delivered since then count
+  useEffect(() => { reload(); }, [reload]);
   const { stores } = useAdmin();
   const now = useNow();
   const go = useNavigate();
@@ -40,7 +46,7 @@ export default function Payouts() {
   const totals: Record<Tab, string> = { pay: 'Total to pay', week: 'So far', hold: 'On hold', paid: 'Total paid' };
   return (
     <Screen title={owner ? 'My payouts' : 'Payouts'} needs="payouts.view">
-      <div className="adm-tabs-row"><Tabs aria-label="Payouts" value={tab} onChange={(v) => setTab(v as Tab)} items={tabs.map(([value, label]) => ({ value, label, count: all.filter((p) => tabOf[p.status] === value).length }))} /><Button icon={Download} onClick={() => download('Payout list is ready')}>Download</Button></div>
+      <div className="adm-tabs-row"><Tabs aria-label="Payouts" value={tab} onChange={(v) => setTab(v as Tab)} items={tabs.map(([value, label]) => ({ value, label, count: all.filter((p) => tabOf[p.status] === value).length }))} /><Button icon={Download} onClick={() => download(rows)}>Download</Button></div>
       <ResourceTable
         view={tab} uses={[stores, now]} wide={false} label="Payouts" noun="payouts" rows={rows} rowKey={(p) => p.id} onRowClick={(p) => go(`/payouts/${p.id}`)} empty={empties[tab]}
         filters={[
@@ -71,12 +77,23 @@ export default function Payouts() {
 export function PayoutDetail() {
   const { id } = useParams();
   const all = usePayouts();
+  const shown = usePayout(id);
+  const { putPayout } = useAdmin();
+  const failed = useFailure();
+  const [missing, setMissing] = useState(false);
+  // Its orders, refunds and history come with the payout itself
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    getPayout(id).then((p) => { if (live) putPayout(p); }, (e: unknown) => { if (live && e instanceof ApiError && e.status === 404) setMissing(true); else failed(e); });
+    return () => { live = false; };
+  }, [id, putPayout, failed]);
   const { stores } = useAdmin();
   const { can } = useSession();
   const now = useNow();
   const { dialogs, ask, can: may, ready, statement, owner } = usePayoutActions();
   const [list, setList] = useState('orders');
-  const p = all.find((x) => x.id === id);
+  const p = missing ? undefined : shown;
   const title = owner ? 'My payouts' : 'Payouts';
   const back = { to: '/payouts', label: title };
   if (!p) return <Screen title="Payout not found" needs="payouts.view" back={back}><NotFound what="payout" back="/payouts" backLabel="See all payouts" /></Screen>;
@@ -144,7 +161,7 @@ export function PayoutDetail() {
               <Card as="section" title="Other weeks" titleAs="h2" flush>
                 <Table caption="Other payouts of this owner" wrap="flush" rows={others} rowKey="id" columns={[
                   { key: 'week', header: 'Week', strong: true, render: (x) => <Link to={`/payouts/${x.id}`}>{weekText(x.week)}</Link> },
-                  { key: 'amount', header: 'Amount', numeric: true, render: (x) => rupees(x.toPay) },
+                  { key: 'amount', header: 'Amount', numeric: true, render: (x) => money(x.amount) },
                   { key: 'status', header: 'Status', render: (x) => <PayoutStatusTag payout={x} /> },
                 ]} />
               </Card>

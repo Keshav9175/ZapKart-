@@ -2,6 +2,7 @@
  * What a coupon takes off, and why it can't be used. The same rules, in the same words, as the website's
  * cart (frontend/web/src/zapkart/store/offers.ts), so the cart and the server always agree. Money in paise.
  */
+import { rupees } from '../common/money.js';
 
 export interface CouponRule {
   kind: 'amount' | 'percent' | 'delivery';
@@ -42,7 +43,6 @@ export interface CouponContext {
 const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 const sum = (lines: CouponLine[]) => lines.reduce((n, l) => n + l.amount, 0);
-const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 
 /** Only the lines the coupon works on. */
 export const couponLines = <T extends CouponLine>(c: CouponRule, lines: T[]) => (c.categoryIds.length ? lines.filter((l) => c.categoryIds.includes(l.categoryId)) : lines);

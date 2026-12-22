@@ -4,6 +4,7 @@ import type { StaffPrincipal } from '../access/access.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MYSQL } from '../database/mysql.provider.js';
 import type { Settings, SettingsUpdate } from './settings.schemas.js';
+import { rupees } from '../common/money.js';
 
 /** camelCase name → column name. */
 const columns: Record<keyof Settings, string> = {
@@ -23,7 +24,6 @@ const columns: Record<keyof Settings, string> = {
 };
 
 const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value);
-const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 const minutes = (m: number) => (m >= 60 && m % 60 === 0 ? `${m / 60} ${m === 60 ? 'hour' : 'hours'}` : `${m} min`);
 
 /** Names the admin screens use, so the activity log reads like the screen. */

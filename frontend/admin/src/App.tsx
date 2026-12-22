@@ -25,6 +25,7 @@ import Stores, { StoreDetail } from '@admin/pages/Stores';
 import { AdminDataProvider, useAdmin } from '@admin/state/AdminData';
 import { getPublicSettings, getSettings, getSupportSettings, useFailure } from '@admin/api/access';
 import { getAdminCatalog } from '@admin/api/catalog';
+import { listPayouts } from '@admin/api/payouts';
 import { listPartners, listStock, listStores, toInventory } from '@admin/api/stores';
 import { listOrders, shoppersOf, toOrder } from '@admin/api/orders';
 import { listOffers } from '@admin/api/offers';
@@ -71,7 +72,7 @@ function SettingsSync() {
  * empty list for a moment.
  */
 function StoresGate({ children }: { children: ReactNode }) {
-  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, products: shown } = useAdmin();
+  const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, replacePayouts, products: shown } = useAdmin();
   const { can } = useSession();
   const failed = useFailure();
   const owners = can('partners.view');
@@ -80,12 +81,13 @@ function StoresGate({ children }: { children: ReactNode }) {
   const orders = can('orders.view');
   const offers = can('offers.view');
   const tickets = can('tickets.view');
+  const payouts = can('payouts.view');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [stores, partners, rows, catalog, list, offerList, ticketList] = await Promise.all([
-        listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : [], offers ? listOffers() : [], tickets ? listTickets() : [],
+      const [stores, partners, rows, catalog, list, offerList, ticketList, payoutList] = await Promise.all([
+        listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : [], offers ? listOffers() : [], tickets ? listTickets() : [], payouts ? listPayouts() : [],
       ]);
       replaceStores(stores);
       replacePartners(partners);
@@ -94,13 +96,14 @@ function StoresGate({ children }: { children: ReactNode }) {
       replaceOrders(list.map((o) => toOrder(o, catalog?.products ?? shown)), shoppersOf(list));
       replaceOffers(offerList);
       replaceTickets(ticketList.map((t) => toTicket(t, catalog?.products ?? shown)), ticketShoppers(ticketList));
+      replacePayouts(payoutList);
       setState('ready');
     } catch (error) {
       if (failed(error)) setState('error'); // '' = the login ended, the login page takes over
     }
     // shown: only read when this person can't see the whole catalogue, so it doesn't need to reload the page
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owners, stock, products, orders, offers, tickets, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets]);
+  }, [owners, stock, products, orders, offers, tickets, payouts, failed, replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, replacePayouts]);
   useEffect(() => { void load(); }, [load]);
   if (state === 'loading') return <PageLoader scope="page" label="Loading stores and products" />;
   if (state === 'error') {

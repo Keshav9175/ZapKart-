@@ -2,9 +2,10 @@ import { couponOff } from './offers';
 import type { Bill, BillRules, CartLine, Coupon, Pack, Product } from './types';
 
 const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+const inrPaise = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** 1450 → "₹1,450" */
-export const rupees = (amount: number) => `₹${inr.format(amount)}`;
+/** 1450 → "₹1,450", 13.8 → "₹13.80" (paise always shown as two digits) */
+export const rupees = (amount: number) => `₹${(Number.isInteger(Math.round(amount * 100) / 100) ? inr : inrPaise).format(amount)}`;
 
 /** Whole-number discount, rounded down so the shop never overstates a saving. */
 export const discountPercent = (price: number, mrp: number) => (mrp > price ? Math.floor(((mrp - price) / mrp) * 100) : 0);

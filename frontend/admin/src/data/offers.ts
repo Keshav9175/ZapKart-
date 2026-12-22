@@ -1,7 +1,6 @@
 /** Rules for offers. What a code does lives in the shared library, next to the website cart. */
 import { couponItems, couponOff, couponProblem, plural, rupees, type BadgeProps } from '@/zapkart';
 import { dayOf, timeOf } from './clock';
-import { past } from './seed';
 import type { CatalogProduct, Offer, OfferStatus, Order, OrderCoupon, OrderLine, PlatformSettings } from './types';
 
 /* ----------------------------------------------------------------- Status */
@@ -21,27 +20,6 @@ export function offerStatus(o: Offer, uses: number, now: number): OfferStatus {
 }
 
 /* ----------------------------------------------------------------- Numbers */
-
-/** One order that used a code. */
-export interface OfferUse {
-  orderId: string;
-  customerId: string;
-  storeId: string;
-  at: number;
-  off: number;
-  total: number;
-}
-
-/** Every order that used a code, newest first. A cancelled order gives its use back. */
-export function usesByCode(orders: Order[], totalOf: (o: Order) => number): Record<string, OfferUse[]> {
-  const changed = new Set(orders.map((o) => o.id));
-  const out: Record<string, OfferUse[]> = {};
-  const add = (code: string, use: OfferUse) => { (out[code] ??= []).push(use); };
-  orders.forEach((o) => { if (o.coupon && o.status !== 'cancelled') add(o.coupon.code, { orderId: o.id, customerId: o.customerId, storeId: o.storeId, at: o.placedAt, off: o.coupon.off, total: totalOf(o) }); });
-  past.orders.forEach((o) => { if (o.coupon && !changed.has(o.id)) add(o.coupon.code, { orderId: o.id, customerId: o.customerId, storeId: o.storeId, at: o.placedAt, off: o.coupon.off, total: o.total }); });
-  Object.values(out).forEach((list) => list.sort((a, b) => b.at - a.at));
-  return out;
-}
 
 /** "1 Dec, 6:00 pm" without the time when it starts or ends with the day. */
 export const offerMoment = (at: number) => { const d = new Date(at); return (d.getHours() === 0 && d.getMinutes() === 0) || (d.getHours() === 23 && d.getMinutes() === 59) ? dayOf(at) : `${dayOf(at)}, ${timeOf(at)}`; };
