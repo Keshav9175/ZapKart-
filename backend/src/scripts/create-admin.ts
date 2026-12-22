@@ -4,6 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import knex from 'knex';
+import { mysqlTls } from '../database/mysql-tls.ts'; // .ts: Node runs this file directly
 
 process.loadEnvFile();
 const { values } = parseArgs({ options: { name: { type: 'string' }, email: { type: 'string' } } });
@@ -21,7 +22,7 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
 
 const db = knex({
   client: 'mysql2',
-  connection: { uri: process.env.MYSQL_URL, ssl: { rejectUnauthorized: false }, timezone: 'Z' },
+  connection: { uri: process.env.MYSQL_URL, ssl: mysqlTls(process.env), timezone: 'Z' },
 });
 
 try {

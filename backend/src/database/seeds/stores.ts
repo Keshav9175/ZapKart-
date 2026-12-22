@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Knex } from 'knex';
 import { seal } from '../../common/secret-box.ts'; // .ts: knex runs this file directly with Node
+import { checkSampleData } from '../sample-data.ts'; // .ts: knex runs this file directly with Node
 
 // The design's sample businesses and stores (stores.json), and stock for every pack in every store.
 // Runs after catalog.ts (seeds run in name order), so every product and pack exists.
@@ -66,7 +67,7 @@ function numbers(seed: number) {
 }
 
 export async function seed(knex: Knex): Promise<void> {
-  if (process.env.NODE_ENV === 'production') throw new Error('The sample stores are for development only.');
+  checkSampleData('stores');
   const key = process.env.DATA_KEY;
   if (!key) throw new Error('DATA_KEY is missing in .env. The sample bank accounts are locked with it.');
 

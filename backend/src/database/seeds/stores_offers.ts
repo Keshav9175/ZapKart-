@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { checkSampleData } from '../sample-data.ts'; // .ts: knex runs this file directly with Node
 
 // The design's sample coupons (frontend/web/src/data/offers.ts), for development.
 // Runs after stores.ts (seeds run in name order), so the stores and categories it points at exist.
@@ -55,7 +56,7 @@ const coupons = (): SeedCoupon[] => [
 const paise = (rupees: number | undefined) => (rupees === undefined ? null : rupees * 100);
 
 export async function seed(knex: Knex): Promise<void> {
-  if (process.env.NODE_ENV === 'production') throw new Error('The sample offers are for development only.');
+  checkSampleData('offers');
 
   await knex.transaction(async (trx) => {
     for (const c of coupons()) {

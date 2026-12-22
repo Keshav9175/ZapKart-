@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Knex } from 'knex';
 import mongoose from 'mongoose';
+import { checkSampleData } from '../sample-data.ts'; // .ts: knex runs this file directly with Node
 
 // Fills the catalogue with the design's sample products (catalog.json, copied from the website's shop.ts).
 // Run with: npm run db:seed. It EMPTIES the catalogue first, so only use it in development.
@@ -39,7 +40,14 @@ const slugify = (name: string) =>
   name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export async function seed(knex: Knex): Promise<void> {
-  if (process.env.NODE_ENV === 'production') throw new Error('The sample catalogue is for development only.');
+  checkSampleData('products');
+  // This seed empties the catalogue. Online it may only fill an empty shop, never wipe a filled one.
+  // Both databases are looked at first, so a wrong MONGO_URI can't wipe another shop's texts and reviews.
+  if (process.env.NODE_ENV === 'production') {
+    await mongoose.connect(process.env.MONGO_URI!);
+    const texts = await mongoose.connection.collection('product_content').countDocuments().finally(() => mongoose.disconnect());
+    if (texts || await knex('products').first('id')) throw new Error('This shop already has products (in MySQL or MongoDB), so the sample products were not added.');
+  }
 
   const productIds = new Map<string, number>(); // product slug → its new MySQL id, for MongoDB below
 

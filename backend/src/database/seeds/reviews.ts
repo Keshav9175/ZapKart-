@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import mongoose from 'mongoose';
+import { checkSampleData } from '../sample-data.ts'; // .ts: knex runs this file directly with Node
 
 // The design's 6 sample reviews (development only). Run alone with: npx knex seed:run --specific=reviews.ts
 // Reviews from real test shoppers stay. Every product's stars are then counted again from the reviews,
@@ -15,7 +16,7 @@ const samples = [
 ];
 
 export async function seed(knex: Knex): Promise<void> {
-  if (process.env.NODE_ENV === 'production') throw new Error('The sample reviews are for development only.');
+  checkSampleData('reviews');
 
   const products: { id: number; slug: string }[] = await knex('products').select('id', 'slug');
   const idOf = new Map(products.map((p) => [p.slug, Number(p.id)]));

@@ -1,0 +1,9 @@
+# Caddy is the web server in front of the API. It gets the free HTTPS certificate and renews it by itself.
+# setup-server.sh replaces the word between @ signs and saves this as /etc/caddy/Caddyfile.
+@API_DOMAIN@ {
+	encode zstd gzip
+	request_body {
+		max_size 5MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}

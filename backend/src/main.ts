@@ -15,24 +15,15 @@ const config: ConfigService<Env, true> = app.get(ConfigService);
 
 app.setGlobalPrefix('api/v1');
 app.enableShutdownHooks();
+// Behind a web server (Caddy on AWS), read the visitor's real address from the header it adds. The rate limits need it.
+app.set('trust proxy', config.get('TRUST_PROXY', { infer: true }));
 
 // Security headers on every answer: no framing by other sites, no MIME sniffing, HTTPS hints, and more.
 app.use(helmet());
 app.use(cookieParser()); // read cookies, like the login refresh cookie
 
-// Uploaded photos at /uploads/products/<name>.webp (outside /api/v1). Read-only files, nothing else.
-app.useStaticAssets(app.get(UploadsService).root, {
-  prefix: '/uploads/',
-  index: false, // never list a folder
-  dotfiles: 'deny',
-  fallthrough: false, // a missing photo is a plain 404, not passed on to the API
-  setHeaders: (res) => {
-    // helmet allows same-site use only. The website and admin run on other ports, so allow them to show it.
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    // Names are random and never reused, so browsers may keep a photo for a year.
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  },
-});
+// Uploaded photos at /uploads/products/<name>.webp (outside /api/v1).
+app.use('/uploads', app.get(UploadsService).serve());
 
 // Every error leaves the API in the same shape: { code, message, field? }.
 app.useGlobalFilters(new AllExceptionsFilter());
@@ -43,8 +34,9 @@ app.enableCors({
   credentials: true, // let the browser send and receive the login cookie
 });
 
-// API documentation at /api/docs. Off in production, so outsiders can't read a map of the API.
-if (config.get('NODE_ENV', { infer: true }) !== 'production') {
+// API documentation at /api/docs. Off in production (outsiders get no map of the API) unless API_DOCS=on.
+const showDocs = (config.get('API_DOCS', { infer: true }) ?? (config.get('NODE_ENV', { infer: true }) === 'production' ? 'off' : 'on')) === 'on';
+if (showDocs) {
   const docs = new DocumentBuilder()
     .setTitle('ZapKart API')
     .setDescription(
@@ -71,4 +63,4 @@ if (config.get('NODE_ENV', { infer: true }) !== 'production') {
 const port = config.get('PORT', { infer: true });
 await app.listen(port);
 console.log(`API running on http://localhost:${port}/api/v1`);
-if (config.get('NODE_ENV', { infer: true }) !== 'production') console.log(`API docs on http://localhost:${port}/api/docs`);
+if (showDocs) console.log(`API docs on http://localhost:${port}/api/docs`);
