@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
-import { Button, Card, Delta, Person, rupees, SegmentedControl, Stat, StatRow, Table, useToast } from '@/zapkart';
+import { Button, Card, Delta, PageLoader, Person, rupees, SegmentedControl, Stat, StatRow, Table, useToast } from '@/zapkart';
 import { ResourceTable } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
 import { State } from '@admin/components/States';
 import { TrendChart } from '@admin/components/TrendChart';
 import { ago, dayOf } from '@admin/data/clock';
-import { history } from '@admin/data/seed';
+import { downloadCsv } from '@admin/data/csv';
+import type { DayTotal } from '@admin/api/payouts';
+import { useDailyReport } from '@admin/state/reports';
 import { change } from '@admin/state/metrics';
 import { useAdmin } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
@@ -18,34 +20,54 @@ const short = (n: number) => (n >= 100000 ? `₹${Math.round(n / 10000) / 10} L`
 
 export function Reports() {
   const { shownStores, can } = useSession();
-  const { toast } = useToast();
   const [days, setDays] = useState('7');
   const [measure, setMeasure] = useState('sales');
+  const report = useDailyReport();
   const n = Number(days);
   const data = useMemo(() => {
+    const history = report.data;
+    if (!history) return undefined;
     const stores = shownStores.filter((s) => history[s.id]);
-    const sum = (from: number, to: number) => stores.flatMap((s) => history[s.id].slice(from, to)).reduce((t, d) => ({ orders: t.orders + d.orders, sales: t.sales + d.sales, cancelled: t.cancelled + d.cancelled, minutes: t.minutes + d.minutes * d.orders }), { orders: 0, sales: 0, cancelled: 0, minutes: 0 });
-    const end = 60;
+    const end = history[stores[0]?.id]?.length ?? 0;
+    type Sum = { orders: number; sales: number; cancelled: number; minutes: number; timed: number };
+    // Delivery time is averaged over the orders of days that had deliveries
+    const add = (t: Sum, d: DayTotal): Sum => ({ orders: t.orders + d.orders, sales: t.sales + d.sales, cancelled: t.cancelled + d.cancelled, minutes: t.minutes + (d.minutes ?? 0) * d.orders, timed: t.timed + (d.minutes === null ? 0 : d.orders) });
+    const zero: Sum = { orders: 0, sales: 0, cancelled: 0, minutes: 0, timed: 0 };
+    const sum = (from: number, to: number) => stores.flatMap((s) => history[s.id].slice(Math.max(0, from), to)).reduce(add, zero);
+    const key = measure as 'sales' | 'orders';
     const points = Array.from({ length: n }, (_, i) => {
       const [a, b] = [end - n + i, end - 2 * n + i];
-      const key = measure as 'sales' | 'orders';
-      return { label: dayOf(history[stores[0]?.id]?.[a]?.at ?? 0), value: stores.reduce((t, s) => t + history[s.id][a][key], 0), before: stores.reduce((t, s) => t + history[s.id][b][key], 0) };
+      return { label: dayOf(history[stores[0]?.id]?.[a]?.at ?? 0), value: stores.reduce((t, s) => t + (history[s.id][a]?.[key] ?? 0), 0), before: stores.reduce((t, s) => t + (history[s.id][b]?.[key] ?? 0), 0) };
     });
-    return { stores, now: sum(end - n, end), before: sum(end - 2 * n, end - n), points, perStore: stores.map((s) => { const r = history[s.id].slice(end - n); const orders = r.reduce((t, d) => t + d.orders, 0); return { id: s.id, name: s.name, orders, sales: r.reduce((t, d) => t + d.sales, 0), minutes: r.reduce((t, d) => t + d.minutes * d.orders, 0) / orders, cancelled: r.reduce((t, d) => t + d.cancelled, 0) / orders }; }) };
-  }, [shownStores, n, measure]);
+    const perStore = stores.map((s) => { const r = history[s.id].slice(end - n).reduce(add, zero); return { id: s.id, name: s.name, orders: r.orders, sales: r.sales, minutes: r.timed ? r.minutes / r.timed : null, cancelled: r.orders + r.cancelled ? r.cancelled / (r.orders + r.cancelled) : 0 }; });
+    const any = stores.some((s) => history[s.id].some((d) => d.orders || d.cancelled));
+    return { stores, any, now: sum(end - n, end), before: sum(end - 2 * n, end - n), points, perStore };
+  }, [report.data, shownStores, n, measure]);
   const delta = (a: number, b: number, good = true) => { const c = change(a, b); return <Delta meaning={c === 0 ? 'flat' : c > 0 === good ? 'good' : 'bad'} direction={c === 0 ? 'none' : c > 0 ? 'up' : 'down'}>{Math.abs(c)}%</Delta>; };
   const foot = `vs ${n} days before`;
-  const t = data.now; const b = data.before;
+  const avg = (total: number, count: number) => (count ? total / count : 0);
+  const save = () => {
+    if (!report.data || !data) return;
+    const history = report.data;
+    downloadCsv(`zapkart-report-${n}-days.csv`, [
+      ['Day', 'Store', 'Orders', 'Sales (₹)', 'Cancelled', 'Average delivery (min)'],
+      ...data.stores.flatMap((s) => history[s.id].slice(-n).map((d) => [new Date(d.at).toLocaleDateString('en-IN'), s.name, d.orders, d.sales, d.cancelled, d.minutes ?? ''])),
+    ]);
+  };
+  const t = data?.now; const b = data?.before;
   return (
     <Screen
       title="Reports" needs="reports.view"
-      actions={<><SegmentedControl aria-label="Period" value={days} onChange={setDays} options={[{ value: '7', label: '7 days' }, { value: '14', label: '14 days' }, { value: '30', label: '30 days' }]} />{can('reports.export') && <Button icon={Download} onClick={() => toast({ title: 'Report is ready', text: 'The prototype does not save a real file.', tone: 'info' })}>Download</Button>}</>}
+      actions={<><SegmentedControl aria-label="Period" value={days} onChange={setDays} options={[{ value: '7', label: '7 days' }, { value: '14', label: '14 days' }, { value: '30', label: '30 days' }]} />{can('reports.export') && <Button icon={Download} disabled={!data?.any} onClick={save}>Download</Button>}</>}
     >
-      {data.stores.length === 0 ? <div className="mn-card"><State art="no-data" title="No reports yet" text="Reports start after the first full day of orders." /></div> : (
+      {report.failed ? <div className="mn-card"><State art="load-error" title="We couldn’t load the reports" text={report.failed} actions={<Button icon={RefreshCw} onClick={report.reload}>Try again</Button>} /></div>
+        : !data || !t || !b ? <div className="mn-card"><PageLoader label="Loading the reports" /></div>
+          : !data.any ? <div className="mn-card"><State art="no-data" title="No reports yet" text="Reports start after the first full day of orders." /></div> : (
         <div className="adm-stack">
           <StatRow>
             <Stat label="Sales" value={short(t.sales)} delta={delta(t.sales, b.sales)} foot={foot} /><Stat label="Orders" value={whole(t.orders)} delta={delta(t.orders, b.orders)} foot={foot} />
-            <Stat label="Average order" value={rupees(Math.round(t.sales / t.orders))} delta={delta(t.sales / t.orders, b.sales / b.orders)} foot={foot} /><Stat label="Average delivery" value={(t.minutes / t.orders).toFixed(1)} unit="min" delta={delta(t.minutes / t.orders, b.minutes / b.orders, false)} foot={foot} />
+            <Stat label="Average order" value={rupees(Math.round(avg(t.sales, t.orders)))} delta={delta(avg(t.sales, t.orders), avg(b.sales, b.orders))} foot={foot} />
+            <Stat label="Average delivery" value={t.timed ? (t.minutes / t.timed).toFixed(1) : '–'} unit={t.timed ? 'min' : undefined} delta={delta(avg(t.minutes, t.timed), avg(b.minutes, b.timed), false)} foot={foot} />
           </StatRow>
           <Card as="section" title={measure === 'sales' ? 'Sales per day' : 'Orders per day'} titleAs="h2" actions={<SegmentedControl aria-label="Measure" value={measure} onChange={setMeasure} options={[{ value: 'sales', label: 'Sales' }, { value: 'orders', label: 'Orders' }]} />}>
             <TrendChart label={`${measure} per day`} points={data.points} valueName={`Last ${n} days`} beforeName={`${n} days before`} format={measure === 'sales' ? short : whole} />
@@ -54,7 +76,7 @@ export function Reports() {
             <Card as="section" title="Stores" titleAs="h2" flush>
               <Table caption="Stores compared" wrap="flush" rows={data.perStore} rowKey="id" defaultSort={{ key: 'sales', direction: 'desc' }} columns={[
                 { key: 'name', header: 'Store', strong: true, sortable: true }, { key: 'sales', header: 'Sales', numeric: true, sortable: true, className: 'adm-key', render: (r) => rupees(r.sales) }, { key: 'orders', header: 'Orders', numeric: true, sortable: true, render: (r) => whole(r.orders) },
-                { key: 'minutes', header: 'Delivery time', numeric: true, sortable: true, className: 'adm-hide-phone', render: (r) => `${r.minutes.toFixed(1)} min` }, { key: 'cancelled', header: 'Cancelled', numeric: true, sortable: true, className: 'adm-hide-phone', render: (r) => `${(r.cancelled * 100).toFixed(1)}%` },
+                { key: 'minutes', header: 'Delivery time', numeric: true, sortable: true, className: 'adm-hide-phone', render: (r) => (r.minutes === null ? '–' : `${r.minutes.toFixed(1)} min`) }, { key: 'cancelled', header: 'Cancelled', numeric: true, sortable: true, className: 'adm-hide-phone', render: (r) => `${(r.cancelled * 100).toFixed(1)}%` },
               ]} />
             </Card>
           )}

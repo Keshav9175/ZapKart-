@@ -2,10 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { BanknoteArrowUp, Download, Pause, Play, Diff, X } from 'lucide-react';
 import { Alert, Badge, Button, DatePicker, Field, IconBox, Input, InputGroup, MenuItem, Modal, rupees, SegmentedControl, useToast } from '@/zapkart';
 import { bankMissing, money, payoutStatusInfo, rateOf, signed, weekText, type Payout } from '@admin/data/payouts';
+import { ApiError } from '@/api/client';
+import { adjustPayout, getPayout, holdPayout, payPayout, releasePayout, removeAdjustment, toPayout, type ApiPayout } from '@admin/api/payouts';
+import { downloadCsv } from '@admin/data/csv';
+import { useFailure } from '@admin/api/access';
 import { maskAccount } from '@admin/data/storeForm';
-import type { Adjustment, Partner, PayoutTotals } from '@admin/data/types';
+import type { Adjustment, Partner } from '@admin/data/types';
 import { useAdmin, useNow } from '@admin/state/AdminData';
-import { usePayouts } from '@admin/state/payouts';
+import { usePayoutCall } from '@admin/state/payouts';
 import { useSession } from '@admin/state/Session';
 import { ConfirmDialog, ReasonDialog } from './Dialogs';
 import { Amounts } from './Order';
@@ -53,68 +57,77 @@ export function PayoutSum({ payout: p, onRemove }: { payout: Payout; onRemove?: 
 /* ----------------------------------------------------------------- Dialogs */
 
 function PayDialog({ payout: p, onClose }: { payout: Payout; onClose: () => void }) {
-  const { savePayout } = useAdmin();
-  const all = usePayouts();
-  const { user } = useSession();
+  const call = usePayoutCall();
+  const failed = useFailure();
   const { toast } = useToast();
   const now = useNow();
   const [on, setOn] = useState(() => new Date(now));
   const [ref, setRef] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ ref?: string; on?: string; other?: string }>({});
+  const [busy, setBusy] = useState(false);
   const submit = () => {
     const code = ref.trim();
-    if (code.length < 6) { setError('Write the number from the bank. It has at least 6 letters or numbers.'); return; }
-    if (all.some((x) => x.paid?.ref === code)) { setError('Another payout has this number.'); return; }
-    const { rate, stores, sold, refunds, commission, adjusted, carried, amount, orders, refundList } = p;
-    const totals: PayoutTotals = { rate, stores, sold, refunds, commission, adjusted, carried, amount, orders, refundList };
-    savePayout(p.id, { paid: { on: dayKey(on), ref: code, by: user.name, at: now, totals }, hold: undefined }, `Paid ${money(p.amount)}`, user.name);
-    toast({ title: `${rupees(p.toPay)} marked as paid`, text: p.partner.name });
-    onClose();
+    if (code.length < 6) { setError({ ref: 'Write the number from the bank. It has at least 6 letters or numbers.' }); return; }
+    setBusy(true);
+    // The server checks the number is new, the date, the bank details and that it is still due
+    call(() => payPayout(p.id, dayKey(on), code))
+      .then(() => { toast({ title: `${rupees(p.toPay)} marked as paid`, text: p.partner.name }); onClose(); })
+      .catch((e: unknown) => {
+        const text = failed(e);
+        const field = e instanceof ApiError ? e.field : undefined;
+        if (text) setError(field === 'reference' ? { ref: text } : field === 'paidOn' ? { on: text } : { other: text });
+        setBusy(false);
+      });
   };
   return (
     <Modal
       open onClose={onClose} title="Mark as paid" description="Send the money from the bank first. After this the payout can’t change." icon={<IconBox size="lg" tone="primary" icon={BanknoteArrowUp} />}
-      footer={<><Button onClick={onClose}>Go back</Button><Button variant="primary" onClick={submit}>Mark as paid</Button></>}
+      footer={<><Button onClick={onClose}>Go back</Button><Button variant="primary" loading={busy} onClick={submit}>Mark as paid</Button></>}
     >
       <div className="adm-stack">
         <Amounts rows={[['Owner', p.partner.name], ['Week', weekText(p.week)], ['Bank account', `${maskAccount(p.partner.bank.account)}, ${p.partner.bank.ifsc}`]]} total={['Amount', rupees(p.toPay)]} />
         <div className="mn-form-grid">
-          <Field label="Payment date" required><DatePicker value={on} today={new Date(now)} isDateDisabled={(d) => dayKey(d) > dayKey(new Date(now)) || d.getTime() < p.week + 7 * 86_400_000} onChange={setOn} /></Field>
-          <Field label="Bank reference number" required error={error || undefined}><Input value={ref} maxLength={24} autoComplete="off" onChange={(e) => { setRef(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError(''); }} /></Field>
+          <Field label="Payment date" required error={error.on}><DatePicker value={on} today={new Date(now)} isDateDisabled={(d) => dayKey(d) > dayKey(new Date(now)) || d.getTime() < p.week + 7 * 86_400_000} onChange={(d) => { setOn(d); setError({}); }} /></Field>
+          <Field label="Bank reference number" required error={error.ref}><Input value={ref} maxLength={24} autoComplete="off" onChange={(e) => { setRef(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError({}); }} /></Field>
         </div>
+        {error.other && <Alert tone="danger" title="Couldn’t mark it as paid" text={error.other} />}
       </div>
     </Modal>
   );
 }
 
 function AdjustDialog({ payout: p, onClose }: { payout: Payout; onClose: () => void }) {
-  const { savePayout } = useAdmin();
-  const { user } = useSession();
+  const call = usePayoutCall();
+  const failed = useFailure();
   const { toast } = useToast();
-  const now = useNow();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
   const [way, setWay] = useState('add');
-  const [value, setValue] = useState(0);
+  // Typed as text so "20." and "20.5" stay while typing; at most 2 digits after the dot
+  const [text, setText] = useState('');
+  const value = Number(text) || 0;
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<{ value?: string; reason?: string }>({});
   const amount = way === 'add' ? value : -value;
   const submit = () => {
-    const e = { value: value ? undefined : 'Add an amount.', reason: reason.trim() ? undefined : 'Write a short reason. The owner sees it.' };
+    const e = { value: !value ? 'Add an amount.' : value > 100000 ? 'At most ₹1,00,000 at a time.' : undefined, reason: reason.trim() ? undefined : 'Write a short reason. The owner sees it.' };
     setErrors(e);
     if (e.value || e.reason) return;
-    const text = reason.trim();
-    savePayout(p.id, { adjustments: [...p.adjustments, { id: `${p.id}-${p.events.length}`, amount, reason: text, by: user.name, at: now }] }, `Adjustment ${signed(amount)}: ${text}`, user.name);
-    toast({ title: 'Adjustment added', text: `${signed(amount)} for ${p.partner.name}` });
-    onClose();
+    setBusy(true);
+    call(() => adjustPayout(p.id, amount, reason.trim()))
+      .then(() => { toast({ title: 'Adjustment added', text: `${signed(amount)} for ${p.partner.name}` }); onClose(); })
+      .catch((e: unknown) => { const message = failed(e); if (message) setProblem(message); setBusy(false); });
   };
   return (
-    <Modal open onClose={onClose} title="Add an adjustment" icon={<IconBox size="lg" tone="primary" icon={Diff} />} footer={<><Button onClick={onClose}>Go back</Button><Button variant="primary" onClick={submit}>Add adjustment</Button></>}>
+    <Modal open onClose={onClose} title="Add an adjustment" icon={<IconBox size="lg" tone="primary" icon={Diff} />} footer={<><Button onClick={onClose}>Go back</Button><Button variant="primary" loading={busy} onClick={submit}>Add adjustment</Button></>}>
       <div className="adm-stack">
         <SegmentedControl aria-label="Add or take off" value={way} onChange={setWay} options={[{ value: 'add', label: 'Add money' }, { value: 'less', label: 'Take money off' }]} />
         <div className="mn-form-grid">
-          <Field label="Amount" required error={errors.value}><InputGroup before="₹" inputMode="numeric" value={value || ''} onChange={(e) => { setValue(Number(e.target.value.replace(/\D/g, '').slice(0, 7))); setErrors({}); }} /></Field>
+          <Field label="Amount" required error={errors.value}><InputGroup before="₹" inputMode="decimal" value={text} onChange={(e) => { const t = e.target.value.replace(/[^\d.]/g, ''); if (/^\d{0,6}(\.\d{0,2})?$/.test(t)) { setText(t); setErrors({}); } }} /></Field>
           <Field label="Reason" required error={errors.reason}><Input value={reason} maxLength={60} placeholder="Freezer repair" onChange={(e) => { setReason(e.target.value); setErrors({}); }} /></Field>
         </div>
         <Amounts rows={[['Payout now', money(p.amount)], ['Adjustment', value ? signed(amount) : rupees(0)]]} total={['Payout after', money(p.amount + amount)]} />
+        {problem && <Alert tone="danger" title="Couldn’t add it" text={problem} />}
       </div>
     </Modal>
   );
@@ -126,10 +139,14 @@ type Job = 'pay' | 'hold' | 'release' | 'adjust' | 'remove' | 'bank';
 
 /** Everything Accounts can do to a payout, with the questions behind it. */
 export function usePayoutActions() {
-  const { savePayout, partners } = useAdmin();
-  const { user, can, role } = useSession();
+  const { partners, stores } = useAdmin();
+  const { can, role } = useSession();
   const { toast } = useToast();
-  const now = useNow();
+  const call = usePayoutCall();
+  const failed = useFailure();
+  /** Runs an action from a question that has closed already: a toast says how it went. */
+  const quick = (run: () => Promise<ApiPayout>, done: { title: string; text?: string; tone?: 'info' }, fail: string) =>
+    void call(run).then(() => toast(done), (e: unknown) => { const text = failed(e); if (text) toast({ title: fail, text, tone: 'danger' }); });
   const [job, setJob] = useState<{ kind: Job; payout: Payout; item?: Adjustment } | null>(null);
   const [shown, setShown] = useState(job);
   // Keeps the words in place while a question closes
@@ -142,11 +159,32 @@ export function usePayoutActions() {
     pay: (p: Payout) => may && waiting(p),
     hold: (p: Payout) => may && waiting(p),
     release: (p: Payout) => may && p.status === 'hold',
-    adjust: (p: Payout) => may && p.status !== 'paid' && p.status !== 'none',
+    adjust: (p: Payout) => may && p.status !== 'paid',
   };
   const ready = (p: Payout) => bankMissing(p.partner).length === 0;
-  const download = (text: string) => toast({ title: text, text: 'The prototype does not save a real file.', tone: 'info' });
-  const statement = (p: Payout) => download(`Statement for ${weekText(p.week)} is ready`);
+  const storeName = (id: string) => stores.find((x) => x.id === id)?.name ?? id;
+  const when = (at: number) => new Date(at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  /** One payout as a CSV file: how it adds up, then its orders and refunds (fetched, as the list has none). */
+  const statement = (shown: Payout) => {
+    getPayout(shown.id).then((api) => {
+      const p = toPayout(api, partners);
+      downloadCsv(`zapkart-payout-${p.id}.csv`, [
+        ['Payout', p.id], ['Owner', p.partner.name], ['Week', weekText(p.week)], ['Status', payoutStatusInfo[p.status].label], [],
+        ['Items sold', p.sold], ['Item refunds', -p.refunds], [`Commission, ${p.rate}%`, -p.commission],
+        ...p.adjustments.map((a) => [`Adjustment: ${a.reason}`, a.amount]),
+        ...(p.carried ? [['Moved from the week before', p.carried]] : []),
+        [p.status === 'paid' ? 'Paid' : 'Amount', p.amount],
+        ...(p.paid ? [['Paid on', p.paid.on], ['Bank reference', p.paid.ref]] : []), [],
+        ['Order', 'Store', 'Delivered', 'Items sold (₹)'], ...p.orders.map((o) => [o.id, storeName(o.storeId), when(o.deliveredAt), o.items]), [],
+        ['Refund on order', 'Store', 'Refunded', 'Taken off (₹)'], ...p.refundList.map((r) => [r.orderId, storeName(r.storeId), when(r.at), r.items]),
+      ]);
+    }, (e: unknown) => { const text = failed(e); if (text) toast({ title: 'The statement wasn’t made', text, tone: 'danger' }); });
+  };
+  /** The payouts in a list, one row each. */
+  const download = (list: Payout[]) => downloadCsv('zapkart-payouts.csv', [
+    ['Payout', 'Owner', 'Week', 'Items sold (₹)', 'Refunds (₹)', 'Commission (₹)', 'Adjustments (₹)', 'Moved from before (₹)', 'Amount (₹)', 'To pay (₹)', 'Due', 'Status'],
+    ...list.map((p) => [p.id, p.partner.name, weekText(p.week), p.sold, p.refunds, p.commission, p.adjusted, p.carried, p.amount, p.toPay, new Date(p.due).toLocaleDateString('en-IN'), payoutStatusInfo[p.status].label]),
+  ]);
 
   const menu = (p: Payout) => (
     <RowMenu label={`Actions for ${p.partner.name}, ${weekText(p.week)}`}>
@@ -167,12 +205,12 @@ export function usePayoutActions() {
       {job?.kind === 'bank' && owner && <OwnerPanel owner={owner} onClose={close} />}
       <ReasonDialog
         {...is('hold')} icon={Pause} danger={false} title="Put this payout on hold?" label="Why?" confirm="Put on hold" text={`${p?.partner.name} sees the reason. Nothing is paid until you release it.`}
-        reasons={['Bank details need a check', 'Sales need a check', 'Owner asked us to wait']} onConfirm={(reason) => { if (p) { savePayout(p.id, { hold: { reason, by: user.name, at: now } }, `Put on hold: ${reason}`, user.name); toast({ title: 'Payout is on hold', text: p.partner.name, tone: 'info' }); } }}
+        reasons={['Bank details need a check', 'Sales need a check', 'Owner asked us to wait']} onConfirm={(reason) => { if (p) quick(() => holdPayout(p.id, reason), { title: 'Payout is on hold', text: p.partner.name, tone: 'info' }, 'The payout wasn’t put on hold'); }}
       />
-      <ConfirmDialog {...is('release')} icon={Play} danger={false} title="Release this payout?" confirm="Release" cancel="Go back" text={p && `${money(p.amount)} for ${p.partner.name} goes back to the payouts to pay.`} onConfirm={() => { if (p) { savePayout(p.id, { hold: undefined }, 'Released', user.name); toast({ title: 'Payout released', text: p.partner.name }); } }} />
+      <ConfirmDialog {...is('release')} icon={Play} danger={false} title="Release this payout?" confirm="Release" cancel="Go back" text={p && `${money(p.amount)} for ${p.partner.name} goes back to the payouts to pay.`} onConfirm={() => { if (p) quick(() => releasePayout(p.id), { title: 'Payout released', text: p.partner.name }, 'The payout wasn’t released'); }} />
       <ConfirmDialog
         {...is('remove')} icon={X} title="Remove this adjustment?" confirm="Remove" text={shown?.item && `${shown.item.reason}, ${signed(shown.item.amount)}.`}
-        onConfirm={() => { const a = shown?.item; if (p && a) { savePayout(p.id, { adjustments: p.adjustments.filter((x) => x.id !== a.id) }, `Removed the adjustment ${signed(a.amount)}: ${a.reason}`, user.name); toast({ title: 'Adjustment removed', tone: 'info' }); } }}
+        onConfirm={() => { const a = shown?.item; if (p && a) quick(() => removeAdjustment(p.id, a.id), { title: 'Adjustment removed', tone: 'info' }, 'The adjustment wasn’t removed'); }}
       />
     </>
   );

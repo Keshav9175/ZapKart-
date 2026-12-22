@@ -7,15 +7,14 @@ import { initialActivity, initialProducts, initialSettings } from '@admin/data/s
 import { ApiError } from '@/api/client';
 import { getOrder, moveOrder, toOrder, type ApiAdminOrder, type OrderMove } from '@admin/api/orders';
 import * as support from '@admin/api/support';
-import { seedPayouts } from '@admin/data/payouts';
-import type { Activity, ActivityArea, CatalogProduct, Customer, Fix, Inventory, Offer, Order, OrderLine, Partner, PayoutRecord, PlatformSettings, ProblemType, Staff, StockRecord, StoreRecord, SubCategory, Ticket, TicketMessage } from '@admin/data/types';
+import type { ApiPayout } from '@admin/api/payouts';
+import type { Activity, ActivityArea, CatalogProduct, Customer, Fix, Inventory, Offer, Order, OrderLine, Partner, PlatformSettings, ProblemType, Staff, StockRecord, StoreRecord, SubCategory, Ticket, TicketMessage } from '@admin/data/types';
 import { nextStatus } from '@admin/data/rules';
 import { AdminDataCtx, NowCtx } from './contexts';
 
 /**
- * The data every screen shares. Stores, stock, products, settings, orders, offers, support tickets and
- * refunds come from the API (the gates in App.tsx load them). Payouts are still sample data that lives
- * in memory: changes to them reset when the page reloads.
+ * The data every screen shares. Stores, stock, products, settings, orders, offers, support tickets,
+ * refunds and payouts come from the API (the gates in App.tsx load them).
  */
 export interface AdminDataValue {
   partners: Partner[];
@@ -34,8 +33,10 @@ export interface AdminDataValue {
   tickets: Ticket[];
   settings: PlatformSettings;
   offers: Offer[];
-  /** What people decided. The numbers come from usePayouts. */
-  payouts: PayoutRecord[];
+  /** Payouts as the API sends them (usePayouts turns them into the screens' shape). The list has no orders, refunds or history. */
+  payouts: ApiPayout[];
+  /** A payout with its orders, refunds and history, by number, once a detail page or an action fetched it. */
+  payoutDetails: Record<string, ApiPayout>;
   /** An order from the API, by its number. */
   findOrder: (id: string | undefined) => Order | undefined;
   /** Tickets from the API replace the list (their shoppers join the shopper list); a changed one comes back through putTicket. */
@@ -46,8 +47,9 @@ export interface AdminDataValue {
   replaceOffers: (offers: Offer[]) => void;
   putOffer: (offer: Offer) => void;
   removeOffer: (id: string) => void;
-  /** `did` goes into the payout history and the activity log. */
-  savePayout: (id: string, change: Partial<PayoutRecord>, did: string, by: string) => void;
+  replacePayouts: (list: ApiPayout[]) => void;
+  /** A whole payout from the API (detail or the answer to an action). */
+  putPayout: (payout: ApiPayout) => void;
 
   /** Moves an order one step on. API orders wait for the server; it fails with ORDER_MOVED if someone was quicker. */
   advanceOrder: (id: string, by: string) => Promise<void>;
@@ -103,9 +105,6 @@ export interface AdminDataValue {
   /** Settings the API sent: replaces the sample values without writing to the sample activity log. */
   replaceSettings: (change: Partial<PlatformSettings>) => void;
 }
-
-let firstPayouts: PayoutRecord[] | undefined;
-const seedPay = () => (firstPayouts ??= seedPayouts(initialProducts, initialSettings));
 
 /** The current time. Kept apart from the data, so a tick only updates the parts that show a time. */
 export const useNow = () => useContext(NowCtx);
@@ -199,7 +198,13 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const replaceOffers = useCallback((list: Offer[]) => setOffers(list), []);
   const putOffer = useCallback((offer: Offer) => setOffers((list) => upsert(list, offer)), []);
   const removeOffer = useCallback((id: string) => setOffers((list) => list.filter((o) => o.id !== id)), []);
-  const [payouts, setPayouts] = useState(seedPay);
+  const [payouts, setPayouts] = useState<ApiPayout[]>([]);
+  const [payoutDetails, setPayoutDetails] = useState<Record<string, ApiPayout>>({});
+  const replacePayouts = useCallback((list: ApiPayout[]) => setPayouts(list), []);
+  const putPayout = useCallback((p: ApiPayout) => {
+    setPayoutDetails((all) => ({ ...all, [p.id]: p }));
+    setPayouts((list) => list.map((x) => (x.id === p.id ? p : x)));
+  }, []);
   const seq = useRef(0);
 
   // Time moves on while the page is open, so waiting orders really get older.
@@ -263,8 +268,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     };
 
     return {
-      partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, findOrder,
-      replaceOrders, putOrder, replaceTickets, putTicket,
+      partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, payoutDetails, findOrder,
+      replaceOrders, putOrder, replaceTickets, putTicket, replacePayouts, putPayout,
 
       advanceOrder: async (id) => {
         const order = orders.find((o) => o.id === id);
@@ -315,10 +320,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
 
       // The server writes the activity log for offers
       replaceOffers, putOffer, removeOffer,
-      savePayout: (id, change, did, by) => {
-        setPayouts((list) => list.map((p) => (p.id === id ? { ...p, ...change, events: [...p.events, { label: did, at: clock.current, by }] } : p)));
-        log(by, `${did} (${id})`, 'payouts');
-      },
 
       saveStaff: (person, by) => {
         const before = staff.find((s) => s.id === person.id);
@@ -350,8 +351,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
       replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory,
     };
-  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
-    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory, replaceOrders, putOrder, replaceTickets, putTicket, replaceOffers, putOffer, removeOffer]);
+  }, [partners, stores, staff, roles, orders, inventory, products, categories, subCategories, customers, activity, settings, tickets, offers, payouts, payoutDetails, log, replaceSettings, replaceStores, putStore, replacePartners, putPartner, replaceInventory, putStock, putHidden,
+    replaceCatalog, putProducts, replaceCategories, putCategory, removeCategory, putSubCategory, removeSubCategory, replaceOrders, putOrder, replaceTickets, putTicket, replaceOffers, putOffer, removeOffer, replacePayouts, putPayout]);
 
   return <AdminDataCtx.Provider value={value}><NowCtx.Provider value={now}>{children}</NowCtx.Provider></AdminDataCtx.Provider>;
 }

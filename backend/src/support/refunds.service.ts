@@ -10,6 +10,7 @@ import { RazorpayService } from '../orders/razorpay.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { NewFix } from './support.schemas.js';
 import { TicketsService } from './tickets.service.js';
+import { rupees } from '../common/money.js';
 
 type Trx = Knex.Transaction;
 
@@ -27,7 +28,6 @@ interface RefundRow {
 interface Pick { item: ItemRow; quantity: number }
 
 const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T;
-const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const units = (picks: Pick[]) => { const n = picks.reduce((s, p) => s + p.quantity, 0); return `${n} item${n === 1 ? '' : 's'}`; };
 
 /** One line for the order history, the ticket history and the activity log. Same words as the admin's fixText. */

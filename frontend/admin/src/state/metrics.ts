@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { MINUTE } from '@admin/data/clock';
 import { deliveryMinutes, isActive, isLate, isSaleToday, orderTotal, stockLevel } from '@admin/data/rules';
-import { history } from '@admin/data/seed';
 import { useAdmin, useNow } from './AdminData';
+import { useLastWeek } from './reports';
+import { useSession } from './Session';
 
 /** The numbers that sit next to each store in lists and cards. */
 export function useStoreNumbers() {
@@ -25,6 +26,8 @@ export function useStoreNumbers() {
 export function useStoreTotals(storeIds: string[]) {
   const { orders, products, settings } = useAdmin();
   const now = useNow();
+  const { can } = useSession();
+  const week = useLastWeek(can('orders.view'));
   const key = storeIds.join();
   return useMemo(() => {
     const ids = key.split(',');
@@ -37,9 +40,9 @@ export function useStoreTotals(storeIds: string[]) {
       hour: 6 + i,
       orders: mine.filter((o) => o.placedAt >= midnight + (6 + i) * 60 * MINUTE && o.placedAt < midnight + (7 + i) * 60 * MINUTE).length,
     }));
-    // Same weekday last week, cut to the share of the day that has passed
-    const lastWeek = ids.map((id) => history[id]?.at(-7)).filter((d) => d !== undefined);
-    const share = 0.265;
+    // Same weekday last week, up to this time of day (from the API)
+    const lastWeek = ids.map((id) => week[id]).filter((d) => d !== undefined);
+    const timed = lastWeek.filter((d) => d.minutes !== null);
     return {
       orders: good.length,
       sales: good.reduce((sum, o) => sum + orderTotal(o, products, settings).total, 0),
@@ -47,12 +50,12 @@ export function useStoreTotals(storeIds: string[]) {
       minutes: times.length ? Math.round((times.reduce((a, b) => a + b, 0) / times.length) * 10) / 10 : undefined,
       perHour,
       before: {
-        orders: Math.round(lastWeek.reduce((s, d) => s + d.orders, 0) * share),
-        sales: Math.round(lastWeek.reduce((s, d) => s + d.sales, 0) * share),
-        minutes: lastWeek.length ? lastWeek.reduce((s, d) => s + d.minutes, 0) / lastWeek.length : undefined,
+        orders: lastWeek.reduce((s, d) => s + d.orders, 0),
+        sales: Math.round(lastWeek.reduce((s, d) => s + d.sales, 0)),
+        minutes: timed.length ? timed.reduce((s, d) => s + (d.minutes ?? 0), 0) / timed.length : undefined,
       },
     };
-  }, [orders, products, settings, now, key]);
+  }, [orders, products, settings, now, key, week]);
 }
 
 /** Change against another number, as a whole percent. */

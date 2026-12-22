@@ -1,6 +1,6 @@
 import { products } from '@/data/shop';
 import { DAY, MINUTE, seeded, START } from './clock';
-import { eventsFor, makePast, packersAt, pastShopper } from './past';
+import { eventsFor, packersAt, pastShopper } from './past';
 import { initialCustomers, riders } from './people';
 import { initialStores } from './stores';
 import type { Activity, CatalogProduct, Customer, Inventory, Order, OrderLine, OrderStatus, PlatformSettings } from './types';
@@ -110,43 +110,6 @@ export function seedOrders(): Order[] {
   }
   return orders.reverse();
 }
-
-/* ----------------------------------------------------------------- History */
-
-export interface DayTotal {
-  at: number;
-  orders: number;
-  sales: number;
-  /** Average minutes from order to door. */
-  minutes: number;
-  cancelled: number;
-}
-
-/** Jayanagar was shut for repairs from Monday 23 to Sunday 29 November. */
-const CLOSED = new Date(2026, 10, 23).getTime();
-
-/** The last 60 full days for each store, oldest first. */
-export const history: Record<string, DayTotal[]> = Object.fromEntries(
-  initialStores.filter((s) => s.status !== 'setup').map((store, s) => {
-    const rand = seeded(300 + s * 31);
-    const base = { indiranagar: 168, koramangala: 149, hsr: 92, jayanagar: 104, whitefield: 121 }[store.id] ?? 90;
-    const midnight = new Date(START).setHours(0, 0, 0, 0);
-    return [store.id, Array.from({ length: 60 }, (_, i): DayTotal => {
-      const at = midnight - (60 - i) * DAY;
-      const weekend = [0, 6].includes(new Date(at).getDay()) ? 1.22 : 1;
-      const orders = Math.round(base * weekend * (0.82 + (i / 60) * 0.2 + rand() * 0.14)) * (store.id === 'jayanagar' && at >= CLOSED && at < CLOSED + 7 * DAY ? 0 : 1);
-      return { at, orders, sales: Math.round(orders * (296 + rand() * 46)), minutes: Math.round((store.etaMinutes + rand() * 2.4 - 0.8) * 10) / 10, cancelled: Math.round(orders * (0.02 + rand() * 0.03)) };
-    })];
-  }),
-);
-
-/** Monday 16 November until yesterday. Orders from before that are only kept as day totals. */
-export const PAST_DAYS = 29;
-/** Numbers the hand-made older orders use. */
-export const olderIds = ['ZK-48063', 'ZK-47600', 'ZK-46825'];
-export const past = makePast(Object.entries(history).map(([id, list]) => ({ id, orders: list.slice(-PAST_DAYS).map((d) => d.orders) })), initialProducts, new Set(olderIds));
-// Day totals follow the orders, so reports and payouts agree
-Object.entries(history).forEach(([id, list]) => list.slice(-PAST_DAYS).forEach((d, i) => { d.sales = past.sales[id][i]; }));
 
 /** Someone from the sample list, or a shopper from an older order. */
 export const shopperOf = (customers: Customer[], id: string, storeId: string): Customer => customers.find((c) => c.id === id) ?? pastShopper(id, initialStores.find((s) => s.id === storeId)?.name);
