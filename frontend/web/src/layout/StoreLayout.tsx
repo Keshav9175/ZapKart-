@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { categories } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
-import { AccountButton, CartButton, CategoryNav, LocationButton, MobileCartBar, plural, rupees, StoreFooter, StoreHeader } from '@/zapkart';
+import { AccountButton, CartButton, CategoryNav, LocationButton, MobileCartBar, plural, rupees, StoreFooter, StoreHeader, whenOpen } from '@/zapkart';
 import { menuLinks } from './account-links';
 import { ShopDialogs } from './ShopDialogs';
 import { ShopSearch } from './ShopSearch';
@@ -37,7 +37,7 @@ export function StoreLayout() {
             label={location.label}
             address={location.line}
             etaMinutes={store.etaMinutes}
-            closedNote={store.open ? undefined : `Opens ${store.opensAt}`}
+            closedNote={store.open ? undefined : store.paused ? whenOpen(store) : `Opens ${store.opensAt}`}
             onClick={shop.openLocation}
           />
         }

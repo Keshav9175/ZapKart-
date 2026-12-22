@@ -72,7 +72,7 @@ const clock = (hhmm: string) => {
 };
 
 const toStore = (s: ApiStore): StoreBranch => ({
-  id: s.id, name: s.name, pincodes: s.pincodes, etaMinutes: s.etaMinutes, open: s.open, opensAt: clock(s.opensAt), unavailable: s.unavailable,
+  id: s.id, name: s.name, pincodes: s.pincodes, etaMinutes: s.etaMinutes, open: s.open, paused: s.paused, opensAt: clock(s.opensAt), unavailable: s.unavailable,
 });
 
 /** Fees and order rules, in rupees like the rest of the website. */
@@ -92,6 +92,13 @@ export const catalog = {
   /** Database pack id → "productSlug/packKey", the way the website names a pack. Turns stock rows into packs. */
   packs: new Map<number, string>(),
 };
+
+/** Asks again which stores take orders. The list stays the same array, so every reader sees the change. */
+export async function refreshStores(): Promise<StoreBranch[]> {
+  const fresh = (await getStores()).map(toStore);
+  catalog.stores.splice(0, catalog.stores.length, ...fresh);
+  return catalog.stores;
+}
 
 export async function loadCatalog() {
   // All at the same time: products, the fees and rules the admin set in Settings, and the stores

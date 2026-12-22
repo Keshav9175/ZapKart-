@@ -169,7 +169,7 @@ export function Settings() {
     orders: (
       <>
         <div className="mn-form-grid">{num('packWithin', 'Pack within', 'min')}{num('deliverWithin', 'Late after', 'min')}</div>
-        <div className="adm-toggles adm-toggles--after">{toggle('cashOnDelivery', 'Accept cash on delivery')}{toggle('autoPause', 'Make a store inactive when more than 25 orders are waiting')}</div>
+        <div className="adm-toggles adm-toggles--after">{toggle('cashOnDelivery', 'Accept cash on delivery')}{toggle('autoPause', 'Make a store inactive when more than 25 orders are waiting, and active again at 15')}</div>
       </>
     ),
     support: (

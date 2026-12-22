@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { bestSellers, budget, budgetProducts, categories, faqs, heroSlides, lowestPrice, offers, shelves, type ShelfData } from '@/data/shop';
 import { ShopProductCard } from '@/layout/ShopProductCard';
 import { useShop } from '@/state/shop-context';
-import { Alert, BestSellerWheel, BudgetShelf, Button, CategoryTile, defaultPack, Faq, HeroCarousel, isSoldOut, OfferCard, OfferGrid, ProductRow, SectionHeader, StoryBanner } from '@/zapkart';
+import { Alert, BestSellerWheel, BudgetShelf, Button, CategoryTile, closedText, closedTitle, defaultPack, Faq, HeroCarousel, isSoldOut, OfferCard, OfferGrid, ProductRow, SectionHeader, StoryBanner } from '@/zapkart';
 
 function Shelf({ shelf }: { shelf: ShelfData }) {
   const { inStore } = useShop();
@@ -26,8 +26,8 @@ export function HomePage() {
         {!store.open && (
           <Alert
             tone="warning"
-            title={`${store.name} is closed right now`}
-            text={`It opens at ${store.opensAt}. Your cart will be waiting.`}
+            title={closedTitle(store)}
+            text={closedText(store)}
             actions={<Button size="sm" onClick={openLocation}>Change location</Button>}
           />
         )}

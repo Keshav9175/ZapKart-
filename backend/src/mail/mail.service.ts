@@ -3,6 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, type Transporter } from 'nodemailer';
 import type { Env } from '../config/env.js';
 
+/** An alert: a few lines of news and one button. */
+export interface AlertMail { subject: string; intro: string; lines: { text: string; link?: string }[]; action: string; link: string }
+
+const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
 /** Sends emails through Gmail. Every email the backend sends goes through here. */
 @Injectable()
 export class MailService implements OnModuleInit {
@@ -93,7 +98,6 @@ export class MailService implements OnModuleInit {
   }
 
   private async sendLink(to: string, mail: { subject: string; intro: string; action: string; link: string; after: string }) {
-    const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     await this.deliver({
       from: this.from,
       to,
@@ -105,6 +109,29 @@ export class MailService implements OnModuleInit {
           <p style="margin:0 0 20px">${escape(mail.intro)}</p>
           <p style="margin:0 0 20px"><a href="${escape(mail.link)}" style="background:#2c7a20;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escape(mail.action)}</a></p>
           <p style="margin:0;color:#5f6658;font-size:13px">${escape(mail.after)}</p>
+        </div>`,
+    });
+  }
+
+  /** News for the team: late orders, empty shelves, refunds, the daily summary. Throws if Gmail refuses. */
+  async sendAlert(to: string, mail: AlertMail): Promise<void> {
+    const after = 'You get this because alerts are on in ZapKart Admin, Settings, Alerts.';
+    const text = `${mail.intro}\n\n${mail.lines.map((l) => `- ${l.text}`).join('\n')}\n\n${mail.action}: ${mail.link}\n\n${after}`;
+    if (this.onlyLog) this.logger.log(text);
+    // Made-up addresses (sample staff) can't get mail: sending would only bounce back
+    else if (/\.(example|test|invalid)$/i.test(to)) return;
+    await this.deliver({
+      from: this.from,
+      to,
+      subject: mail.subject,
+      text,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#1d2319">
+          <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
+          <p style="margin:0 0 12px">${escape(mail.intro)}</p>
+          <ul style="margin:0 0 20px;padding-left:20px;line-height:1.7">${mail.lines.map((l) => `<li>${l.link ? `<a href="${escape(l.link)}" style="color:#2c7a20">${escape(l.text)}</a>` : escape(l.text)}</li>`).join('')}</ul>
+          <p style="margin:0 0 20px"><a href="${escape(mail.link)}" style="background:#2c7a20;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escape(mail.action)}</a></p>
+          <p style="margin:0;color:#5f6658;font-size:13px">${after}</p>
         </div>`,
     });
   }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { storeFor, stores } from '@/data/shop';
-import { AccountPage, Alert, Badge, Button, Field, Input, SettingRow } from '@/zapkart';
+import { AccountPage, Alert, Badge, Button, Field, Input, SettingRow, whenOpen } from '@/zapkart';
 
 export function AreasPage() {
   const [pin, setPin] = useState('');
@@ -24,14 +24,14 @@ export function AreasPage() {
         {checked && (
           <div aria-live="polite">
             {store
-              ? <Alert tone="success" title={`Yes, we deliver to ${checked}`} text={store.open ? `From ${store.name}, in about ${store.etaMinutes} minutes.` : `From ${store.name}. It opens at ${store.opensAt}.`} />
+              ? <Alert tone="success" title={`Yes, we deliver to ${checked}`} text={store.open ? `From ${store.name}, in about ${store.etaMinutes} minutes.` : store.paused ? `From ${store.name}. It isn’t taking orders right now.` : `From ${store.name}. It opens at ${store.opensAt}.`} />
               : <Alert tone="warning" title={`We don’t deliver to ${checked} yet`} text="No ZapKart store is close enough." />}
           </div>
         )}
         <section>
           <h2>Our stores in Bengaluru</h2>
           <div className="mn-rows">
-            {stores.map((s) => <SettingRow key={s.id} label={`Pincodes ${s.pincodes.join(', ')}`} value={s.name} action={<Badge tone={s.open ? 'success' : 'neutral'}>{s.open ? `About ${s.etaMinutes} min` : `Opens at ${s.opensAt}`}</Badge>} />)}
+            {stores.map((s) => <SettingRow key={s.id} label={`Pincodes ${s.pincodes.join(', ')}`} value={s.name} action={<Badge tone={s.open ? 'success' : 'neutral'}>{s.open ? `About ${s.etaMinutes} min` : whenOpen(s)}</Badge>} />)}
           </div>
         </section>
       </div>

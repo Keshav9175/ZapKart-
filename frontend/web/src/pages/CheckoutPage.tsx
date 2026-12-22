@@ -8,7 +8,7 @@ import { payWithRazorpay } from '@/checkout/razorpay';
 import { billRules, categories, findCategory, minOrder, storeFor } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
-import { Alert, Art, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, EmptyState, Field, fullName, Input, PaymentWays, placeIcon, rupees, showPhone, Text, type PaymentWay } from '@/zapkart';
+import { Alert, Art, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, closedText, closedTitle, EmptyState, Field, fullName, Input, PaymentWays, placeIcon, rupees, showPhone, Text, whenOpen, type PaymentWay } from '@/zapkart';
 
 /** Cash is only taken up to this amount (the server checks the same). */
 const CASH_LIMIT = 2000;
@@ -190,7 +190,7 @@ export function CheckoutPage() {
           <Card as="section" title="Delivery time" titleAs="h2">
             {store.open
               ? <CheckoutFact icon={Clock} title={`About ${store.etaMinutes} minutes`}><span>From {store.name}</span></CheckoutFact>
-              : <Alert tone="warning" title={`${store.name} is closed`} text={`Your cart is saved. You can order from ${store.opensAt}.`} />}
+              : <Alert tone="warning" title={closedTitle(store)} text={closedText(store)} />}
             <Field label="Note for the rider (optional)"><Input value={note} maxLength={80} disabled={busy} placeholder="Leave at the door" onChange={(e) => setNote(e.target.value)} /></Field>
           </Card>
 
@@ -223,7 +223,7 @@ export function CheckoutPage() {
           <div className="mn-checkout-pay">
             <div><span>To pay</span><strong>{rupees(bill.total)}</strong></div>
             <Button variant="primary" size="lg" loading={stage === 'waiting'} disabled={!store.open || short > 0 || stage === 'paying' || !!checking} onClick={() => void pay()}>
-              {!store.open ? `Opens at ${store.opensAt}` : short > 0 ? `Add ${rupees(short)} more to order` : cash ? 'Place order' : `Pay ${rupees(bill.total)}`}
+              {!store.open ? whenOpen(store) : short > 0 ? `Add ${rupees(short)} more to order` : cash ? 'Place order' : `Pay ${rupees(bill.total)}`}
             </Button>
           </div>
           <p className="mn-checkout-rules">Read our <Link to="/help/refunds">cancellation and refund rules</Link>.</p>

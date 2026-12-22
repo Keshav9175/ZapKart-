@@ -322,19 +322,20 @@ export class StoresService {
         need(viewer, 'stores.open');
         if (store.status === 'setup') need(viewer, 'stores.edit'); // the first opening is part of setting up
         if (store.status !== 'paused' && store.status !== 'setup') throw wrong(store.status === 'open' ? 'This store is already active.' : 'Bring the store back from the archive first.');
-        change = { status: 'open', pause_reason: null };
+        // Opened by hand while it is still busy: the automatic pause leaves it alone until it caught up
+        change = { status: 'open', pause_reason: null, auto_pause: this.db.raw("IF(auto_pause = 'paused', 'kept_open', NULL)") };
         text = `Made ${store.name} active`;
         break;
       case 'pause':
         need(viewer, 'stores.open');
         if (store.status !== 'open') throw wrong('Only an active store can be made inactive.');
-        change = { status: 'paused', pause_reason: body.reason };
+        change = { status: 'paused', pause_reason: body.reason, auto_pause: null };
         text = `Made ${store.name} inactive: ${body.reason!.toLowerCase()}`;
         break;
       case 'archive':
         need(viewer, 'stores.create');
         if (store.status === 'closed') throw wrong('This store is already archived.');
-        change = { status: 'closed', status_before_archive: store.status };
+        change = { status: 'closed', status_before_archive: store.status, auto_pause: null };
         text = `Archived the store ${store.name}`;
         break;
       case 'restore': {

@@ -3,7 +3,7 @@ import { getStoreStock } from '@/api/catalog';
 import { ApiError } from '@/api/client';
 import { getMyCoupons, type MyCoupons } from '@/api/account';
 import { getCoupon, getCoupons } from '@/api/offers';
-import { catalog } from '@/data/catalog';
+import { catalog, refreshStores } from '@/data/catalog';
 import { billRules, findCategory, findProduct, maxPerItem, noStore, places, storeFor, stores } from '@/data/shop';
 import { computeBill } from '@/zapkart/store/format';
 import { couponProblem, shownCoupons } from '@/zapkart/store/offers';
@@ -42,6 +42,19 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', again);
     return () => { live = false; document.removeEventListener('visibilitychange', again); };
   }, [store.id]);
+  // A store can stop taking orders, or start again, while the page is open: asked again once a minute and on coming back to the tab.
+  useEffect(() => {
+    let live = true;
+    const again = () => {
+      if (document.visibilityState !== 'visible') return;
+      refreshStores().then((list) => {
+        if (live) setStore((now) => { const fresh = list.find((s) => s.id === now.id); return !fresh || JSON.stringify(fresh) === JSON.stringify(now) ? now : fresh; });
+      }, () => { /* the server checks again at checkout */ });
+    };
+    const timer = window.setInterval(again, 60_000);
+    document.addEventListener('visibilitychange', again);
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', again); };
+  }, []);
   // Coupons from the API: the cart's list, plus hidden codes the shopper typed. The server checks the code again at checkout.
   const [listed, setListed] = useState<Coupon[]>([]);
   const [typed, setTyped] = useState<Coupon[]>([]);

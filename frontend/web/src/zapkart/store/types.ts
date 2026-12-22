@@ -71,6 +71,8 @@ export interface StoreBranch {
   pincodes: string[];
   etaMinutes: number;
   open: boolean;
+  /** Not open because the team, or too many waiting orders, stopped it for now. */
+  paused?: boolean;
   /** Shown when the store is closed: "7 am". */
   opensAt: string;
   /** Products this store does not carry. */
