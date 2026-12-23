@@ -3,11 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, type Transporter } from 'nodemailer';
 import { onVercel } from '../common/jobs.js';
 import type { Env } from '../config/env.js';
+import { button, codeBox, emailPage, escape, list, logoFile, paragraph } from './mail-template.js';
 
 /** An alert: a few lines of news and one button. */
 export interface AlertMail { subject: string; intro: string; lines: { text: string; link?: string }[]; action: string; link: string }
-
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Sends emails through Gmail. Every email the backend sends goes through here. */
 @Injectable()
@@ -48,14 +47,12 @@ export class MailService implements OnModuleInit {
       subject: `${code} is your ZapKart code`,
       // Plain text for every mail app, HTML for the ones that show it.
       text: `Your ZapKart ${what} is ${code}.\nIt works for 10 minutes. Never share it with anyone.\n\nDidn't ask for it? You can ignore this email.`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#1d2319">
-          <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
-          <p style="margin:0 0 8px">Your ${what} is</p>
-          <p style="margin:0 0 16px;font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p>
-          <p style="margin:0 0 8px">It works for 10 minutes. Never share it with anyone.</p>
-          <p style="margin:0;color:#5f6658;font-size:13px">Didn't ask for it? You can ignore this email.</p>
-        </div>`,
+      html: emailPage({
+        title: `Your ${what}`,
+        preview: 'It works for 10 minutes. Never share it with anyone.',
+        body: paragraph('Enter this code in ZapKart. It works for <strong>10 minutes</strong>.') + codeBox(code),
+        note: "Never share this code with anyone. Didn't ask for it? You can ignore this email.",
+      }),
     });
   }
 
@@ -68,12 +65,7 @@ export class MailService implements OnModuleInit {
       to,
       subject: 'Your ZapKart email was changed',
       text: `${text}\n\n${after}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#1d2319">
-          <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
-          <p style="margin:0 0 12px">${text}</p>
-          <p style="margin:0;color:#5f6658;font-size:13px">${after}</p>
-        </div>`,
+      html: emailPage({ title: 'Your email was changed', preview: text, body: paragraph(text), note: after }),
     });
   }
 
@@ -81,6 +73,7 @@ export class MailService implements OnModuleInit {
   async sendStaffInvite(to: string, name: string, invitedBy: string, link: string): Promise<void> {
     await this.sendLink(to, {
       subject: 'You are invited to the ZapKart admin panel',
+      title: 'Join the ZapKart admin panel',
       intro: `Hi ${name}, ${invitedBy} invited you to the ZapKart admin panel.`,
       action: 'Set your password',
       link,
@@ -92,6 +85,7 @@ export class MailService implements OnModuleInit {
   async sendPasswordReset(to: string, name: string, link: string): Promise<void> {
     await this.sendLink(to, {
       subject: 'Reset your ZapKart admin password',
+      title: 'Reset your password',
       intro: `Hi ${name}, someone asked to reset the password of your ZapKart admin account.`,
       action: 'Choose a new password',
       link,
@@ -99,19 +93,13 @@ export class MailService implements OnModuleInit {
     });
   }
 
-  private async sendLink(to: string, mail: { subject: string; intro: string; action: string; link: string; after: string }) {
+  private async sendLink(to: string, mail: { subject: string; title: string; intro: string; action: string; link: string; after: string }) {
     await this.deliver({
       from: this.from,
       to,
       subject: mail.subject,
       text: `${mail.intro}\n\n${mail.action}: ${mail.link}\n\n${mail.after}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#1d2319">
-          <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
-          <p style="margin:0 0 20px">${escape(mail.intro)}</p>
-          <p style="margin:0 0 20px"><a href="${escape(mail.link)}" style="background:#2c7a20;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escape(mail.action)}</a></p>
-          <p style="margin:0;color:#5f6658;font-size:13px">${escape(mail.after)}</p>
-        </div>`,
+      html: emailPage({ title: mail.title, preview: mail.intro, body: paragraph(escape(mail.intro)) + button(mail.action, mail.link), note: mail.after }),
     });
   }
 
@@ -127,14 +115,7 @@ export class MailService implements OnModuleInit {
       to,
       subject: mail.subject,
       text,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#1d2319">
-          <h2 style="margin:0 0 16px;color:#2c7a20">ZapKart</h2>
-          <p style="margin:0 0 12px">${escape(mail.intro)}</p>
-          <ul style="margin:0 0 20px;padding-left:20px;line-height:1.7">${mail.lines.map((l) => `<li>${l.link ? `<a href="${escape(l.link)}" style="color:#2c7a20">${escape(l.text)}</a>` : escape(l.text)}</li>`).join('')}</ul>
-          <p style="margin:0 0 20px"><a href="${escape(mail.link)}" style="background:#2c7a20;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escape(mail.action)}</a></p>
-          <p style="margin:0;color:#5f6658;font-size:13px">${after}</p>
-        </div>`,
+      html: emailPage({ title: mail.subject, preview: mail.lines.map((l) => l.text).join(', '), body: paragraph(escape(mail.intro)) + list(mail.lines) + button(mail.action, mail.link), note: after }),
     });
   }
 
@@ -144,6 +125,6 @@ export class MailService implements OnModuleInit {
       this.logger.log(`[not sent] To ${mail.to}: ${mail.subject}`);
       return;
     }
-    await this.gmail.sendMail(mail);
+    await this.gmail.sendMail({ ...mail, attachments: [logoFile] });
   }
 }
