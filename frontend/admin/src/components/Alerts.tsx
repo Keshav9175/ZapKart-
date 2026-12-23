@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { Bell, Warehouse, Clock3, Headset, MessageCircleQuestion, ShieldCheck, PackageX, RotateCcw, Sparkle, Store, UserPlus } from 'lucide-react';
 import { Button, Notification, NotificationList, Popover, plural, rupees, type IconType, type NotificationProps } from '@/zapkart';
 import type { Permission } from '@admin/access/permissions';
-import { ago, minutesSince, MINUTE } from '@admin/data/clock';
+import { ago, minutesSince } from '@admin/data/clock';
 import { isLate, isRunning, stockLevel } from '@admin/data/rules';
 import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
@@ -17,7 +17,8 @@ export interface AlertItem {
   tone: NotificationProps['tone'];
   text: string;
   meta?: string;
-  at: number;
+  /** When it started. Left out when we don't know, so no made-up time is shown. */
+  at?: number;
   to: string;
   needs: Permission;
 }
@@ -43,11 +44,11 @@ export function useAlerts(): AlertItem[] {
       });
       // A request with an open ticket is answered there
       mine.filter((o) => o.payment.state === 'refund-requested' && !waitingFix(o) && !openTicketOf(tickets, o.id)).forEach((o) => list.push({ id: `refund-${o.id}`, icon: RotateCcw, tone: 'warning', text: `Refund asked for ${o.id}`, meta: customers.find((c) => c.id === o.customerId)?.name, at: o.events.at(-1)?.at ?? o.placedAt, to: `/orders/${o.id}`, needs: 'orders.refund' }));
-      if (store.status === 'paused') list.push({ id: `paused-${store.id}`, icon: Store, tone: 'warning', text: `${store.name} is inactive`, meta: store.pauseReason, at: now - 28 * MINUTE, to: `/stores/${store.id}`, needs: 'stores.view' });
+      if (store.status === 'paused') list.push({ id: `paused-${store.id}`, icon: Store, tone: 'warning', text: `${store.name} is inactive`, meta: store.pauseReason, to: `/stores/${store.id}`, needs: 'stores.view' });
       if (!isRunning(store)) continue;
       // Only products on sale count: drafts and archived ones are not sold
       const gone = Object.entries(inventory[store.id] ?? {}).filter(([, r]) => stockLevel(r) === 'out').map(([sku]) => products.find((p) => p.id === sku.split('/')[0])).filter((p) => p?.status === 'live').map((p) => p!.name);
-      if (gone.length) list.push({ id: `out-${store.id}-${gone.length}`, icon: gone.length > 3 ? PackageX : Warehouse, tone: 'danger', text: `${plural(gone.length, 'item')} out of stock${at}`, meta: [...new Set(gone)].slice(0, 3).join(', '), at: now - 34 * MINUTE, to: '/inventory?level=out', needs: 'inventory.view' });
+      if (gone.length) list.push({ id: `out-${store.id}-${gone.length}`, icon: gone.length > 3 ? PackageX : Warehouse, tone: 'danger', text: `${plural(gone.length, 'item')} out of stock${at}`, meta: [...new Set(gone)].slice(0, 3).join(', '), to: '/inventory?level=out', needs: 'inventory.view' });
     }
     const named = (id: string) => customers.find((c) => c.id === id)?.name;
     tickets.filter(isOpen).forEach((t) => {
@@ -60,9 +61,9 @@ export function useAlerts(): AlertItem[] {
     const fresh = tickets.filter((t) => t.status === 'new' && !isReplyLate(t, now, settings));
     if (fresh.length) list.push({ id: `tickets-${fresh.length}`, icon: Headset, tone: 'warning', text: plural(fresh.length, 'new ticket'), meta: 'Nobody is working on these yet', at: Math.min(...fresh.map((t) => t.createdAt)), to: '/support', needs: 'tickets.reply' });
     const invited = staff.filter((s) => s.status === 'invited' && s.storeIds.some((id) => shownStores.some((x) => x.id === id)));
-    if (invited.length) list.push({ id: `invited-${invited.length}`, icon: UserPlus, tone: 'neutral', text: `${plural(invited.length, 'invite')} not accepted yet`, meta: invited.map((s) => s.name).join(', '), at: now - 60 * 20 * MINUTE, to: '/staff', needs: 'staff.manage' });
+    if (invited.length) list.push({ id: `invited-${invited.length}`, icon: UserPlus, tone: 'neutral', text: `${plural(invited.length, 'invite')} not accepted yet`, meta: invited.map((s) => s.name).join(', '), to: '/staff', needs: 'staff.manage' });
     const rank = { danger: 0, warning: 1, neutral: 2, primary: 2, success: 3, ai: 3 };
-    return list.filter((a) => can(a.needs)).sort((a, b) => rank[a.tone ?? 'neutral'] - rank[b.tone ?? 'neutral'] || Number(b.id.startsWith('late')) - Number(a.id.startsWith('late')) || a.at - b.at);
+    return list.filter((a) => can(a.needs)).sort((a, b) => rank[a.tone ?? 'neutral'] - rank[b.tone ?? 'neutral'] || Number(b.id.startsWith('late')) - Number(a.id.startsWith('late')) || (a.at ?? Infinity) - (b.at ?? Infinity) || 0);
   }, [orders, inventory, products, staff, now, settings, customers, shownStores, can, tickets, stores]);
 }
 
@@ -82,7 +83,7 @@ export function AlertsBell() {
       <NotificationList title="Alerts" unreadCount={unread} onMarkAllRead={() => setRead(alerts.map((a) => a.id))}>
         {alerts.length === 0 && <State art="all-done" title="Nothing needs you" text="New problems show up here." />}
         {alerts.map((a) => (
-          <Notification key={a.id} icon={a.icon} tone={a.tone} time={ago(a.at, now)} unread={!read.includes(a.id)} onClick={() => { setRead([...read, a.id]); setOpen(false); go(a.to); }}>
+          <Notification key={a.id} icon={a.icon} tone={a.tone} time={a.at !== undefined && ago(a.at, now)} unread={!read.includes(a.id)} onClick={() => { setRead([...read, a.id]); setOpen(false); go(a.to); }}>
             <strong>{a.text}</strong>{a.meta && <span className="adm-alert-meta">{a.meta}</span>}
           </Notification>
         ))}
