@@ -16,17 +16,13 @@ address, and that is why the login cookie works without our own domain.
 
 ## 1. The database (TiDB Cloud)
 
-1. Sign up at <https://tidbcloud.com> and create a **Starter** instance. It needs no card. Region: Mumbai if it is in the list, otherwise Singapore.
-2. Open the **SQL Editor** and run:
-
-   ```sql
-   CREATE DATABASE zapkart CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-   ```
-
-3. **Connect → General → Connection string**, and generate a password. The address looks like
+1. Sign up at <https://tidbcloud.com> and create a **Starter** instance, **MySQL Compatible**, spending limit **$0**. It needs no card.
+   The page may open on a paid plan: check that the summary says *Starter* and *$0.00 maximum/month*.
+   Region: **Singapore** (Mumbai isn't offered on Starter).
+2. **Connect → Generate Password**, and copy the connection string. It looks like
    `mysql://xxxx.root:PASSWORD@gateway01….tidbcloud.com:4000/test`.
 
-Not in Mumbai? Then change `bom1` in `backend/vercel.json` to `sin1` (Singapore), so the API runs next to the database.
+The API runs in Singapore too (`sin1` in `backend/vercel.json`), next to this database.
 
 ## 2. The settings file
 
@@ -36,8 +32,13 @@ In the `backend` folder:
 npm run online:env        # makes .env.vercel from your .env, with new secrets
 ```
 
-Open `backend/.env.vercel` and put the TiDB address after `MYSQL_URL=`. Change `test` at its end to `zapkart`,
-and delete anything after that word. Never share this file, and keep a copy of its `DATA_KEY` in your password manager.
+Open `backend/.env.vercel` and paste the connection string after `MYSQL_URL=`. Then:
+
+```bash
+npm run online:database   # makes the empty database, and corrects the end of the address
+```
+
+Never share this file, and keep a copy of its `DATA_KEY` in your password manager.
 
 ## 3. Let Vercel into MongoDB Atlas
 

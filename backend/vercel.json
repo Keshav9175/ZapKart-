@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nestjs",
   "regions": [
-    "bom1"
+    "sin1"
   ],
   "crons": [
     {
