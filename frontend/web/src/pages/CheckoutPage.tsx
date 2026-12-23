@@ -67,8 +67,10 @@ export function CheckoutPage() {
     if (!ready || placeAsked.current) return;
     placeAsked.current = true;
     if (address) return;
-    // The usual address is used when the same store delivers there. Otherwise we ask.
-    if (usual && storeFor(usual.pincode)?.id === store.id) changeLocation(usual, store);
+    // The usual address, or the only one this store delivers to. Otherwise we ask.
+    const near = account?.addresses.filter((a) => storeFor(a.pincode)?.id === store.id) ?? [];
+    const place = near.find((a) => a.id === usual?.id) ?? (near.length === 1 ? near[0] : undefined);
+    if (place) changeLocation(place, store);
     else openLocation();
     // Only on arrival, not when the address changes later
     // eslint-disable-next-line react-hooks/exhaustive-deps

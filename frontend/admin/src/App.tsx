@@ -197,6 +197,7 @@ function Pages() {
       <Routes>
         <Route element={<AppFrame />}>
           <Route index element={<Home />} />
+          <Route path="login" element={<Navigate to="/" replace />} />
           <Route path="orders" element={<Orders />} />
           <Route path="orders/:id" element={<OrderDetail />} />
           <Route path="inventory" element={<Inventory />} />

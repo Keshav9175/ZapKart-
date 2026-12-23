@@ -18,6 +18,8 @@ export const placeListSchema = z.object({
 
 export const placeIdSchema = z.string().regex(/^[\w-]{10,300}$/, 'This is not a place id');
 
+export const pincodeSchema = z.string().regex(/^[1-9]\d{5}$/, 'Type a 6-digit pincode');
+
 export const pinSchema = z.object({ lat, lng });
 
 export const pinAddressSchema = z.object({

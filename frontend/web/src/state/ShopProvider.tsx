@@ -4,26 +4,27 @@ import { ApiError } from '@/api/client';
 import { getMyCoupons, type MyCoupons } from '@/api/account';
 import { getCoupon, getCoupons } from '@/api/offers';
 import { catalog, refreshStores } from '@/data/catalog';
-import { billRules, findCategory, findProduct, firstPlace, maxPerItem, noStore, storeFor, stores } from '@/data/shop';
+import { billRules, findCategory, findProduct, firstPlace, maxPerItem, noStore, places, storeFor, stores } from '@/data/shop';
 import { computeBill } from '@/zapkart/store/format';
 import { couponProblem, shownCoupons } from '@/zapkart/store/offers';
 import type { CartLine, Coupon, DeliveryLocation, Pack, Product, StoreBranch } from '@/zapkart/store/types';
-import { loadAccount } from './account-storage';
+import { loadAccount, loadArea, saveArea } from './account-storage';
 import type { Entry } from './cart-storage';
 import { ShopContext, type CartChange, type ShopState } from './shop-context';
 import { useSavedCart } from './useSavedCart';
 
-/** The saved address that was chosen before the refresh. */
-function startPlace(): DeliveryLocation {
+/** Where we delivered last time: the saved address, or else the area. undefined for a new visitor. */
+function lastPlace(): DeliveryLocation | undefined {
   const account = loadAccount();
-  const place = account?.addresses.find((a) => a.id === account.deliverTo);
-  return place && storeFor(place.pincode) ? place : firstPlace;
+  return [account?.addresses.find((a) => a.id === account.deliverTo), loadArea()].find((p) => p && storeFor(p.pincode));
 }
 
 /** Cart, coupons, store and delivery location for the whole website. useSavedCart keeps the cart. */
 export function ShopProvider({ children }: { children: ReactNode }) {
   const { entries, setEntries, coupon: code, setCoupon, linkCart, unlinkCart } = useSavedCart();
-  const [location, setLocation] = useState<DeliveryLocation>(startPlace);
+  const [last] = useState(lastPlace);
+  const [location, setLocation] = useState<DeliveryLocation>(last ?? firstPlace);
+  const [placeChosen, setPlaceChosen] = useState(Boolean(last));
   const [store, setStore] = useState<StoreBranch>(() => storeFor(location.pincode) ?? stores[0] ?? noStore);
   // "productSlug/packKey" → units, for the store it was loaded for. Numbers of another store are never used.
   const [loaded, setLoaded] = useState<{ storeId: string; units: Map<string, number> } | null>(null);
@@ -148,6 +149,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const changeLocation = useCallback((next: DeliveryLocation, nextStore: StoreBranch) => {
     setLocation(next);
     setStore(nextStore);
+    setPlaceChosen(true);
+    const area = places.find((p) => p.pincode === next.pincode);
+    saveArea(area ?? { label: next.details?.area ?? next.pincode, line: `Pincode ${next.pincode}`, pincode: next.pincode });
     setEntries((prev) => prev.filter((e) => !nextStore.unavailable.includes(e.productId)));
   }, [setEntries]);
 
@@ -178,6 +182,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const state = useMemo<ShopState>(
     () => ({
       location,
+      placeChosen,
       store,
       lines,
       bill: computeBill(lines, billRules, problem ? undefined : coupon),
@@ -223,7 +228,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       missingAt: (other) => lines.map((l) => l.product).filter((p, i, all) => other.unavailable.includes(p.id) && all.indexOf(p) === i),
       changeLocation,
     }),
-    [location, store, lines, cartChanges, coupon, problem, listed, newShopper, checkCoupon, lookupCoupon, refreshCoupons, entries, cartOpen, locationOpen, inStore, setQuantity, changeLocation, setEntries, setCoupon, linkCart, unlinkCart],
+    [location, placeChosen, store, lines, cartChanges, coupon, problem, listed, newShopper, checkCoupon, lookupCoupon, refreshCoupons, entries, cartOpen, locationOpen, inStore, setQuantity, changeLocation, setEntries, setCoupon, linkCart, unlinkCart],
   );
 
   return <ShopContext.Provider value={state}>{children}</ShopContext.Provider>;

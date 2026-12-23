@@ -102,7 +102,7 @@ export const modules: ModuleInfo[] = [
   {
     id: 'people', label: 'Staff and roles', icon: UserCog, permissions: [
       { id: 'staff.view', label: 'See staff', description: 'Who works where, and their role.' },
-      { id: 'staff.manage', label: 'Invite and edit staff', description: 'Change a person’s role or store, or turn off their access.', needs: 'staff.view' },
+      { id: 'staff.manage', label: 'Invite and edit staff', description: 'Change a person’s role or store, deactivate them, or delete their account.', needs: 'staff.view' },
       { id: 'roles.manage', label: 'Manage roles', description: 'Create roles and choose what they can do.', needs: 'staff.view' },
     ],
   },

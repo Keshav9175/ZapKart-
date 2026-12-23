@@ -23,6 +23,8 @@ export interface PlacedOrder extends AccountOrder {
   placedAt: number;
   etaMinutes: number;
   storeId: string;
+  /** "ZapKart Baner". Missing on copies saved by an older version of the site. */
+  storeName?: string;
   lines: { productId: string; packId: string; name: string; pack: string; quantity: number; price: number; mrp: number }[];
   bill: Bill;
   coupon?: string;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Bike, CircleHelp, CircleX, Download, NotebookPen, PackagePlus, RotateCcw } from 'lucide-react';
+import { Bike, CircleHelp, CircleX, Download, NotebookPen, PackagePlus, RotateCcw, Store } from 'lucide-react';
 import { isPlaced, type PlacedOrder } from '@/checkout/orders';
 import { isActive } from '@/data/account';
 import { arrivesBy, boughtLine, canCancel, fixText, isLate, itemsIn, moneyGoesTo, orderLabel, when } from '@/data/order-rules';
@@ -89,6 +89,7 @@ export function OrderPage() {
                   <span>{address.line}, {address.pincode}</span>
                   <span>{address.receiver}{address.phone && `, ${showPhone(address.phone)}`}</span>
                 </CheckoutFact>
+                {order.storeName && <CheckoutFact icon={Store} title={`From ${order.storeName}`} />}
                 {order.note && <CheckoutFact icon={NotebookPen} title="Note for the rider"><span>{order.note}</span></CheckoutFact>}
               </div>
             </Card>

@@ -154,6 +154,9 @@ svg.lucide, .mn-icon { width: 16px; height: 16px; flex: none; stroke-width: 1.85
   transition: border-color var(--dur-fast), box-shadow var(--dur-fast), background-color var(--dur-fast);
 }
 .mn-input::placeholder, .mn-textarea::placeholder { color: var(--fg-tertiary); }
+/* Hidden password: our own dot (see make-dots-font.py). Phones would draw one about three times as big. */
+@font-face { font-family: "ZapKart Dots"; src: url("./password-dots.ttf") format("truetype"); font-display: block; }
+.mn-input--dots:not(:placeholder-shown) { font-family: "ZapKart Dots", var(--font-sans); }
 .mn-input:hover, .mn-select:hover, .mn-textarea:hover { border-color: light-dark(#c9c7c4, #4a4945); }
 .mn-input:focus, .mn-select:focus, .mn-textarea:focus { outline: none; border-color: var(--field-focus); box-shadow: 0 0 0 3px var(--field-glow); }
 .mn-input:disabled, .mn-select:disabled, .mn-textarea:disabled { background: var(--bg-subtle); color: var(--fg-disabled); cursor: not-allowed; }

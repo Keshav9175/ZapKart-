@@ -96,7 +96,7 @@ export const isRunning = (s: { status: StoreStatus }) => s.status === 'open' || 
 export const staffStatusInfo: Record<StaffStatus, { label: string; tone: StatusProps['tone'] }> = {
   active: { label: 'Active', tone: 'success' },
   invited: { label: 'Invited', tone: 'primary' },
-  off: { label: 'No access', tone: 'neutral' },
+  off: { label: 'Deactivated', tone: 'neutral' },
 };
 
 export const productStatusInfo: Record<CatalogProduct['status'], { label: string; tone: BadgeProps['tone'] }> = {

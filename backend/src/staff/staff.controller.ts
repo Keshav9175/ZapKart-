@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Patch } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Query, Patch } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { StaffPrincipal } from '../access/access.service.js';
 import { AdminRoute, Can, CurrentStaff } from '../access/staff-auth.guard.js';
-import { ApiBodyFrom, ApiErrors, ApiOk, ApiPathParam, ApiQueryFrom } from '../common/openapi.js';
+import { ApiBodyFrom, ApiErrors, ApiNoContent, ApiOk, ApiPathParam, ApiQueryFrom } from '../common/openapi.js';
 import { IdParam } from '../common/params.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import {
@@ -72,6 +72,24 @@ export class StaffController {
   )
   update(@IdParam() id: number, @Body(new ZodPipe(updateStaffSchema)) body: UpdateStaffBody, @CurrentStaff() viewer: StaffPrincipal) {
     return this.staff.update(id, body, viewer);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @Can('staff.manage')
+  @ApiOperation({
+    summary: 'Delete someone’s account',
+    description: 'For good. Ends every login at once, and the email can be invited again. Past orders, tickets and the activity log keep their name. To stop someone only for a while, use PATCH with status "off".',
+  })
+  @ApiPathParam('id', 'Staff id', 2)
+  @ApiNoContent('Deleted')
+  @ApiErrors(
+    [403, 'ROLE_TOO_HIGH; NOT_YOUR_STORE'],
+    [404, 'NO_STAFF'],
+    [409, 'SELF_CHANGE; LAST_SUPER_ADMIN; OWNER_VIA_PARTNER: store owners can only be turned off'],
+  )
+  remove(@IdParam() id: number, @CurrentStaff() viewer: StaffPrincipal) {
+    return this.staff.remove(id, viewer);
   }
 
   @Post(':id/invite')

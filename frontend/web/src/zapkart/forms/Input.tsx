@@ -108,7 +108,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
 export type PasswordInputProps = Omit<InputProps, 'type' | 'end'>;
 
 /** Password field with a show/hide toggle. */
-export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function PasswordInput(props, ref) {
+export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function PasswordInput({ className, ...props }, ref) {
   const [shown, setShown] = useState(false);
   return (
     <Input
@@ -116,6 +116,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(fu
       type={shown ? 'text' : 'password'}
       autoComplete="current-password"
       {...props}
+      className={cx(!shown && 'mn-input--dots', className)}
       end={
         <button
           type="button"

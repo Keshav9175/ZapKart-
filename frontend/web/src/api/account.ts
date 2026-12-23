@@ -120,7 +120,7 @@ export function toPlaced(o: ApiOrder): PlacedOrder {
     };
   });
   return {
-    id: o.id, status: o.status, placedAt: Date.parse(o.placedAt), etaMinutes: o.etaMinutes, storeId: o.store.id,
+    id: o.id, status: o.status, placedAt: Date.parse(o.placedAt), etaMinutes: o.etaMinutes, storeId: o.store.id, storeName: o.store.name,
     lines: o.lines.map((l) => ({
       productId: l.productId, packId: catalog.packs.get(l.packId)?.split('/')[1] ?? packKey(l.pack), name: l.name, pack: l.pack,
       quantity: l.quantity, price: rupees(l.price), mrp: rupees(l.mrp),

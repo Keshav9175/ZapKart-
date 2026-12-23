@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Ban, Lock, Mail, MapPin, Phone, RotateCcw, Send, ShieldCheck, UserPlus, UserX } from 'lucide-react';
-import { Alert, Avatar, Badge, Button, Checkbox, DescriptionList, Drawer, Field, Input, List, ListItem, Person, RadioGroup, rupees, Status, useToast } from '@/zapkart';
+import { Ban, Lock, Mail, MapPin, Pencil, Phone, RotateCcw, Send, ShieldCheck, Trash2, UserCheck, UserPlus, UserX } from 'lucide-react';
+import { Alert, Avatar, Badge, Button, Checkbox, DescriptionList, Drawer, Field, Input, List, ListItem, MenuItem, Person, RadioGroup, rupees, Status, useToast } from '@/zapkart';
 import { ConfirmDialog } from '@admin/components/Dialogs';
 import { differs, useUnsavedPanel } from '@admin/components/Unsaved';
 import { OrderStatusTag, ReplacementTag } from '@admin/components/Order';
 import { TicketRows } from '@admin/components/Ticket';
+import { RowMenu } from '@admin/components/RowMenu';
 import { ResourceTable } from '@admin/components/ResourceTable';
 import { Screen } from '@admin/components/Screen';
 import { ago } from '@admin/data/clock';
@@ -13,7 +14,7 @@ import { orderTotal, staffStatusInfo } from '@admin/data/rules';
 import type { Customer, Staff as StaffMember } from '@admin/data/types';
 import type { Role } from '@admin/access/permissions';
 import { ApiError } from '@/api/client';
-import { inviteStaff, resendInvite, updateStaff, useFailure, useTeam, type RoleRow, type StaffRow } from '@admin/api/access';
+import { deleteStaff, inviteStaff, resendInvite, updateStaff, useFailure, useTeam, type RoleRow, type StaffRow } from '@admin/api/access';
 import { blockCustomer, listCustomers } from '@admin/api/customers';
 import { useAdmin, useNow } from '@admin/state/AdminData';
 import { useSession } from '@admin/state/Session';
@@ -103,7 +104,7 @@ export function Staff() {
   const failure = useFailure();
   const [open, setOpen] = useOpen();
   const [invite, setInvite] = useState(false);
-  const [off, setOff] = useState(false);
+  const [ask, setAsk] = useState<{ kind: 'off' | 'delete'; person: StaffRow } | null>(null);
   const rows = storeId === 'all' ? staff : staff.filter((s) => s.storeIds.includes(storeId));
   const picked = rows.find((s) => s.id === open);
   const roleOf = (s: StaffMember) => roles.find((r) => r.id === s.roleId);
@@ -111,15 +112,21 @@ export function Staff() {
   // A manager can look after people below them, never themselves or another manager
   const mayEdit = (s: StaffMember) => can('staff.manage') && s.id !== user.id && (role.scope === 'all' || (roleOf(s)?.scope === 'store' && s.roleId !== role.id && s.roleId !== 'store-owner'))
     && (s.roleId !== 'super-admin' || role.id === 'super-admin');
-  const turnOff = async () => {
-    if (!picked) return;
+  // A store owner belongs to their business (Stores), so they can be deactivated but not deleted
+  const mayDelete = (s: StaffMember) => mayEdit(s) && s.roleId !== 'store-owner';
+  /** Runs one change, then closes the panel and loads the list again. */
+  const change = async (work: () => Promise<unknown>, done: Parameters<typeof toast>[0]) => {
     try {
-      await updateStaff(picked.dbId, { status: 'off' });
-      toast({ title: `${picked.name} can’t log in any more`, text: 'They were logged out everywhere.', tone: 'info' });
+      await work();
+      toast(done);
       setOpen(null);
       void reload();
     } catch (error) { const text = failure(error); if (text) toast({ title: 'Not changed', text, tone: 'danger' }); }
   };
+  const deactivate = (s: StaffRow) => change(() => updateStaff(s.dbId, { status: 'off' }), { title: `${s.name} is deactivated`, text: 'They can’t log in until you activate them again.', tone: 'info' });
+  const activate = (s: StaffRow) => change(() => updateStaff(s.dbId, { status: 'active' }), { title: `${s.name} can log in again` });
+  const remove = (s: StaffRow) => change(() => deleteStaff(s.dbId), { title: `${s.name} is deleted`, tone: 'info' });
+  const sendAgain = (s: StaffRow) => change(async () => { if (!(await resendInvite(s.dbId)).inviteSent) throw new Error('The email wasn’t sent. Try again in a minute.'); }, { title: 'Invite sent again', text: s.email });
   const inviteButton = <Button variant="primary" icon={UserPlus} onClick={() => setInvite(true)}>Invite person</Button>;
   return (
     <Screen title={role.scope === 'store' ? 'My team' : 'Staff'} needs="staff.view" actions={can('staff.manage') && inviteButton}>
@@ -134,11 +141,27 @@ export function Staff() {
           { key: 'place', header: 'Works at', hide: 'phone', render: (s) => <span className="u-muted">{place(s)}</span> },
           { key: 'status', header: 'Status', hide: 'phone', render: (s) => <Status tone={staffStatusInfo[s.status].tone}>{staffStatusInfo[s.status].label}</Status> },
           { key: 'lastSeen', header: 'Last seen', hide: 'tablet', render: (s) => <span className="u-muted">{s.lastSeen}</span> },
+          ...(can('staff.manage') ? [{
+            key: 'act', header: '', srHeader: 'Actions', width: 64, className: 'adm-col-more', render: (s: StaffRow) => mayEdit(s) && (
+              <RowMenu label={`Actions for ${s.name}`}>
+                <MenuItem icon={Pencil} onClick={() => setOpen(s.id)}>Edit</MenuItem>
+                {s.status === 'invited' && <MenuItem icon={Send} onClick={() => void sendAgain(s)}>Send invite again</MenuItem>}
+                {s.status === 'active' && <MenuItem icon={UserX} onClick={() => setAsk({ kind: 'off', person: s })}>Deactivate</MenuItem>}
+                {s.status === 'off' && <MenuItem icon={UserCheck} onClick={() => void activate(s)}>Activate</MenuItem>}
+                {mayDelete(s) && <MenuItem icon={Trash2} danger onClick={() => setAsk({ kind: 'delete', person: s })}>Delete</MenuItem>}
+              </RowMenu>
+            ),
+          }] : []),
         ]}
       />
-      {picked && <StaffDrawer key={picked.id} person={picked} roles={roles} staff={staff} editable={mayEdit(picked)} onClose={() => setOpen(null)} onOff={() => setOff(true)} onSaved={reload} />}
+      {picked && <StaffDrawer key={picked.id} person={picked} roles={roles} staff={staff} editable={mayEdit(picked)} onClose={() => setOpen(null)} onOff={() => setAsk({ kind: 'off', person: picked })} onDelete={mayDelete(picked) ? () => setAsk({ kind: 'delete', person: picked }) : undefined} onSaved={reload} />}
       {invite && <StaffDrawer roles={roles} staff={staff} onClose={() => setInvite(false)} editable onSaved={reload} />}
-      <ConfirmDialog open={off} onClose={() => setOff(false)} icon={UserX} title={`Turn off access for ${picked?.name}?`} confirm="Turn off access" text="They are logged out right away. Their past work stays in the activity log." onConfirm={() => void turnOff()} />
+      <ConfirmDialog open={ask?.kind === 'off'} onClose={() => setAsk(null)} icon={UserX} title={`Deactivate ${ask?.person.name}?`} confirm="Deactivate" cancel="Go back" text="They are logged out right away and can’t log in. You can activate them again at any time." onConfirm={() => { if (ask) void deactivate(ask.person); }} />
+      <ConfirmDialog
+        open={ask?.kind === 'delete'} onClose={() => setAsk(null)} icon={Trash2} title={`Delete ${ask?.person.name}?`} confirm="Delete" cancel="Go back"
+        text={ask?.person.status === 'invited' ? 'Their invite link stops working. You can invite them again later.' : 'Their account is removed for good and they are logged out right away. Past orders, tickets and the activity log keep their name.'}
+        onConfirm={() => { if (ask) void remove(ask.person); }}
+      />
     </Screen>
   );
 }
@@ -150,11 +173,13 @@ interface StaffDrawerProps {
   editable: boolean;
   onClose: () => void;
   onOff?: () => void;
+  /** Left out when this person can't be deleted. */
+  onDelete?: () => void;
   /** Reload the list after a change, so it shows what the server saved. */
   onSaved: () => void;
 }
 
-function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onSaved }: StaffDrawerProps) {
+function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onDelete, onSaved }: StaffDrawerProps) {
   const { role: me, myStores, user } = useSession();
   const { toast } = useToast();
   const failure = useFailure();
@@ -218,9 +243,10 @@ function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onSaved }
   return (
     <><Drawer open onClose={close} title={person?.name ?? 'Invite person'} leading={person && <Person name={person.name} label="" size="sm" />}
       footer={editable ? <><Button variant="primary" icon={person ? undefined : Send} loading={busy} disabled={!changed} onClick={() => save(false)}>{person ? 'Save changes' : 'Send invite'}</Button>
-        {person?.status === 'active' && onOff && <Button variant="danger-ghost" disabled={busy} onClick={onOff}>Turn off access</Button>}
-        {person?.status === 'off' && <Button disabled={busy} onClick={turnOn}>Turn on access</Button>}
-        {person?.status === 'invited' && <Button disabled={busy} onClick={sendAgain}>Send again</Button>}</> : undefined}>
+        {person?.status === 'active' && onOff && <Button variant="danger-ghost" disabled={busy} onClick={onOff}>Deactivate</Button>}
+        {person?.status === 'off' && <Button disabled={busy} onClick={turnOn}>Activate</Button>}
+        {person?.status === 'invited' && <Button disabled={busy} onClick={sendAgain}>Send again</Button>}
+        {person && onDelete && <Button variant="danger-ghost" icon={Trash2} disabled={busy} onClick={onDelete}>Delete</Button>}</> : undefined}>
       <fieldset className="adm-form adm-drawer" disabled={!editable}>
         {errors.top && <Alert tone="danger" title={errors.top} />}
         {person && !editable && <Alert tone="neutral" title={person.id === user.id ? 'This is you' : 'You can’t change this person'} text={person.id === user.id ? 'Someone else has to change your role or store.' : 'Ask a super admin.'} />}
