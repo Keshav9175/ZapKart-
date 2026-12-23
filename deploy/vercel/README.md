@@ -66,6 +66,8 @@ The API goes first. The names must be exactly these:
 | `zapkart-shop` | `frontend/web` | none (`VITE_GOOGLE_MAPS_KEY` for the map, see below) |
 | `zapkart-shop-admin` | `frontend/admin` | none |
 
+For the API, click **Create Project** first and then **Deploy**. Skip the Amazon S3 offer, and never click Upgrade.
+
 If Vercel gives a project another address, change it in both `frontend/*/vercel.json` files and in the API's settings.
 
 ## 6. Check it
@@ -85,3 +87,14 @@ If Vercel gives a project another address, change it in both `frontend/*/vercel.
   and once every morning (`src/common/jobs.ts`).
 - **Order numbers** can jump (ZK-10001, then ZK-40001): TiDB hands out numbers in blocks.
 - The Hobby plan is only for personal projects that don't earn money.
+
+## When something is wrong
+
+Look at the project's **Logs** in Vercel.
+
+| What you see | Why |
+|---|---|
+| `ERR_REQUIRE_ESM` | `NODE_OPTIONS` in `backend/vercel.json` is missing: Vercel turns off a Node feature that NestJS packages need. |
+| Every request hangs for a minute, and nothing in the log | `src/main.ts` waits for `listen()` while it is loading. Keep everything inside `start()`. |
+| `Invalid .env settings` | A setting is missing in the project's Environment Variables. After a change, redeploy. |
+| MongoDB can't connect | Atlas → Network Access: is `0.0.0.0/0` there? |
