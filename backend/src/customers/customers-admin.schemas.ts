@@ -5,6 +5,7 @@ import { z } from 'zod';
 export const adminCustomerSchema = z.object({
   id: z.number().int(),
   name: z.string().meta({ example: 'Asha Rao' }),
+  photoUrl: z.string().nullable().meta({ description: 'Their profile photo, or null.' }),
   phone: z.string().nullable().meta({ description: 'null without the customers.contact permission.', example: '9876543210' }),
   email: z.string().nullable().meta({ description: 'null without the customers.contact permission.' }),
   address: z.string().nullable().meta({ description: 'The default address. null without customers.contact, or when none is saved.' }),

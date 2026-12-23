@@ -81,7 +81,7 @@ function AskStoreDialog({ ticket, onClose }: { ticket: Ticket; onClose: () => vo
   return (
     <>
       <Modal open onClose={close} size="sm" title={`Ask the ${store} store`} icon={<IconBox size="lg" tone="primary" icon={Store} />} footer={<><Button onClick={close}>Go back</Button><Button variant="primary" loading={busy} onClick={send}>Ask the store</Button></>}>
-        <Field label="Your question" hint="The shopper does not see this." required error={error || undefined}><Textarea rows={3} maxLength={300} value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></Field>
+        <Field label="Your question" hint={ticket.orderId ? `Goes to ${store}, the store that packs order ${ticket.orderId}. The shopper does not see this.` : 'The shopper does not see this.'} required error={error || undefined}><Textarea rows={3} maxLength={300} value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></Field>
       </Modal>
       {dialog}
     </>

@@ -46,6 +46,15 @@ export class AccountService {
     return this.customers.toPublic(await this.mine(customerId));
   }
 
+  /** A new profile photo, or null to take it off. The old one is deleted. */
+  async setPhoto(customerId: number, bytes: Buffer | null): Promise<PublicCustomer> {
+    const { photoUrl } = await this.mine(customerId);
+    await this.uploads.changeAvatar(photoUrl, bytes, async (url) => {
+      await this.db('customers').where({ id: customerId }).whereNull('deleted_at').update({ photo_url: url });
+    });
+    return this.customers.toPublic(await this.mine(customerId));
+  }
+
   /* ============================================== a new number or email */
 
   async sendCode(customerId: number, body: ContactInput) {
@@ -104,9 +113,9 @@ export class AccountService {
    * try again (each step gives the same result when it runs twice).
    */
   async remove(customerId: number): Promise<void> {
-    const photos = await this.db.transaction(async (trx) => {
+    const { photos, avatar } = await this.db.transaction(async (trx) => {
       // Locked: a new order takes this lock too, so none can slip in while we look
-      const row = await trx('customers').where({ id: customerId }).whereNull('deleted_at').forUpdate().first<{ email: string | null } | undefined>('email');
+      const row = await trx('customers').where({ id: customerId }).whereNull('deleted_at').forUpdate().first<{ email: string | null; photo_url: string | null } | undefined>('email', 'photo_url');
       if (!row) throw new UnauthorizedException({ code: 'NO_SESSION', message: 'Please log in again.' });
 
       const active = await trx('orders').where({ customer_id: customerId }).whereNotIn('status', ['delivered', 'cancelled']).first('id');
@@ -119,7 +128,7 @@ export class AccountService {
       const now = new Date();
 
       await trx('customers').where({ id: customerId }).update({
-        ...GONE, phone: null, email: null, wants_offers: false, deleted_at: now, token_version: trx.raw('token_version + 1'),
+        ...GONE, phone: null, email: null, photo_url: null, wants_offers: false, deleted_at: now, token_version: trx.raw('token_version + 1'),
       });
       await trx('refresh_tokens').where({ subject_type: 'customer', subject_id: customerId }).delete();
       await trx('customer_addresses').where({ customer_id: customerId }).delete();
@@ -136,10 +145,11 @@ export class AccountService {
       await this.reviews.updateMany({ customerId }, { $set: { name: 'ZapKart shopper' } });
       await this.cart.forget(customerId);
       if (row.email) await this.otp.forget(row.email);
-      return found;
+      return { photos: found, avatar: row.photo_url };
     });
     // Last, because files can't be rolled back
     await this.uploads.remove('tickets', photos);
+    if (avatar) await this.uploads.removeQuietly(avatar);
     this.logger.log(`Shopper ${customerId} deleted their account`);
   }
 

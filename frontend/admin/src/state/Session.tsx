@@ -94,7 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [storeId, setStoreId] = useState('all');
   const lastRefresh = useRef(0);
 
-  const setMe = useCallback((next: Me) => { setMeState(next); lastRefresh.current = Date.now(); }, []);
+  // The same answer again (every 12 minutes) keeps the old object, so nothing on screen redraws for it
+  const setMe = useCallback((next: Me) => {
+    setMeState((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+    lastRefresh.current = Date.now();
+  }, []);
   const end = useCallback(() => { setMeState(null); setStatus('out'); setStoreId('all'); }, []);
 
   /** Swap the refresh cookie for a new access token. Logged out when the cookie is missing, expired or revoked. */
@@ -117,14 +121,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', wake); };
   }, [status, check]);
 
+  const logIn = useCallback(async (email: string, password: string) => {
+    const found = await auth.logIn(email, password);
+    setMe(found); setStoreId('all'); setStatus('in');
+  }, [setMe]);
+  // Must stay the same function: useFailure() and every load on the pages depend on it.
+  // A new one would make them all load again and throw away what the person is typing.
+  const logOut = useCallback(() => { void auth.logOut().catch(() => undefined); end(); }, [end]);
+
   const value = useMemo<AuthValue>(() => ({
-    status, me, setMe, check, storeId, setStoreId,
-    logIn: async (email, password) => {
-      const found = await auth.logIn(email, password);
-      setMe(found); setStoreId('all'); setStatus('in');
-    },
-    logOut: () => { void auth.logOut().catch(() => undefined); end(); },
-  }), [status, me, setMe, check, end, storeId]);
+    status, me, setMe, check, storeId, setStoreId, logIn, logOut,
+  }), [status, me, setMe, check, storeId, logIn, logOut]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 

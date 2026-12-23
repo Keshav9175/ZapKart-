@@ -142,7 +142,7 @@ function StoreView({ store }: { store: StoreRecord }) {
           )}
           </div>
           {can('staff.view') && <Card as="section" title="Team" titleAs="h2" flush actions={<ButtonLink as={Link} to="/staff" size="sm" variant="ghost">Manage team</ButtonLink>}>
-            {team.length === 0 ? <State art="no-team" title="No team yet" text="Invite a manager and a packer to start." /> : <List>{team.map((s) => <ListItem key={s.id} leading={<Avatar name={s.name} size="md" status={s.onShift ? 'online' : false} />} title={s.name} sub={roles.find((r) => r.id === s.roleId)?.name} meta={<span className="u-muted">{s.status === 'invited' ? 'Invited' : s.onShift ? 'On shift' : ''}</span>} />)}</List>}
+            {team.length === 0 ? <State art="no-team" title="No team yet" text="Invite a manager and a packer to start." /> : <List>{team.map((s) => <ListItem key={s.id} leading={<Avatar name={s.name} src={s.photo} size="md" status={s.onShift ? 'online' : false} />} title={s.name} sub={roles.find((r) => r.id === s.roleId)?.name} meta={<span className="u-muted">{s.status === 'invited' ? 'Invited' : s.onShift ? 'On shift' : ''}</span>} />)}</List>}
           </Card>}
         </div>
       </div>

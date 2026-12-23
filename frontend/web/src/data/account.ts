@@ -11,8 +11,11 @@ export interface AccountOrder {
 }
 export const isActive = (o: AccountOrder) => o.status !== 'delivered' && o.status !== 'cancelled';
 
+/** A shopper who is logged in: every detail is known, and maybe a photo. */
+export type Shopper = Required<Omit<AccountUser, 'photo'>> & Pick<AccountUser, 'photo'>;
+
 export interface Account {
-  user: Required<AccountUser>;
+  user: Shopper;
   /** Wants offer messages. Order updates always come. */
   offers: boolean;
   /** Signed up just now. Decides who gets new shopper coupons. */

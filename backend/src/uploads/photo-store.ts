@@ -1,7 +1,11 @@
 import { GetObjectCommand, DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { mongo, type Connection } from 'mongoose';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+
+const { Binary } = mongo;
+type Binary = InstanceType<typeof mongo.Binary>;
 
 /** A place that keeps photos. `key` is always "<folder>/<random name>.<type>", made by UploadsService. */
 export interface PhotoStore {
@@ -36,15 +40,46 @@ export class DiskPhotoStore implements PhotoStore {
   }
 }
 
-/** Vercel has no disk that lasts. Without a bucket, a photo is refused instead of lost. */
-export class NoPhotoStore implements PhotoStore {
-  save(): Promise<void> {
-    throw new ServiceUnavailableException({ code: 'NO_PHOTO_STORAGE', message: 'Photos can’t be uploaded on this copy of ZapKart yet.' });
+/** All photos together may take this much in MongoDB: the free Atlas plan has 512 MB for everything. */
+const MONGO_LIMIT = 200 * 1024 * 1024;
+
+interface PhotoDoc { _id: string; bytes: Binary; size: number; at: Date }
+
+/**
+ * Photos in the MongoDB collection "photos". For Vercel, which has no disk that lasts: free, and nothing new to sign up for.
+ * Fine for a small shop. A busy one sets S3_BUCKET.
+ */
+export class MongoPhotoStore implements PhotoStore {
+  constructor(private readonly db: Connection) {}
+
+  private get photos() { return this.db.collection<PhotoDoc>('photos'); }
+
+  async save(key: string, bytes: Buffer) {
+    if ((await this.used()) + bytes.length > MONGO_LIMIT) {
+      throw new ServiceUnavailableException({ code: 'NO_PHOTO_SPACE', message: 'There is no space left for new photos. Tell the ZapKart team.' });
+    }
+    await this.photos.insertOne({ _id: key, bytes: new Binary(bytes), size: bytes.length, at: new Date() });
   }
 
-  async read() { return null; }
+  /** Bytes in use. MongoDB keeps this count itself, so no photo has to be read for it. */
+  private async used(): Promise<number> {
+    try {
+      const [stats] = await this.photos.aggregate<{ storageStats: { size: number } }>([{ $collStats: { storageStats: {} } }]).toArray();
+      return stats?.storageStats.size ?? 0;
+    } catch (error) {
+      if ((error as { codeName?: string }).codeName === 'NamespaceNotFound') return 0; // the very first photo
+      throw error;
+    }
+  }
 
-  async remove() { /* nothing was ever kept */ }
+  async read(key: string) {
+    const photo = await this.photos.findOne({ _id: key }, { promoteBuffers: true });
+    return photo ? Buffer.from(photo.bytes as unknown as Buffer) : null;
+  }
+
+  async remove(key: string) {
+    await this.photos.deleteOne({ _id: key });
+  }
 }
 
 interface S3Settings {

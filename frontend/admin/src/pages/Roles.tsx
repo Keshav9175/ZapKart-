@@ -76,7 +76,7 @@ export function RoleList({ draft, setDraft, team }: { draft: AccessDraft; setDra
               <article key={r.id} className="mn-card adm-store-card adm-role-card">
                 <div className="adm-store-head"><h2><Link to={`/settings/roles/${r.id}`}>{r.name}</Link></h2>{r.locked ? <Badge icon={Lock}>Fixed</Badge> : !r.builtIn && <Badge>Custom</Badge>}</div>
                 <p className="u-muted u-m-0">{r.description}</p>
-                <div className="adm-role-foot"><span className="u-row">{people.length > 0 && <AvatarStack names={people.map((p) => p.name)} size="xs" max={3} />}{people.length === 1 ? '1 person' : `${people.length || 'No'} people`}</span><span className="u-muted">{r.scope === 'all' ? 'All stores' : 'Assigned store'}</span></div>
+                <div className="adm-role-foot"><span className="u-row">{people.length > 0 && <AvatarStack names={people.map((p) => p.name)} photos={people.map((p) => p.photo)} size="xs" max={3} />}{people.length === 1 ? '1 person' : `${people.length || 'No'} people`}</span><span className="u-muted">{r.scope === 'all' ? 'All stores' : 'Assigned store'}</span></div>
               </article>
             );
           })}

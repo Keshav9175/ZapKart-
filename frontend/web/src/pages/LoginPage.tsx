@@ -16,9 +16,7 @@ const sitePath = (path: string | null | undefined) =>
 const toCodeRequest = ({ mode, contact, user }: AccountRequest): CodeRequest =>
   mode === 'signup'
     ? { mode, firstName: user.firstName ?? '', lastName: user.lastName ?? '', phone: user.phone ?? '', email: user.email ?? '' }
-    : contact.phone
-      ? { mode, phone: contact.phone }
-      : { mode, email: contact.email ?? '' };
+    : { mode, email: contact.email ?? '' };
 
 /** Only while developing: a reminder that the backend terminal shows the code too. */
 const DEV_HINT = import.meta.env.DEV ? 'Development: the code is also printed in the backend terminal.' : undefined;
@@ -59,7 +57,7 @@ export function LoginPage({ mode }: { mode: AccountMode }) {
   const checkCode = async (request: AccountRequest, code: string): Promise<AccountUser> => {
     const who = await verifyCode(toCodeRequest(request), code);
     customer.current = who;
-    return { firstName: who.firstName, lastName: who.lastName, phone: who.phone, email: who.email };
+    return { firstName: who.firstName, lastName: who.lastName, phone: who.phone, email: who.email, photo: who.photoUrl ?? undefined };
   };
 
   // Already logged in: nothing to do here. Right after logging in this sends the shopper the same way.

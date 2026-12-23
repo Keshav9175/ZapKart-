@@ -10,6 +10,7 @@ export interface Customer {
   phone: string | null;
   email: string | null;
   wantsOffers: boolean;
+  photoUrl: string | null;
   blocked: boolean;
   tokenVersion: number;
 }
@@ -22,6 +23,7 @@ export interface PublicCustomer {
   phone: string;
   email: string;
   wantsOffers: boolean;
+  photoUrl: string | null;
 }
 
 /** One row of the customers table, exactly as MySQL gives it back. */
@@ -32,6 +34,7 @@ interface CustomerRow {
   phone: string | null;
   email: string | null;
   wants_offers: number; // MySQL BOOLEAN comes back as 0 or 1
+  photo_url: string | null;
   blocked: number;
   token_version: number;
   deleted_at: Date | null;
@@ -44,6 +47,7 @@ const fromRow = (row: CustomerRow): Customer => ({
   phone: row.phone,
   email: row.email,
   wantsOffers: Boolean(row.wants_offers),
+  photoUrl: row.photo_url,
   blocked: Boolean(row.blocked),
   tokenVersion: row.token_version,
 });
@@ -97,6 +101,7 @@ export class CustomersService {
       phone: customer.phone ?? '',
       email: customer.email ?? '',
       wantsOffers: customer.wantsOffers,
+      photoUrl: customer.photoUrl,
     };
   }
 }

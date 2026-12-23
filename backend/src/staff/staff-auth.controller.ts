@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Patch, Post, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
 import type { StaffPrincipal } from '../access/access.service.js';
@@ -9,6 +10,7 @@ import { REFRESH_TOKEN_DAYS } from '../auth/tokens.service.js';
 import { ApiBodyFrom, ApiErrors, ApiNoContent, ApiOk } from '../common/openapi.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import type { Env } from '../config/env.js';
+import { MAX_AVATAR_BYTES } from '../uploads/uploads.service.js';
 import { StaffAuthService, type StaffSession } from './staff-auth.service.js';
 import {
   changePasswordSchema, forgotPasswordSchema, loginSchema, meSchema, setPasswordSchema, staffSessionSchema, updateProfileSchema,
@@ -22,7 +24,7 @@ const STAFF_COOKIE = 'zk_staff';
 /**
  * Admin panel login. All addresses start with /api/v1/admin/auth.
  *   POST login / refresh / logout
- *   GET  me, PATCH me, POST password
+ *   GET  me, PATCH me, POST/DELETE me/photo, POST password
  *   POST forgot-password → reset-password, and accept-invite
  */
 @ApiTags('Admin: login')
@@ -84,6 +86,29 @@ export class StaffAuthController {
   @ApiErrors([400, 'INVALID_INPUT'])
   updateMe(@Body(new ZodPipe(updateProfileSchema)) body: UpdateProfileBody, @CurrentStaff() staff: StaffPrincipal) {
     return this.auth.updateProfile(staff, body);
+  }
+
+  @Post('me/photo')
+  @HttpCode(200)
+  @AdminRoute()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: MAX_AVATAR_BYTES, files: 1, fields: 0 } }))
+  @ApiOperation({ summary: 'Upload my profile photo', description: 'Form data with one file in the field "photo": JPG, PNG or WebP, up to 100 KB. The admin panel makes it 256 x 256 first. Replaces the old photo.' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', required: ['photo'], properties: { photo: { type: 'string', format: 'binary' } } } })
+  @ApiOk(meSchema)
+  @ApiErrors([400, 'NOT_A_PHOTO; NO_FILE'], [413, 'TOO_LARGE: over 100 KB'])
+  setPhoto(@UploadedFile() file: { buffer: Buffer } | undefined, @CurrentStaff() staff: StaffPrincipal) {
+    if (!file) throw new BadRequestException({ code: 'NO_FILE', field: 'photo', message: 'Choose a photo.' });
+    return this.auth.setPhoto(staff, file.buffer);
+  }
+
+  @Delete('me/photo')
+  @AdminRoute()
+  @ApiOperation({ summary: 'Take off my profile photo' })
+  @ApiOk(meSchema)
+  removePhoto(@CurrentStaff() staff: StaffPrincipal) {
+    return this.auth.setPhoto(staff, null);
   }
 
   @Post('password')

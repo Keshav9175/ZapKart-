@@ -155,6 +155,9 @@ export async function inviteStaff(body: { name: string; email: string; roleId: n
 export const updateStaff = async (dbId: number, change: { name?: string; roleId?: number; storeIds?: number[]; status?: 'active' | 'off' }) =>
   toStaffRow(await api<ApiStaff>(`/admin/staff/${dbId}`, { method: 'PATCH', body: change }));
 
+/** For good. Past work keeps their name; the email can be invited again. */
+export const deleteStaff = (dbId: number) => api<void>(`/admin/staff/${dbId}`, { method: 'DELETE' });
+
 export const resendInvite = (dbId: number) => api<{ inviteSent: boolean }>(`/admin/staff/${dbId}/invite`, { method: 'POST' });
 
 /** Roles and staff together: the Staff page and the Roles screens both need both. */

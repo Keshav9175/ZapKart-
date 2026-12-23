@@ -3,11 +3,10 @@ import { Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { ApiError } from '@/api/client';
 import { sendContactCode } from '@/api/profile';
-import { isActive } from '@/data/account';
+import { isActive, type Shopper } from '@/data/account';
 import { useAccount } from '@/state/account-context';
 import {
-  AccountPage, Alert, Button, cleanText, CodeForm, ConfirmDialog, EmailField, emailError, focusFirstError, fullName, Modal, nameError, NameFields, phoneError, PhoneField, SettingRow, showPhone, Switch, useDiscard, useToast,
-  type AccountUser,
+  AccountPage, Alert, AvatarUpload, Button, cleanText, CodeForm, ConfirmDialog, EmailField, emailError, focusFirstError, fullName, Modal, nameError, NameFields, phoneError, PhoneField, SettingRow, showPhone, Switch, useDiscard, useToast,
 } from '@/zapkart';
 
 type Part = 'name' | 'phone' | 'email';
@@ -19,7 +18,7 @@ const saved: Record<Part, string> = { name: 'Name saved', phone: 'Mobile number 
 interface EditDialogProps {
   /** What is being changed. Leave out to keep the dialog closed. */
   part?: Part;
-  user: Required<AccountUser>;
+  user: Shopper;
   onClose: () => void;
   /** Told once the change is saved on the server. */
   onSaved: (part: Part) => void;
@@ -116,7 +115,7 @@ function EditDialog({ part, user, onClose, onSaved }: EditDialogProps) {
 }
 
 export function ProfilePage() {
-  const { account, setOffers, deleteAccount } = useAccount();
+  const { account, savePhoto, setOffers, deleteAccount } = useAccount();
   const { toast } = useToast();
   const [part, setPart] = useState<Part>();
   const [deleting, setDeleting] = useState(false);
@@ -128,6 +127,10 @@ export function ProfilePage() {
   return (
     <AccountPage title="Profile" linkAs={Link} backTo="/account">
       <div className="mn-rows">
+        <AvatarUpload
+          name={fullName(user)} src={user.photo}
+          onUpload={async (photo) => { await savePhoto(photo); toast({ title: 'Photo saved' }); }} onRemove={async () => { await savePhoto(null); toast({ title: 'Photo removed' }); }}
+        />
         <SettingRow label="Name" value={fullName(user)} action={edit('name', 'Edit name')} />
         <SettingRow label="Mobile number" value={showPhone(user.phone)} action={edit('phone', 'Change mobile number')} />
         <SettingRow label="Email" value={user.email} action={edit('email', 'Change email')} />

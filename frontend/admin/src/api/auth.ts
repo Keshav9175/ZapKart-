@@ -89,6 +89,14 @@ export async function changePassword(currentPassword: string, newPassword: strin
 export const updateProfile = (change: { name?: string; phone?: string | null; onShift?: boolean }) =>
   api<Me>('/admin/auth/me', { method: 'PATCH', body: change });
 
+/** `photo`: already square and small (squarePhoto). Replaces the old one. */
+export function savePhoto(photo: Blob) {
+  const body = new FormData();
+  body.append('photo', photo, 'photo.jpg');
+  return api<Me>('/admin/auth/me/photo', { method: 'POST', body });
+}
+export const removePhoto = () => api<Me>('/admin/auth/me/photo', { method: 'DELETE' });
+
 /** Same rule as the API: 10 to 128 characters. */
 export const passwordProblem = (password: string) =>
   password.length < 10 ? 'Use at least 10 characters.' : password.length > 128 ? 'Use at most 128 characters.' : '';

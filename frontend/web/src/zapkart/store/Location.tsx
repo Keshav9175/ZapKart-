@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowLeft, Briefcase, Check, Home, LocateFixed, MapPin, Search } from 'lucide-react';
 import { cx } from '../core/utils';
 import { EmptyState } from '../feedback/EmptyState';
@@ -154,14 +154,14 @@ export interface MapTools {
   /** Places in India that match, without their point. Few a day, so ask only when the person presses Enter. */
   find: (query: string) => Promise<{ id: string; label: string; line: string }[]>;
   pointOf: (id: string) => Promise<MapPoint>;
+  /** The middle of a PIN code. */
+  pointOfPincode: (pincode: string) => Promise<MapPoint>;
   /** The address under the pin. */
   lookUp: (at: MapPoint) => Promise<{ street: string; area: string; city: string; pincode: string }>;
   /** Where the person is now. */
   detect: () => Promise<MapPoint>;
 }
 
-/** Shown when we know the pincode but not the point. */
-const CITY: MapPoint = { lat: 12.9716, lng: 77.5946 };
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
 /** Closer than this, in degrees: 0.0005 is about 50 m, 0.027 about 3 km. */
 const within = (reach: number, a: MapPoint, b?: MapPoint) => b !== undefined && Math.hypot(a.lat - b.lat, a.lng - b.lng) < reach;
@@ -181,13 +181,16 @@ export interface MapStepProps {
  */
 export function MapStep({ area: first, storeFor, search, tools, onConfirm }: MapStepProps) {
   const [area, setArea] = useState(first);
-  const [center, setCenter] = useState<MapPoint>(first.at ?? CITY);
+  // Empty until we know where the PIN code is. The map waits for it: another city would be wrong.
+  const [center, setCenter] = useState<MapPoint | undefined>(first.at);
   const pin = useRef(center);
+  // Only the middle of a PIN code is known: show the neighbourhood, not one building
+  const [wide, setWide] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ query: string; places: { id: string; label: string; line: string }[] }>();
   const [busy, setBusy] = useState<'find' | 'locate' | 'confirm'>();
   const [problem, setProblem] = useState('');
-  const [noMap, setNoMap] = useState(!hasMap);
+  const [noMap, setNoMap] = useState(!hasMap || (!first.at && !first.pincode));
   // The pin was dragged away from the place that is named under the map
   const [moved, setMoved] = useState(false);
   const store = storeFor(area.pincode);
@@ -202,14 +205,38 @@ export function MapStep({ area: first, storeFor, search, tools, onConfirm }: Map
     try { await job(); } catch (error) { setProblem(messageOf(error)); }
     setBusy(undefined);
   };
-  const show = (next: DeliveryLocation) => { const at = { ...(next.at ?? CITY) }; setArea(next); setCenter(at); setMoved(false); pin.current = at; setQuery(''); setProblem(''); };
-  const spot = (label: string, line: string, at: MapPoint) => show({ id: 'spot', label, line, pincode: '', at });
+  const put = (next: DeliveryLocation, point: MapPoint) => { const at = { ...point }; setArea({ ...next, at }); setCenter(at); setWide(!next.at); setMoved(false); pin.current = at; setQuery(''); setProblem(''); };
+  /** Moves to an area. One we only know the PIN code of is looked up first. */
+  const show = (next: DeliveryLocation) => {
+    if (next.at) return put(next, next.at);
+    const without = () => { setArea(next); setQuery(''); setNoMap(true); };
+    if (noMap) return without();
+    return void run('find', async () => {
+      try {
+        put(next, await tools.pointOfPincode(next.pincode));
+      } catch (error) {
+        if ((error as { code?: string }).code === 'NO_PINCODE' && !storeFor(next.pincode)) throw error;
+        without(); // the area is still right, so go on without the map
+      }
+    });
+  };
+  // Opened with only a PIN code
+  const begun = useRef(false);
+  useEffect(() => {
+    if (begun.current || center) return;
+    begun.current = true;
+    if (!noMap) show(first);
+    // Only when the step opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const spot = (label: string, line: string, at: MapPoint) => put({ id: 'spot', label, line, pincode: '', at }, at);
   const locate = () => run('locate', async () => { const at = await tools.detect(); spot('Your current location', 'Check that the pin is on your building', at); });
   const find = () => run('find', async () => { const list = await tools.find(typed); setResults({ query: typed, places: list }); });
   const open = (p: { id: string; label: string; line: string }) => run('find', async () => { const at = await tools.pointOf(p.id); spot(p.label, p.line, at); });
   const confirm = () => run('confirm', async () => {
     if (noMap) return onConfirm(area, '');
     const at = pin.current;
+    if (!at) return;
     let under: Awaited<ReturnType<MapTools['lookUp']>>;
     try {
       under = await tools.lookUp(at);
@@ -226,7 +253,8 @@ export function MapStep({ area: first, storeFor, search, tools, onConfirm }: Map
     <div className="mn-mapstep">
       {noMap && <Alert tone="info" title="The map isn’t available right now" text="Pick your area here. You type your street on the next page." />}
       <div className={cx('mn-mapstep-map', noMap && 'is-off')}>
-        {!noMap && <PinMap center={center} zoom={area.at ? 17 : 12} onMove={(at) => { if (at.lat !== pin.current.lat || at.lng !== pin.current.lng) setProblem(''); pin.current = at; setMoved(!within(0.0005, at, area.at ?? CITY)); }} onLocate={locate} locating={busy === 'locate'} onFail={() => setNoMap(true)} />}
+        {!noMap && !center && !problem && <p className="mn-mapstep-wait" role="status">Finding {first.pincode} on the map…</p>}
+        {!noMap && center && <PinMap center={center} zoom={wide ? 14 : 17} onMove={(at) => { if (at.lat !== pin.current?.lat || at.lng !== pin.current.lng) setProblem(''); pin.current = at; setMoved(!within(0.0005, at, area.at)); }} onLocate={locate} locating={busy === 'locate'} onFail={() => setNoMap(true)} />}
         <form role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) show(found[0]); else if (!noMap && typed.length >= 3) void find(); }}>
           <SearchInput aria-label="Search on the map" placeholder={noMap ? 'Search area or pincode' : 'Search area, building or pincode'} autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           {typed && (
@@ -245,7 +273,7 @@ export function MapStep({ area: first, storeFor, search, tools, onConfirm }: Map
         <span className="mn-place-text" aria-live="polite"><span className="mn-place-name">{moved && !noMap ? 'Pin moved' : area.label}</span><span className="mn-place-line">{moved && !noMap ? 'Confirm to see the address here' : !noMap || store ? area.line : area.pincode ? 'We don’t deliver here yet' : 'Pick your area above'}</span></span>
         {store?.open && (noMap || !moved) && <DeliveryTime minutes={store.etaMinutes} />}
       </div>
-      <Button variant="primary" size="lg" block loading={busy === 'confirm'} disabled={noMap && !store} onClick={confirm}>{noMap ? 'Continue' : 'Confirm location'}</Button>
+      <Button variant="primary" size="lg" block loading={busy === 'confirm'} disabled={noMap ? !store : !center} onClick={confirm}>{noMap ? 'Continue' : 'Confirm location'}</Button>
     </div>
   );
 }

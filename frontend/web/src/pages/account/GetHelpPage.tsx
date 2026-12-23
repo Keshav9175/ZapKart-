@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { isPlaced, type PlacedOrder } from '@/checkout/orders';
 import { isActive } from '@/data/account';
-import { arrivesBy, boughtLine, isLate, leftOf, moneyGoesTo, refundValue, upiError } from '@/data/order-rules';
+import { arrivesBy, boughtLine, isLate, itemsIn, leftOf, moneyGoesTo, refundValue, upiError, when } from '@/data/order-rules';
 import { categories, findCategory } from '@/data/shop';
 import { problemInfo, problemsFor, type ProblemType } from '@/data/support';
 import { OrderProgress } from '@/orders/OrderProgress';
@@ -151,6 +151,7 @@ function HelpForm({ order }: { order: PlacedOrder }) {
       <div className="mn-card-body">
         <Segments value={index + 1} total={steps.length} label="Step" />
         <h2 ref={heading} tabIndex={-1}>{titles[step]}</h2>
+        {step === 'problem' && <p>{[order.storeName, when(order.placedAt), itemsIn(order.lines)].filter(Boolean).join(' · ')}</p>}
 
         {step === 'problem' && (
           <>

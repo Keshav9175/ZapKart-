@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactNode } from 'react';
-import { FileCheck, FileText, FileWarning, Trash2, Upload, X } from 'lucide-react';
+import { useId, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactNode } from 'react';
+import { Camera, FileCheck, FileText, FileWarning, Trash2, Upload, X } from 'lucide-react';
+import { squarePhoto } from '../core/photo';
 import { cx } from '../core/utils';
 import type { IconType } from '../core/types';
 import { Avatar } from '../primitives/Avatar';
@@ -145,64 +146,60 @@ export interface AvatarUploadProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   name: string;
   /** Current photo URL. */
   src?: string;
-  /** Called with the picked image. Without `src` control, a local preview is shown. */
-  onUpload?: (file: File) => void;
-  onRemove?: () => void;
+  /** Saves the picture, already square and small. Throw an Error to show its message. */
+  onUpload: (photo: Blob) => Promise<void>;
+  /** Takes the photo off. Throw an Error to show its message. */
+  onRemove: () => Promise<void>;
   title?: ReactNode;
   hint?: ReactNode;
-  accept?: string;
 }
 
-/** Profile photo with upload and remove. Falls back to the illustrated portrait. */
-export function AvatarUpload({
-  name, src, onUpload, onRemove, title = 'Profile photo', hint = 'Square JPG or PNG, at least 256 px.', accept = 'image/png,image/jpeg',
-  className, ...rest
-}: AvatarUploadProps) {
+/** Profile photo with a small camera on it: press it to choose a picture. Falls back to the illustrated portrait. */
+export function AvatarUpload({ name, src, onUpload, onRemove, title = 'Profile photo', hint = 'JPG, PNG or WebP', className, ...rest }: AvatarUploadProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | undefined>(undefined);
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview);
-  }, [preview]);
-  const shown = src ?? preview;
-  const browse = () => fileRef.current?.click();
+  const [busy, setBusy] = useState<'upload' | 'remove'>();
+  const [error, setError] = useState<string>();
+  const browse = () => { if (!busy) fileRef.current?.click(); };
+  const run = async (what: 'upload' | 'remove', work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(what);
+    setError(undefined);
+    try {
+      await work();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Something went wrong. Try again.');
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  const words = src ? 'Change photo' : 'Add photo';
 
   return (
     <div className={cx('mn-avatar-upload', className)} {...rest}>
-      <button type="button" className="mn-avatar-upload-btn" onClick={browse} aria-label={`Change photo for ${name}`}>
-        <Avatar name={name} size="xl" src={shown} />
+      {/* The button beside it says the same, so this one is for the mouse only */}
+      <button type="button" className="mn-avatar-upload-btn" onClick={browse} aria-hidden tabIndex={-1} title={words} aria-busy={busy ? true : undefined}>
+        <Avatar name={name} size="2xl" src={src} />
+        <span className="mn-avatar-upload-badge"><Camera aria-hidden /></span>
       </button>
-      <div className="u-col u-gap-1">
+      <div className="mn-avatar-upload-text">
         <b>{title}</b>
-        {hint && <span className="u-faint u-xs">{hint}</span>}
+        {error ? <span className="mn-avatar-upload-error" role="alert">{error}</span> : <span className="u-faint u-xs">{hint}</span>}
         <div className="u-row">
-          <Button size="sm" icon={Upload} onClick={browse}>Upload</Button>
-          {(shown || onRemove) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setPreview(undefined);
-                onRemove?.();
-              }}
-            >
-              Remove
-            </Button>
-          )}
+          <Button size="sm" loading={busy === 'upload'} onClick={browse}>{words}</Button>
+          {src && <Button variant="ghost" size="sm" loading={busy === 'remove'} onClick={() => void run('remove', onRemove)}>Remove</Button>}
         </div>
       </div>
       <input
         ref={fileRef}
         type="file"
-        accept={accept}
+        accept="image/jpeg,image/png,image/webp"
         className="u-sr"
         tabIndex={-1}
         aria-hidden
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
-          if (!file) return;
-          if (src === undefined) setPreview(URL.createObjectURL(file));
-          onUpload?.(file);
+          if (file) void run('upload', async () => onUpload(await squarePhoto(file)));
         }}
       />
     </div>

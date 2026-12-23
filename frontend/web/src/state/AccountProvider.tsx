@@ -14,7 +14,7 @@ import { AccountContext, logInPath, onAccountPage, type AccountState, type LogIn
 import { loadAccount, saveAccount } from './account-storage';
 import { useShop } from './shop-context';
 
-const userOf = ({ firstName, lastName, phone, email }: Customer): Account['user'] => ({ firstName, lastName, phone, email });
+const userOf = ({ firstName, lastName, phone, email, photoUrl }: Customer): Account['user'] => ({ firstName, lastName, phone, email, photo: photoUrl ?? undefined });
 
 /** While an order is on its way, its payment is being checked, or a request is open, ask the API this often. */
 const POLL_MS = 15_000;
@@ -24,7 +24,8 @@ const POLL_MS = 15_000;
  * the browser keeps a copy only for the first paint.
  */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const { location, store, changeLocation, setShopper, linkCart, unlinkCart } = useShop();
+  const shop = useShop();
+  const { location, store, changeLocation, setShopper, linkCart, unlinkCart } = shop;
   const [account, setAccount] = useState<Account | undefined>(loadAccount);
   const [leaving, setLeaving] = useState(false);
   const [synced, setSynced] = useState(false);
@@ -37,6 +38,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   // The address in use right now, read after an API answer arrives (the render that sent it may be old by then)
   const here = useRef(location);
   here.current = location;
+  const shopNow = useRef(shop);
+  shopNow.current = shop;
+
+  /** Nobody picked an area yet: go to where the last order went, or else to the default address. Never when that empties the cart. */
+  const guessPlace = useCallback((saved: DeliveryLocation[], defaultId: string | undefined, orders: Account['orders']) => {
+    const { placeChosen, missingAt, changeLocation: go } = shopNow.current;
+    if (placeChosen) return;
+    const last = orders.filter(isPlaced).sort((a, b) => b.placedAt - a.placedAt)[0]?.address;
+    const place = saved.find((a) => last && a.pincode === last.pincode && a.line === last.line) ?? saved.find((a) => a.pincode === last?.pincode) ?? saved.find((a) => a.id === defaultId);
+    const next = place && storeFor(place.pincode);
+    if (place && next && !missingAt(next).length) go(place, next);
+  }, []);
 
   useEffect(() => { saveAccount(account && { ...account, deliverTo: location.id }); }, [account, location.id]);
 
@@ -44,10 +57,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const sync = useCallback(async () => {
     try {
       const [addresses, orders, requests] = await Promise.all([accountApi.getAddresses(), accountApi.getOrders(), supportApi.getRequests()]);
+      const saved = addresses.map(accountApi.toLocation);
+      const defaultId = addresses.find((x) => x.isDefault)?.id.toString();
+      guessPlace(saved, defaultId, orders);
       setAccount((a) => a && {
         ...a,
-        addresses: addresses.map(accountApi.toLocation),
-        defaultId: addresses.find((x) => x.isDefault)?.id.toString(),
+        addresses: saved,
+        defaultId,
         orders,
         requests,
       });
@@ -56,7 +72,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       // Logged out meanwhile: forget the shopper. Offline: keep what this browser remembers.
       if (error instanceof ApiError && error.status === 401) { setAccount(undefined); void unlinkCart(); }
     }
-  }, [unlinkCart]);
+  }, [unlinkCart, guessPlace]);
 
   // After a reload: ask the API if the login is still good (the refresh cookie), and get fresh details.
   // Only when this browser remembers a login, so guests don't make a request on every page.
@@ -144,6 +160,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       saveContact: async (contact, code) => {
         const saved = await profileApi.changeContact(contact, code);
+        update((a) => ({ ...a, user: userOf(saved) }));
+      },
+      savePhoto: async (photo) => {
+        const saved = await (photo ? profileApi.savePhoto(photo) : profileApi.removePhoto());
         update((a) => ({ ...a, user: userOf(saved) }));
       },
       setOffers: async (offers) => {

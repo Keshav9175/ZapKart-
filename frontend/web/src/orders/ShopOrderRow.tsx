@@ -10,7 +10,7 @@ export function ShopOrderRow({ order, to, action }: { order: PlacedOrder; to?: s
   return (
     <OrderRow
       id={order.id} linkAs={Link} to={to ?? (order.checking ? `/order-placed/${order.id}` : `/account/orders/${order.id}`)}
-      status={orderLabel(order)} note={orderNote(order)} meta={`${when(order.placedAt)} · ${itemsIn(order.lines)}`} total={order.bill.total} action={action}
+      status={orderLabel(order)} note={orderNote(order)} meta={[when(order.placedAt), itemsIn(order.lines), order.storeName].filter(Boolean).join(' · ')} total={order.bill.total} action={action}
       photos={order.lines.map((l) => {
         const product = findProduct(l.productId);
         const category = findCategory(product?.categoryId ?? '') ?? categories[0];

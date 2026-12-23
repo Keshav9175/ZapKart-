@@ -9,6 +9,7 @@ import { likeText } from '../common/params.js';
 import type { Env } from '../config/env.js';
 import { MYSQL } from '../database/mysql.provider.js';
 import { MailService } from '../mail/mail.service.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import type { InviteStaffBody, ListStaffQuery, StaffView, UpdateStaffBody } from './staff.schemas.js';
 
 export const INVITE_DAYS = 7;
@@ -54,6 +55,7 @@ export class StaffService {
     @Inject(MYSQL) private readonly db: Knex,
     private readonly activity: ActivityService,
     private readonly mail: MailService,
+    private readonly uploads: UploadsService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -281,12 +283,14 @@ export class StaffService {
         if (body.status === 'off' && target.role_slug === SUPER_ADMIN && target.status === 'active' && (await this.activeSuperAdmins(trx)) <= 1) {
           throw new ConflictException({ code: 'LAST_SUPER_ADMIN', message: 'ZapKart needs at least one super admin.' });
         }
-        row.status = body.status;
+        // Deactivated before they ever set a password: back to "invited", so a new invite can be sent
+        const joined = body.status === 'off' || Boolean((await trx('staff').where({ id }).first<{ password_hash: string | null }>('password_hash')).password_hash);
+        row.status = joined ? body.status : 'invited';
         if (body.status === 'off') {
           row.token_version = trx.raw('token_version + 1'); // every access token they hold stops working
-          lines.push(`Turned off access for ${target.name}`);
+          lines.push(`Deactivated ${target.name}`);
         } else {
-          lines.push(`Turned access back on for ${target.name}`);
+          lines.push(`Activated ${target.name} again`);
         }
       }
 
@@ -297,6 +301,30 @@ export class StaffService {
 
     for (const text of lines) await this.activity.log({ by: viewer, area: 'staff', text, storeId: storeForLog, target: { type: 'staff', id } });
     return this.get(id, viewer);
+  }
+
+  /**
+   * Removes the account for good: their logins and store links go too, and the email can be invited again.
+   * Orders, tickets, payouts and the activity log keep the person's name, because it is stored beside the id.
+   */
+  async remove(id: number, viewer: StaffPrincipal): Promise<void> {
+    const target = await this.db.transaction(async (trx) => {
+      const person = await this.findVisible(id, viewer, trx);
+      if (Number(person.id) === viewer.id) throw new ConflictException({ code: 'SELF_CHANGE', message: 'You cannot delete your own account.' });
+      await this.checkCanEdit(person, viewer, trx);
+      if (person.role_slug === STORE_OWNER) {
+        throw new ConflictException({ code: 'OWNER_VIA_PARTNER', message: 'A store owner belongs to their business under Stores, so they can only be deactivated.' });
+      }
+      if (person.role_slug === SUPER_ADMIN && person.status === 'active' && (await this.activeSuperAdmins(trx)) <= 1) {
+        throw new ConflictException({ code: 'LAST_SUPER_ADMIN', message: 'ZapKart needs at least one super admin.' });
+      }
+      const stores = (await trx('staff_stores').where({ staff_id: id }).pluck<number[]>('store_id')).map(Number);
+      await trx('refresh_tokens').where({ subject_type: 'staff', subject_id: id }).delete();
+      await trx('staff').where({ id }).delete();
+      return { ...person, storeId: stores.length === 1 ? stores[0] : null };
+    });
+    if (target.photo_url) await this.uploads.removeQuietly(target.photo_url);
+    await this.activity.log({ by: viewer, area: 'staff', text: `Deleted ${target.name}'s account (${target.role_name})`, storeId: target.storeId, target: { type: 'staff', id } });
   }
 
   /** Emails the invite. A failed email never undoes the invite: the answer says so and it can be sent again. */

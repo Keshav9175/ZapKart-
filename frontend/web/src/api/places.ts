@@ -1,5 +1,5 @@
 /** The address map's questions to the API, which asks Google (its key never comes to the browser). */
-import type { MapTools } from '@/zapkart';
+import type { MapPoint, MapTools } from '@/zapkart';
 import { api, ApiError } from './client';
 
 /** The server's own words, except for "too many requests", which it says in code language. */
@@ -18,9 +18,18 @@ const GEO_ERRORS: Record<number, string> = {
   3: 'Finding you took too long. Try again, or search for your area.',
 };
 
+/** Points already asked for on this visit: the day's look-ups are few. */
+const pinPoints = new Map<string, Promise<MapPoint>>();
+
 export const mapTools: MapTools = {
   find: (q) => ask<{ places: { id: string; label: string; line: string }[] }>(`/places/search?q=${encodeURIComponent(q)}`).then((r) => r.places),
   pointOf: (id) => ask(`/places/${encodeURIComponent(id)}/point`),
+  pointOfPincode: (pincode) => {
+    const asked = pinPoints.get(pincode) ?? ask<MapPoint>(`/places/pincode/${pincode}`);
+    pinPoints.set(pincode, asked);
+    asked.catch(() => pinPoints.delete(pincode));
+    return asked;
+  },
   lookUp: (at) => ask('/places/look-up', { method: 'POST', body: at }),
   detect: () => new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error(GEO_ERRORS[2]));

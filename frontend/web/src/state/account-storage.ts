@@ -1,5 +1,5 @@
 import type { Account } from '@/data/account';
-import type { AccountUser } from '@/zapkart';
+import type { AccountUser, DeliveryLocation } from '@/zapkart';
 
 /** The account stays in this browser, so a refresh keeps the shopper logged in. Change the number when its shape changes. */
 const ACCOUNT = 'zapkart-account-2';
@@ -26,6 +26,11 @@ function write(key: string, value: unknown) {
 
 export const loadAccount = () => read<SavedAccount>(ACCOUNT);
 export const saveAccount = (account: SavedAccount | undefined) => write(ACCOUNT, account);
+
+/** The area that was chosen last, also for guests. Only the area: a full address stays with the account. */
+const AREA = 'zapkart-area-1';
+export const loadArea = () => read<DeliveryLocation>(AREA);
+export const saveArea = ({ label, line, pincode, at }: Omit<DeliveryLocation, 'id'>) => write(AREA, { id: `area-${pincode}`, label, line, pincode, at });
 
 /** The older account is asked for its name only once. */
 export const loadOldName = () => read<Pick<AccountUser, 'firstName' | 'lastName'>>(OLD_NAME);

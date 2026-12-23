@@ -8,6 +8,7 @@ import { TokensService } from '../auth/tokens.service.js';
 import type { Env } from '../config/env.js';
 import { MYSQL } from '../database/mysql.provider.js';
 import { MailService } from '../mail/mail.service.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import type { UpdateProfileBody } from './staff.schemas.js';
 import { newLinkToken, sha256, StaffService } from './staff.service.js';
 
@@ -35,6 +36,7 @@ export class StaffAuthService {
     private readonly access: AccessService,
     private readonly staff: StaffService,
     private readonly mail: MailService,
+    private readonly uploads: UploadsService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -74,6 +76,13 @@ export class StaffAuthService {
     if (body.onShift !== undefined) row.on_shift = body.onShift;
     await this.db('staff').where({ id: staff.id }).update(row);
     return this.me({ ...staff, name: body.name ?? staff.name });
+  }
+
+  /** A new profile photo, or null to take it off. The old one is deleted. */
+  async setPhoto(staff: StaffPrincipal, bytes: Buffer | null) {
+    const row = await this.db('staff').where({ id: staff.id }).first<{ photo_url: string | null }>('photo_url');
+    await this.uploads.changeAvatar(row.photo_url, bytes, async (url) => { await this.db('staff').where({ id: staff.id }).update({ photo_url: url }); });
+    return this.me(staff);
   }
 
   /** Always answers the same, whether the email has an account or not. */

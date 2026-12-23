@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBodyFrom, ApiErrors, ApiOk, ApiPathParam, ApiQueryFrom } from '../common/openapi.js';
 import { ZodPipe } from '../common/zod.pipe.js';
-import { pinAddressSchema, pinSchema, placeIdSchema, placeListSchema, placeSearchSchema, type Pin } from './places.schemas.js';
+import { pinAddressSchema, pincodeSchema, pinSchema, placeIdSchema, placeListSchema, placeSearchSchema, type Pin } from './places.schemas.js';
 import { PlacesService } from './places.service.js';
 
 const TEN_MINUTES = 10 * 60_000;
@@ -32,6 +32,16 @@ export class PlacesController {
   @ApiErrors([400, 'INVALID_INPUT'], [429, 'Too many from one visitor'], [503, 'MAP_OFF; MAP_LIMIT; MAP_UNREACHABLE'])
   point(@Param('id', new ZodPipe(placeIdSchema)) id: string) {
     return this.places.pointOf(id);
+  }
+
+  @Get('pincode/:pincode')
+  @Throttle({ default: { ttl: TEN_MINUTES, limit: 8 } })
+  @ApiOperation({ summary: 'Where a PIN code is', description: 'The middle of the PIN code, to open the map there. Shares the 30 look-ups a day; an answer is remembered for a day.' })
+  @ApiPathParam('pincode', 'A 6-digit Indian PIN code', '411007')
+  @ApiOk(pinSchema)
+  @ApiErrors([400, 'INVALID_INPUT'], [404, 'NO_PINCODE: no such PIN code'], [429, 'Too many from one visitor'], [503, 'MAP_OFF; MAP_LIMIT; MAP_UNREACHABLE'])
+  pincode(@Param('pincode', new ZodPipe(pincodeSchema)) pincode: string) {
+    return this.places.pointOfPincode(pincode);
   }
 
   // POST, so where a shopper lives doesn't end up in web addresses and server logs

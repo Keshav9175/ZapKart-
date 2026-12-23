@@ -6,6 +6,8 @@ export interface CartChange { productId: string; packId: string; name: string; w
 
 export interface ShopState {
   location: DeliveryLocation;
+  /** false while we only guessed the area: a new visitor who has not picked one. */
+  placeChosen: boolean;
   store: StoreBranch;
   lines: CartLine[];
   bill: Bill;
