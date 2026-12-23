@@ -8,11 +8,11 @@ export interface Customer {
   phone: string;
   email: string;
   wantsOffers: boolean;
+  photoUrl: string | null;
 }
 
-/** Log in with a mobile number OR an email. Sign up with everything. The code always goes to the email. */
+/** Log in with the email. Sign up with everything. The code always goes to the email. */
 export type CodeRequest =
-  | { mode: 'login'; phone: string }
   | { mode: 'login'; email: string }
   | { mode: 'signup'; firstName: string; lastName: string; phone: string; email: string };
 

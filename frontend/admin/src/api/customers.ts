@@ -8,6 +8,7 @@ import { customerIdOf, monthYear } from './orders';
 interface ApiCustomer {
   id: number;
   name: string;
+  photoUrl: string | null;
   /** null = this role can't see contact details. */
   phone: string | null;
   email: string | null;
@@ -21,7 +22,7 @@ interface ApiCustomer {
 }
 
 const toCustomer = (c: ApiCustomer): Customer => ({
-  id: customerIdOf(c.id), name: c.name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', area: c.area ?? '',
+  id: customerIdOf(c.id), name: c.name, photo: c.photoUrl ?? undefined, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', area: c.area ?? '',
   joined: monthYear(c.joinedAt), joinedAt: new Date(c.joinedAt).getTime(), totals: { orders: c.orders, spent: c.spent / 100 }, blocked: c.blocked,
 });
 

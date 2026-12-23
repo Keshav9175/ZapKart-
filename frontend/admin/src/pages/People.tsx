@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Ban, Lock, Mail, MapPin, Pencil, Phone, RotateCcw, Send, ShieldCheck, Trash2, UserCheck, UserPlus, UserX } from 'lucide-react';
-import { Alert, Avatar, Badge, Button, Checkbox, DescriptionList, Drawer, Field, Input, List, ListItem, MenuItem, Person, RadioGroup, rupees, Status, useToast } from '@/zapkart';
+import { Alert, Badge, Button, Checkbox, DescriptionList, Drawer, Field, Input, List, ListItem, MenuItem, Person, RadioGroup, rupees, Status, useToast } from '@/zapkart';
 import { ConfirmDialog } from '@admin/components/Dialogs';
 import { differs, useUnsavedPanel } from '@admin/components/Unsaved';
 import { OrderStatusTag, ReplacementTag } from '@admin/components/Order';
@@ -61,7 +61,7 @@ export function Shoppers() {
         search={{ placeholder: contact ? 'Search by name, phone or email' : 'Search by name', text: (c) => `${c.name} ${c.area} ${contact ? `${c.phone} ${c.email}` : ''}` }}
         filters={[{ id: 'area', label: 'Area', options: [...new Set(customers.map((c) => c.area).filter(Boolean))].sort().map((a) => ({ value: a, label: a })), test: (c, v) => c.area === v }, { id: 'state', label: 'Status', options: [{ value: 'blocked', label: 'Blocked' }, { value: 'new', label: 'New this month' }], test: (c, v) => (v === 'blocked' ? !!c.blocked : (c.joinedAt ?? 0) >= newThisMonth.getTime()) }]}
         columns={[
-          { key: 'name', header: 'Shopper', width: '30%', sortable: true, render: (c) => <Person name={c.name} meta={contact ? c.phone : c.area || undefined} /> },
+          { key: 'name', header: 'Shopper', width: '30%', sortable: true, render: (c) => <Person name={c.name} photo={c.photo} meta={contact ? c.phone : c.area || undefined} /> },
           { key: 'area', header: 'Area', hide: 'tablet', sortable: true },
           { key: 'orders', header: 'Orders', className: 'adm-col-num', numeric: true, sortable: true, sortValue: count, render: count },
           { key: 'spend', header: 'Spent', numeric: true, className: 'adm-key', sortable: true, sortValue: spend, render: (c) => rupees(spend(c)), hide: 'phone' },
@@ -69,7 +69,7 @@ export function Shoppers() {
           { key: 'state', header: '', srHeader: 'Status', width: 112, className: 'adm-col-num', render: (c) => c.blocked && <Badge tone="danger">Blocked</Badge> },
         ]}
       />
-      <Drawer open={!!picked} onClose={() => setOpen(null)} title={picked?.name} leading={picked && <Person name={picked.name} label="" size="sm" />}
+      <Drawer open={!!picked} onClose={() => setOpen(null)} title={picked?.name} leading={picked && <Person name={picked.name} photo={picked.photo} label="" size="sm" />}
         footer={picked && can('customers.block') && (picked.blocked ? <Button icon={RotateCcw} onClick={() => void block(picked, false)}>Unblock shopper</Button> : <Button variant="danger-ghost" icon={Ban} onClick={() => setAsk(true)}>Block shopper</Button>)}>
         {picked && (
           <div className="adm-drawer">
@@ -136,7 +136,7 @@ export function Staff() {
         search={{ placeholder: 'Search by name or email', text: (s) => `${s.name} ${s.email}` }}
         filters={[{ id: 'role', label: 'Role', options: roles.filter((r) => role.scope === 'all' || r.scope === 'store').map((r) => ({ value: r.id, label: r.name })), test: (s, v) => s.roleId === v }, { id: 'status', label: 'Status', options: Object.entries(staffStatusInfo).map(([value, i]) => ({ value, label: i.label })), test: (s, v) => s.status === v }]}
         columns={[
-          { key: 'name', header: 'Name', width: '30%', sortable: true, render: (s) => <Person name={s.name} avatar={s.photo && <Avatar name={s.name} src={s.photo} size="md" />} label={s.id === user.id ? `${s.name} (you)` : s.name} meta={s.email} /> },
+          { key: 'name', header: 'Name', width: '30%', sortable: true, render: (s) => <Person name={s.name} photo={s.photo} label={s.id === user.id ? `${s.name} (you)` : s.name} meta={s.email} /> },
           { key: 'role', header: 'Role', sortable: true, sortValue: (s) => roleOf(s)?.name, render: (s) => roleOf(s)?.name },
           { key: 'place', header: 'Works at', hide: 'phone', render: (s) => <span className="u-muted">{place(s)}</span> },
           { key: 'status', header: 'Status', hide: 'phone', render: (s) => <Status tone={staffStatusInfo[s.status].tone}>{staffStatusInfo[s.status].label}</Status> },
@@ -241,7 +241,7 @@ function StaffDrawer({ person, roles, staff, editable, onClose, onOff, onDelete,
   });
   const changed = !person || differs(d, start);
   return (
-    <><Drawer open onClose={close} title={person?.name ?? 'Invite person'} leading={person && <Person name={person.name} label="" size="sm" />}
+    <><Drawer open onClose={close} title={person?.name ?? 'Invite person'} leading={person && <Person name={person.name} photo={person.photo} label="" size="sm" />}
       footer={editable ? <><Button variant="primary" icon={person ? undefined : Send} loading={busy} disabled={!changed} onClick={() => save(false)}>{person ? 'Save changes' : 'Send invite'}</Button>
         {person?.status === 'active' && onOff && <Button variant="danger-ghost" disabled={busy} onClick={onOff}>Deactivate</Button>}
         {person?.status === 'off' && <Button disabled={busy} onClick={turnOn}>Activate</Button>}

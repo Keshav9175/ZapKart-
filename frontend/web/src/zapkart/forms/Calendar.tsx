@@ -15,6 +15,7 @@ const addMonths = (d: Date, n: number) => {
   return new Date(target.getFullYear(), target.getMonth(), Math.min(d.getDate(), last));
 };
 const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
+const daysOf = (month: Date) => Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => addDays(monthStart(month), i));
 const sameDay = (a?: Date | null, b?: Date | null) =>
   Boolean(a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate());
 const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
@@ -27,6 +28,9 @@ function formatDate(d: Date, opts: Intl.DateTimeFormatOptions = { month: 'short'
 
 /** "15 Dec 2026" */
 const shortDate = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2026, m, 1).toLocaleDateString('en-US', { month: 'short' }));
+/** Months and years on one page of the calendar, and in one row of it. */
+const [PAGE, ROW] = [12, 3];
 /** The day that takes focus when a calendar opens. */
 const DAY = '.mn-cal-day[tabindex="0"]';
 
@@ -68,7 +72,8 @@ export type CalendarProps = CalendarSingleProps | CalendarRangeProps;
 
 /**
  * Month grid with today, selection, range and event dots.
- * Keyboard: arrows move by day/week, PageUp/PageDown by month, Home/End to week edges.
+ * Pressing the title ("December 2026") asks for the year, then the month, then the day, so a far-away date takes a few clicks.
+ * Keyboard: arrows move by day/week, PageUp/PageDown by month, Home/End to week edges. Escape leaves a list.
  */
 export function Calendar(props: CalendarProps) {
   const {
@@ -89,12 +94,14 @@ export function Calendar(props: CalendarProps) {
   const anchor = range.start ?? today;
   const [shown, setShown] = useControllable(month, monthStart(defaultMonth ?? anchor), onMonthChange);
   const [focus, setFocus] = useState<Date>(() => (sameMonth(anchor, shown) ? anchor : monthStart(shown)));
+  // Picking a month or a year instead of a day. A month is counted as year * 12 + month, a year as itself.
+  const [list, setList] = useState<{ of: 'months' | 'years'; at: number; from: number }>();
   const moveFocus = useRef(false);
   const gridRef = useRef<HTMLDivElement>(null);
 
   // Keep the roving focus date inside the month on show.
   useEffect(() => {
-    if (!sameMonth(focus, shown)) setFocus(range.start && sameMonth(range.start, shown) ? range.start : monthStart(shown));
+    if (!sameMonth(focus, shown)) setFocus(dayToFocus(shown));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 
@@ -104,11 +111,24 @@ export function Calendar(props: CalendarProps) {
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${key(focus)}"]`)?.focus();
   }, [focus]);
 
+  // Opening or leaving a list, and moving in it: focus follows, so the keyboard never gets lost.
+  const moveTile = useRef(false);
+  useEffect(() => {
+    if (!moveTile.current) return;
+    moveTile.current = false;
+    gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+  }, [list]);
+
+  /** The chosen day if it is in this month, or else the first day that can be picked. */
+  function dayToFocus(month: Date) {
+    if (range.start && sameMonth(range.start, month)) return range.start;
+    return daysOf(month).find((d) => !isDateDisabled?.(d)) ?? monthStart(month);
+  }
+
   const first = monthStart(shown);
   const lead = first.getDay();
-  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const cells = Math.ceil((lead + daysInMonth) / 7) * 7;
-  const days = Array.from({ length: cells }, (_, i) => addDays(first, i - lead));
+  // Always six weeks, so the calendar keeps its height from month to month
+  const days = Array.from({ length: 42 }, (_, i) => addDays(first, i - lead));
   const label = formatDate(first, { month: 'long', year: 'numeric' });
 
   const go = (d: Date) => {
@@ -151,16 +171,76 @@ export function Calendar(props: CalendarProps) {
     go(next);
   };
 
+  /* ---- the lists of months and years */
+  const openList = (next: typeof list) => { moveTile.current = true; setList(next); };
+  const monthOff = (m: number) => Boolean(isDateDisabled) && daysOf(new Date(Math.floor(m / 12), m % 12, 1)).every((d) => isDateDisabled!(d));
+  const yearOff = (y: number) => Boolean(isDateDisabled) && MONTHS.every((_, m) => monthOff(y * 12 + m));
+  const off = (n: number) => (list?.of === 'years' ? yearOff(n) : monthOff(n));
+  const showMonths = (year: number) => openList({ of: 'months', at: year * 12 + first.getMonth(), from: 0 });
+  // The year on show sits in the second row, with earlier years above it and later ones below
+  const showYears = (year: number) => openList({ of: 'years', at: year, from: year - 4 });
+  const showDays = (month = first) => {
+    const day = dayToFocus(month);
+    openList(undefined);
+    if (!sameMonth(month, shown)) setShown(monthStart(month));
+    setFocus(day);
+  };
+  /** First month or year on the page that holds `at`. */
+  const pageStart = list ? list.at - ((((list.at - list.from) % PAGE) + PAGE) % PAGE) : 0;
+  const tiles = list ? Array.from({ length: PAGE }, (_, i) => pageStart + i).map((n) => ({ n, off: off(n) })) : [];
+  const tileStop = tiles.find((t) => t.n === list?.at && !t.off) ?? tiles.find((t) => !t.off);
+  const turnPage = (by: number) => (list ? setList({ ...list, at: list.at + by * PAGE }) : setShown(addMonths(first, by)));
+  const pickTile = (n: number) => (list?.of === 'years' ? showMonths(n) : showDays(new Date(Math.floor(n / 12), n % 12, 1)));
+  const onTileKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!list) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation(); // back to the days, the picker stays open
+      showDays();
+      return;
+    }
+    const at = tileStop?.n ?? list.at;
+    const to = {
+      ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - ROW, ArrowDown: at + ROW,
+      Home: pageStart, End: pageStart + PAGE - 1, PageUp: at - PAGE, PageDown: at + PAGE,
+    }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    if (!off(to)) openList({ ...list, at: to });
+  };
+  const listYear = list?.of === 'months' ? Math.floor(list.at / 12) : first.getFullYear();
+  const unit = !list ? 'month' : list.of === 'months' ? 'year' : '12 years';
+
   const inRange = (d: Date) =>
     isRange && range.start && range.end ? d > range.start && d < range.end && !sameDay(d, range.end) : false;
 
   return (
     <div className={cx('mn-cal', className)} role="group" aria-label={rest['aria-label'] ?? label} {...rest}>
       <div className="mn-cal-head">
-        <Button variant="ghost" size="xs" iconOnly icon={ChevronLeft} aria-label="Previous month" onClick={() => setShown(addMonths(first, -1))} />
-        <span aria-live="polite">{label}</span>
-        <Button variant="ghost" size="xs" iconOnly icon={ChevronRight} aria-label="Next month" onClick={() => setShown(addMonths(first, 1))} />
+        <Button variant="ghost" size="xs" iconOnly icon={ChevronLeft} aria-label={`Previous ${unit}`} onClick={() => turnPage(-1)} />
+        {list?.of === 'years' ? <span className="mn-cal-title">{pageStart} – {pageStart + PAGE - 1}</span>
+          : <Button variant="ghost" size="xs" className="mn-cal-title" aria-label={`${list ? listYear : label}, choose a year`} onClick={() => showYears(listYear)}>{list ? listYear : label}</Button>}
+        <span className="u-sr" aria-live="polite">{list ? (list.of === 'years' ? `${pageStart} to ${pageStart + PAGE - 1}` : listYear) : label}</span>
+        <Button variant="ghost" size="xs" iconOnly icon={ChevronRight} aria-label={`Next ${unit}`} onClick={() => turnPage(1)} />
       </div>
+      {list ? (
+        <div ref={gridRef} className="mn-cal-tiles" role="group" aria-label={list.of === 'years' ? 'Years' : `Months of ${listYear}`} onKeyDown={onTileKey}>
+          {tiles.map(({ n, off: disabled }) => {
+            const years = list.of === 'years';
+            const isOn = (d: Date | null) => Boolean(d && (years ? d.getFullYear() : d.getFullYear() * 12 + d.getMonth()) === n);
+            const chosen = isOn(range.start) || isOn(range.end);
+            return (
+              <button
+                key={n} type="button" tabIndex={n === tileStop?.n ? 0 : -1} disabled={disabled} aria-pressed={chosen} aria-current={isOn(today) ? 'date' : undefined}
+                aria-label={years ? undefined : `${MONTHS[n % 12]} ${listYear}`}
+                className={cx('mn-cal-day', isOn(today) && 'is-today', chosen && 'is-selected')} onClick={() => pickTile(n)}
+              >
+                {years ? n : MONTHS[n % 12]}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
       <div ref={gridRef} className="mn-cal-grid" onKeyDown={onKey}>
         {DOW.map((d) => (
           <span key={d} className="mn-cal-dow" aria-hidden>{d}</span>
@@ -196,6 +276,7 @@ export function Calendar(props: CalendarProps) {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

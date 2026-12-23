@@ -10,8 +10,9 @@ import { Dropdown, Menu, MenuItem, MenuSeparator } from '../navigation/Menu';
 import { Tooltip } from '../navigation/Tooltip';
 import { Modal } from '../overlays/Modal';
 import { useDiscard } from '../overlays/useDiscard';
+import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
-import { cleanText, emailError, fullName, hideContact, isEmail, isPhone, nameError, phoneDigits, phoneError, showPhone, type AccountUser, type Contact } from './contact';
+import { cleanText, emailError, fullName, hideContact, nameError, phoneDigits, phoneError, showPhone, type AccountUser, type Contact } from './contact';
 
 export type AccountMode = 'login' | 'signup';
 
@@ -56,10 +57,13 @@ export function AccountButton({ user, links = [], profileTo = '/account/profile'
       {user ? (
         <Dropdown
           align="end"
-          trigger={<Button size="lg" variant="ghost" iconOnly icon={User} className="mn-header-icon is-on" aria-label={`Account: ${fullName(user)}`} />}
+          trigger={user.photo
+            ? <Button size="lg" variant="ghost" iconOnly className="mn-header-icon" aria-label={`Account: ${fullName(user)}`}><Avatar name={fullName(user)} src={user.photo} /></Button>
+            : <Button size="lg" variant="ghost" iconOnly icon={User} className="mn-header-icon is-on" aria-label={`Account: ${fullName(user)}`} />}
         >
           <Menu aria-label="Account" className="mn-account-menu">
             <MenuItem className="mn-account-me" aria-label={`Profile of ${fullName(user)}`} onClick={() => onOpen?.(profileTo)}>
+              {user.photo && <Avatar name={fullName(user)} src={user.photo} />}
               <span>{fullName(user)}</span>
               <small>{user.phone ? showPhone(user.phone) : user.email}</small>
             </MenuItem>
@@ -231,7 +235,7 @@ export interface AccountFlowOptions {
   /** Which form shows. Leave out while nothing is shown, as in a closed dialog. */
   mode?: AccountMode;
   onModeChange: (mode: AccountMode) => void;
-  /** Log in gives the mobile number or the email, plus a name when it had to be asked. Sign up gives everything. */
+  /** Log in gives the email, plus a name when it had to be asked. Sign up gives everything. */
   onDone: (user: AccountUser, mode: AccountMode) => void;
   /** True for an older account without a name. It is asked once, right after the code. */
   needsName?: (contact: Contact) => boolean;
@@ -243,7 +247,7 @@ export interface AccountFlowOptions {
   codeHint?: ReactNode;
 }
 
-/** What the shopper typed, handed to sendCode and checkCode. Log in: the contact. Sign up: names, phone and email. */
+/** What the shopper typed, handed to sendCode and checkCode. Log in: the email. Sign up: names, phone and email. */
 export interface AccountRequest {
   mode: AccountMode;
   contact: Contact;
@@ -261,19 +265,19 @@ export interface AccountFlow {
   dirty: boolean;
 }
 
-type Errors = Partial<Record<'contact' | 'first' | 'last' | 'phone' | 'email', string>>;
-const empty = { contact: '', first: '', last: '', phone: '', email: '' };
+type Errors = Partial<Record<'first' | 'last' | 'phone' | 'email', string>>;
+const empty = { first: '', last: '', phone: '', email: '' };
 
 /** The form field an error from sendCode belongs to. */
 function errorField(error: unknown, signup: boolean): keyof Errors {
   const field = (error as { field?: string } | null)?.field;
-  const known: Record<string, keyof Errors> = { contact: 'contact', firstName: 'first', lastName: 'last', phone: 'phone', email: 'email' };
-  return (field && known[field]) || (signup ? 'phone' : 'contact');
+  const known: Record<string, keyof Errors> = { firstName: 'first', lastName: 'last', phone: 'phone', email: 'email' };
+  return (field && known[field]) || (signup ? 'phone' : 'email');
 }
 
 /**
  * The log in and sign up steps without a frame around them. AccountDialog puts them in a pop-up, AccountForm on a page.
- * Log in takes a mobile number or an email. Sign up asks for first and last name and both. Then a code proves it is you.
+ * Log in takes the email. Sign up asks for first and last name, mobile number and email. Then a code sent to the email proves it is you.
  * Design only: nothing is sent.
  */
 export function useAccountFlow({ mode, onModeChange, onDone, needsName, sendCode, checkCode, codeHint }: AccountFlowOptions): AccountFlow {
@@ -284,7 +288,7 @@ export function useAccountFlow({ mode, onModeChange, onDone, needsName, sendCode
   const [d, setD] = useState(empty);
   const [errors, setErrors] = useState<Errors>({});
   const [sending, setSending] = useState(false);
-  // Where the API says the code went. Shown instead of what was typed (log in by number, code by email).
+  // Where the API says the code went.
   const [sentTo, setSentTo] = useState<string>();
   // The shopper the server gave back after a real code check.
   const verified = useRef<AccountUser | undefined>(undefined);
@@ -296,9 +300,8 @@ export function useAccountFlow({ mode, onModeChange, onDone, needsName, sendCode
     if (open) { setStep('details'); setD(empty); setErrors({}); }
   }
   const signup = shown === 'signup';
-  // "+91 98765 43210" and "98765-43210" are fine too.
-  const digits = /^[+\d\s-]+$/.test(d.contact.trim()) ? phoneDigits(d.contact) : '';
-  const contact: Contact = signup ? { phone: d.phone } : isPhone(digits) ? { phone: digits } : { email: d.contact.trim() };
+  // The code always goes to the email.
+  const contact: Contact = { email: d.email.trim() };
   const names = () => ({ firstName: cleanText(d.first), lastName: cleanText(d.last) });
   const dirty = open && (step === 'name' || (signup && [d.first, d.last, d.phone, d.email].some((v) => v.trim())));
 
@@ -319,7 +322,7 @@ export function useAccountFlow({ mode, onModeChange, onDone, needsName, sendCode
     const nameErrors = { first: nameError(d.first, 'first'), last: nameError(d.last, 'last') };
     const next: Errors = step === 'name' ? nameErrors
       : signup ? { ...nameErrors, phone: phoneError(d.phone), email: emailError(d.email) }
-      : { contact: isPhone(digits) || isEmail(d.contact.trim()) ? undefined : 'Enter a 10-digit mobile number or an email' };
+      : { email: emailError(d.email) };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return void focusFirstError(e.currentTarget);
     if (step === 'name') return done({ ...contact, ...names() });
@@ -339,7 +342,7 @@ export function useAccountFlow({ mode, onModeChange, onDone, needsName, sendCode
   const body = step === 'code' ? (
     <CodeForm
       action={signup ? 'Create account' : 'Log in'}
-      backLabel={contact.phone ? 'Change number' : 'Change email'}
+      backLabel="Change email"
       onBack={() => setStep('details')}
       onDone={checked}
       onCheck={checkCode && (async (code) => { verified.current = await checkCode(request(), code); })}
@@ -355,9 +358,7 @@ export function useAccountFlow({ mode, onModeChange, onDone, needsName, sendCode
           <EmailField value={d.email} error={errors.email} onChange={(email) => change({ email })} />
         </>
       ) : (
-        <Field label="Mobile number or email" error={errors.contact}>
-          <Input size="lg" autoFocus data-autofocus autoComplete="username" autoCapitalize="none" spellCheck={false} value={d.contact} onChange={(e) => change({ contact: e.target.value })} />
-        </Field>
+        <EmailField value={d.email} error={errors.email} onChange={(email) => change({ email })} autoFocus />
       )}
       <Button type="submit" variant="primary" size="lg" block loading={sending}>Continue</Button>
       {step === 'details' && (
@@ -381,7 +382,7 @@ export function useAccountFlow({ mode, onModeChange, onDone, needsName, sendCode
 
 export interface AccountDialogProps extends Omit<AccountFlowOptions, 'onDone'> {
   onClose: () => void;
-  /** Log in gives the mobile number or the email, plus a name when it had to be asked. Sign up gives everything. */
+  /** Log in gives the email, plus a name when it had to be asked. Sign up gives everything. */
   onDone: (user: AccountUser, mode: AccountMode) => void;
 }
 

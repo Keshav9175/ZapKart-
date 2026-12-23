@@ -333,8 +333,7 @@
 .adm-settings .mn-form-grid { gap: 20px 16px; }
 .adm-settings-foot { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
 .adm-unsaved { width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--warning); }
-.adm-my-photo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-.adm-my-photo .mn-avatar { margin-right: 8px; }
+.adm-my-photo { margin-bottom: 20px; }
 .adm-toggles > * { padding-block: 14px; border-bottom: 1px solid var(--border-subtle); }
 .adm-toggles > :first-child { padding-top: 0; }
 .adm-toggles > :last-child { padding-bottom: 0; border-bottom: 0; }

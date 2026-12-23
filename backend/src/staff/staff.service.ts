@@ -9,6 +9,7 @@ import { likeText } from '../common/params.js';
 import type { Env } from '../config/env.js';
 import { MYSQL } from '../database/mysql.provider.js';
 import { MailService } from '../mail/mail.service.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import type { InviteStaffBody, ListStaffQuery, StaffView, UpdateStaffBody } from './staff.schemas.js';
 
 export const INVITE_DAYS = 7;
@@ -54,6 +55,7 @@ export class StaffService {
     @Inject(MYSQL) private readonly db: Knex,
     private readonly activity: ActivityService,
     private readonly mail: MailService,
+    private readonly uploads: UploadsService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -321,6 +323,7 @@ export class StaffService {
       await trx('staff').where({ id }).delete();
       return { ...person, storeId: stores.length === 1 ? stores[0] : null };
     });
+    if (target.photo_url) await this.uploads.removeQuietly(target.photo_url);
     await this.activity.log({ by: viewer, area: 'staff', text: `Deleted ${target.name}'s account (${target.role_name})`, storeId: target.storeId, target: { type: 'staff', id } });
   }
 

@@ -118,19 +118,21 @@ export function Avatar({
 
 export interface AvatarStackProps extends HTMLAttributes<HTMLDivElement> {
   names: string[];
+  /** Real photos, in the same order as the names. */
+  photos?: (string | undefined)[];
   size?: AvatarSize;
   /** Show at most this many, then a "+N" tile. */
   max?: number;
 }
 
 /** Overlapping portraits for a care team or watchers. */
-export function AvatarStack({ names, size = 'sm', max = 4, className, ...rest }: AvatarStackProps) {
+export function AvatarStack({ names, photos, size = 'sm', max = 4, className, ...rest }: AvatarStackProps) {
   const shown = names.slice(0, max);
   const extra = names.length - shown.length;
   return (
     <div className={cx('mn-avatar-stack', className)} aria-label={names.join(', ')} {...rest}>
-      {shown.map((n) => (
-        <Avatar key={n} name={n} size={size} />
+      {shown.map((n, i) => (
+        <Avatar key={i} name={n} src={photos?.[i]} size={size} />
       ))}
       {extra > 0 && (
         <span className={cx('mn-avatar', `mn-avatar--${size}`, 'mn-avatar--outline')} aria-label={`${extra} more`}>

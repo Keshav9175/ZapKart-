@@ -36,13 +36,13 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } }) // at most 10 per minute from one address
   @ApiOperation({
     summary: 'Send a login code',
-    description: 'mode "login": a mobile number OR an email of an existing account. mode "signup": all details. The code always goes to the account\'s email. In development it is also printed in the backend terminal.',
+    description: 'mode "login": the email of an existing account. mode "signup": all details. The code always goes to the account\'s email. In development it is also printed in the backend terminal.',
   })
   @ApiBodyFrom(requestCodeSchema)
   @ApiOk(codeSentSchema, 'Code sent')
   @ApiErrors(
     [400, 'INVALID_INPUT: a field is wrong (see "field")'],
-    [404, 'NO_ACCOUNT: log in with a number or email that has no account; NO_EMAIL: the account has no email'],
+    [404, 'NO_ACCOUNT: log in with an email that has no account'],
     [409, 'PHONE_TAKEN, EMAIL_TAKEN: sign up with details that already have an account'],
     [429, 'TOO_SOON: a code was sent less than 30 s ago; TOO_MANY_REQUESTS: more than 10 tries a minute'],
     [503, 'CANNOT_SEND: Gmail did not accept the email'],

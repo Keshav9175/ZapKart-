@@ -1,10 +1,12 @@
-import { Body, Controller, Delete, HttpCode, Patch, Post, Put, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { BadRequestException, Body, Controller, Delete, HttpCode, Patch, Post, Put, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { codeSentSchema, publicCustomerSchema } from '../auth/auth.schemas.js';
 import { CustomerAuthGuard, CustomerId } from '../auth/customer-auth.guard.js';
 import { ApiBodyFrom, ApiErrors, ApiNoContent, ApiOk } from '../common/openapi.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { MAX_AVATAR_BYTES } from '../uploads/uploads.service.js';
 import { contactCodeSchema, contactSchema, profileInputSchema, type ContactCodeInput, type ContactInput, type ProfileInput } from './account.schemas.js';
 import { AccountService } from './account.service.js';
 
@@ -23,6 +25,28 @@ export class AccountController {
   @ApiErrors([400, 'INVALID_INPUT'], [401, 'NO_TOKEN; NO_SESSION'])
   update(@CustomerId() customerId: number, @Body(new ZodPipe(profileInputSchema)) body: ProfileInput) {
     return this.account.update(customerId, body);
+  }
+
+  @Post('photo')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: MAX_AVATAR_BYTES, files: 1, fields: 0 } }))
+  @ApiOperation({ summary: 'Upload my profile photo', description: 'Form data with one file in the field "photo": JPG, PNG or WebP, up to 100 KB. The website makes it 256 x 256 first. Replaces the old photo.' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', required: ['photo'], properties: { photo: { type: 'string', format: 'binary' } } } })
+  @ApiOk(publicCustomerSchema)
+  @ApiErrors([400, 'NOT_A_PHOTO; NO_FILE'], [401, 'NO_TOKEN; NO_SESSION'], [413, 'TOO_LARGE: over 100 KB'])
+  setPhoto(@CustomerId() customerId: number, @UploadedFile() file: { buffer: Buffer } | undefined) {
+    if (!file) throw new BadRequestException({ code: 'NO_FILE', field: 'photo', message: 'Choose a photo.' });
+    return this.account.setPhoto(customerId, file.buffer);
+  }
+
+  @Delete('photo')
+  @ApiOperation({ summary: 'Take off my profile photo' })
+  @ApiOk(publicCustomerSchema)
+  @ApiErrors([401, 'NO_TOKEN; NO_SESSION'])
+  removePhoto(@CustomerId() customerId: number) {
+    return this.account.setPhoto(customerId, null);
   }
 
   @Post('profile/contact/code')

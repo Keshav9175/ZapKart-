@@ -83,8 +83,8 @@ If Vercel gives a project another address, change it in both `frontend/*/vercel.
 
 - **The address map**: the "ZapKart website" Google key only works on the addresses in its list. Add `https://zapkart-shop.vercel.app/*`
   to that list and the key to the shop project. Without it, shoppers type their address.
-- **Photo uploads** are off: Vercel has no disk that lasts. Any storage that speaks the S3 language turns them on:
-  `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+- **Photos** are kept in MongoDB (collection `photos`, up to 200 MB), because Vercel has no disk that lasts.
+  To use storage that speaks the S3 language instead, set `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
 - **Work that repeats** (alert emails, auto-pause, open payments) runs when somebody visits, at most once a minute,
   and once every morning (`src/common/jobs.ts`).
 - **Order numbers** can jump (ZK-10001, then ZK-40001): TiDB hands out numbers in blocks.

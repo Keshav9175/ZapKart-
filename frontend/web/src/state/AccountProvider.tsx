@@ -14,7 +14,7 @@ import { AccountContext, logInPath, onAccountPage, type AccountState, type LogIn
 import { loadAccount, saveAccount } from './account-storage';
 import { useShop } from './shop-context';
 
-const userOf = ({ firstName, lastName, phone, email }: Customer): Account['user'] => ({ firstName, lastName, phone, email });
+const userOf = ({ firstName, lastName, phone, email, photoUrl }: Customer): Account['user'] => ({ firstName, lastName, phone, email, photo: photoUrl ?? undefined });
 
 /** While an order is on its way, its payment is being checked, or a request is open, ask the API this often. */
 const POLL_MS = 15_000;
@@ -160,6 +160,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       saveContact: async (contact, code) => {
         const saved = await profileApi.changeContact(contact, code);
+        update((a) => ({ ...a, user: userOf(saved) }));
+      },
+      savePhoto: async (photo) => {
+        const saved = await (photo ? profileApi.savePhoto(photo) : profileApi.removePhoto());
         update((a) => ({ ...a, user: userOf(saved) }));
       },
       setOffers: async (offers) => {

@@ -25,6 +25,8 @@ export interface AccountState {
   saveName: (name: Pick<Customer, 'firstName' | 'lastName'>) => Promise<void>;
   /** Saves a new number or email with the code that was sent for it. Throws ApiError (wrong code, taken). */
   saveContact: (contact: NewContact, code: string) => Promise<void>;
+  /** A new profile photo, or null to take it off. Throws ApiError. */
+  savePhoto: (photo: Blob | null) => Promise<void>;
   /** Shown at once, and put back (with a toast) if the API said no. */
   setOffers: (on: boolean) => Promise<void>;
   /** Deletes the account on the server, then logs out here. Throws ApiError (an order is on its way). */

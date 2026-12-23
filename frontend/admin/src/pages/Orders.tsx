@@ -111,7 +111,7 @@ export function OrderDetail() {
           </div>
           <div className="adm-stack">
             <Card as="section" title="Shopper" titleAs="h2">
-              <div className="adm-person"><Avatar name={customer.name} size="md" /><div><strong>{customer.name}</strong><span>{customer.totals ? `${plural(customer.totals.orders, 'order')} so far` : `Joined ${customer.joined}`}</span></div></div>
+              <div className="adm-person"><Avatar name={customer.name} src={customer.photo} size="md" /><div><strong>{customer.name}</strong><span>{customer.totals ? `${plural(customer.totals.orders, 'order')} so far` : `Joined ${customer.joined}`}</span></div></div>
               {contact ? <ul className="adm-facts">{order.address && order.address.receiver !== customer.name && <li><User aria-hidden />{order.address.receiver} receives it</li>}<li><Phone aria-hidden />{order.address?.phone ?? customer.phone}</li><li><MapPin aria-hidden />{order.address?.line ?? customer.address}</li></ul> : <ul className="adm-facts"><li><Lock aria-hidden />Phone and address are hidden once an order is finished.</li></ul>}
             </Card>
             <Card as="section" title="Payment" titleAs="h2" actions={<PaymentTag order={order} />}><p className="u-m-0">{order.replaces ? 'Nothing to pay' : order.payment.method}</p><FixRows order={order} /></Card>

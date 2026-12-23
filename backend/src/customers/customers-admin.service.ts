@@ -11,6 +11,7 @@ interface Row {
   last_name: string | null;
   phone: string | null;
   email: string | null;
+  photo_url: string | null;
   blocked: number;
   created_at: Date;
   orders: number | string | null;
@@ -39,7 +40,7 @@ export class CustomersAdminService {
       .whereNull('c.deleted_at')
       .modify((q) => { if (id) q.where('c.id', id); })
       .orderBy('c.id', 'desc').limit(1000)
-      .select('c.id', 'c.first_name', 'c.last_name', 'c.phone', 'c.email', 'c.blocked', 'c.created_at', 't.orders', 't.spent');
+      .select('c.id', 'c.first_name', 'c.last_name', 'c.phone', 'c.email', 'c.photo_url', 'c.blocked', 'c.created_at', 't.orders', 't.spent');
     if (!rows.length) return [];
 
     const addresses: AddressRow[] = await this.db('customer_addresses').whereIn('customer_id', rows.map((r) => r.id)).where('is_default', true)
@@ -51,6 +52,7 @@ export class CustomersAdminService {
       return {
         id: Number(r.id),
         name: [r.first_name, r.last_name].filter(Boolean).join(' ') || 'Shopper',
+        photoUrl: r.photo_url,
         phone: contact ? r.phone : null,
         email: contact ? r.email : null,
         address: contact && a ? [a.house, a.building, a.street, a.area, a.pincode].filter(Boolean).join(', ') : null,

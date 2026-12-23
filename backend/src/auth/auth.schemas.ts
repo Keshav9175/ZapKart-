@@ -7,23 +7,21 @@ export const name = (which: 'first' | 'last') =>
   z.string().trim().min(1, `Enter your ${which} name`).max(60, `Your ${which} name is too long`);
 export const code = z.string().regex(/^\d{6}$/, 'Enter all 6 digits');
 
-// Log in: a mobile number OR an email, not both.
-const loginShape = { mode: z.literal('login'), phone: phone.optional(), email: email.optional() };
-const oneContact = (d: { phone?: string; email?: string }) => Boolean(d.phone) !== Boolean(d.email);
-const oneContactRule = { message: 'Enter a 10-digit mobile number or an email', path: ['contact'] };
+// Log in: only the email, because that is where the code goes (no SMS).
+const loginShape = { mode: z.literal('login'), email };
 
 // Sign up: everything. The code goes to the email.
 const signupShape = { mode: z.literal('signup'), firstName: name('first'), lastName: name('last'), phone, email };
 
 /** POST /auth/otp/request */
 export const requestCodeSchema = z.discriminatedUnion('mode', [
-  z.object(loginShape).refine(oneContact, oneContactRule),
+  z.object(loginShape),
   z.object(signupShape),
 ]);
 
 /** POST /auth/otp/verify: the same details again, plus the code. */
 export const verifyCodeSchema = z.discriminatedUnion('mode', [
-  z.object({ ...loginShape, code }).refine(oneContact, oneContactRule),
+  z.object({ ...loginShape, code }),
   z.object({ ...signupShape, code }),
 ]);
 
@@ -45,6 +43,7 @@ export const publicCustomerSchema = z.object({
   phone: z.string().meta({ example: '9876543210' }),
   email: z.string().meta({ example: 'keshav@example.com' }),
   wantsOffers: z.boolean(),
+  photoUrl: z.string().nullable().meta({ description: 'Their profile photo, or null.' }),
 });
 
 export const sessionSchema = z.object({

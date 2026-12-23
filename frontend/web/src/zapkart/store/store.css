@@ -31,6 +31,7 @@
 .mn-header-icon { position: relative; color: var(--fg); }
 .mn-btn.mn-header-icon { --_h: 44px; }
 .mn-btn.mn-header-icon svg { width: 22px; height: 22px; stroke-width: 1.75; }
+.mn-btn.mn-header-icon .mn-avatar { box-shadow: 0 0 0 1px var(--border); }
 .mn-header-icon.is-on::before { content: ''; position: absolute; top: 8px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--bg-surface); }
 .mn-header-icon-count { position: absolute; top: 0; right: -2px; border-radius: var(--r-full); box-shadow: 0 0 0 2px var(--bg-surface); }
 .mn-account-form { display: flex; flex-direction: column; gap: 16px; }
@@ -579,8 +580,10 @@
 .mn-account-menu .mn-menu-item { height: 36px; }
 .mn-account-menu .mn-badge { margin-left: auto; }
 .mn-account-menu .mn-account-me { display: block; height: auto; padding: 8px; }
-.mn-account-me :is(span, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-account-me span { font-weight: var(--fw-semibold); }
+.mn-account-menu .mn-account-me:has(.mn-avatar) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.mn-account-me .mn-avatar { grid-row: span 2; }
+.mn-account-me :is(span:not(.mn-avatar), small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-account-me span:not(.mn-avatar) { font-weight: var(--fw-semibold); }
 .mn-account-me small { font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-secondary); }
 /* The same height on every page keeps the footer still while switching */
 .mn-account-layout { padding-block: 16px 48px; min-height: 620px; }
@@ -611,6 +614,7 @@
 .mn-account-links a > svg:last-child { width: 16px; height: 16px; color: var(--fg-tertiary); }
 .mn-account-links span:not(.mn-badge) { flex: 1; }
 .mn-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 10px 16px; }
+.mn-rows > .mn-avatar-upload { padding: 16px; }
 .mn-setting > div { min-width: 0; }
 .mn-setting-label { display: block; font-size: var(--fs-xs); line-height: 1rem; color: var(--fg-secondary); }
 .mn-setting-value { display: block; font-weight: var(--fw-medium); overflow-wrap: anywhere; }

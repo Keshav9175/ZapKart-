@@ -5,6 +5,8 @@ export interface AccountUser {
   lastName?: string;
   phone?: string;
   email?: string;
+  /** Address of their profile photo. */
+  photo?: string;
 }
 export type Contact = Pick<AccountUser, 'phone' | 'email'>;
 

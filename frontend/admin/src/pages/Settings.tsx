@@ -3,7 +3,7 @@ import { Navigate, NavLink, useParams } from 'react-router';
 import { Bell, Clock3, Headset, IndianRupee, KeyRound, ShieldCheck, UserRound } from 'lucide-react';
 import { ConfirmDialog } from '@admin/components/Dialogs';
 import { useUnsavedPage } from '@admin/components/Unsaved';
-import { Alert, Avatar, Button, Card, Field, Input, InputGroup, NavGroup, NavItem, PasswordInput, Switch, cx, useToast, type IconType } from '@/zapkart';
+import { Alert, AvatarUpload, Button, Card, Field, Input, InputGroup, NavGroup, NavItem, PasswordInput, Switch, cx, useToast, type IconType } from '@/zapkart';
 import type { Permission } from '@admin/access/permissions';
 import { Screen } from '@admin/components/Screen';
 import type { PlatformSettings, Staff } from '@admin/data/types';
@@ -39,11 +39,11 @@ const questions: Partial<Record<SectionId, { title: string; text: string }>> = {
   support: { title: 'Change support rules?', text: 'Reply times change on every open ticket right away.' },
 };
 
-type Me = Pick<Staff, 'name' | 'phone' | 'photo'>;
+type Me = Pick<Staff, 'name' | 'phone'>;
 
 export function Settings() {
   const { section } = useParams();
-  const { settings, replaceSettings } = useAdmin();
+  const { settings, replaceSettings, staff, roles: allRoles, replaceTeam } = useAdmin();
   const { setMe: gotMe, logOut } = useAuth();
   const { user, role, myStores, can } = useSession();
   // Roles from the API, only for people who may change them
@@ -73,9 +73,9 @@ export function Settings() {
   if (!current) return <Navigate to="/settings/profile" replace />;
 
   const d = { ...settings, ...edit };
-  const person: Me = { name: user.name, phone: user.phone, photo: user.photo, ...me };
+  const person: Me = { name: user.name, phone: user.phone, ...me };
   const changedIn = (s: Section) => (
-    s.id === 'profile' ? person.name !== user.name || person.phone !== user.phone || person.photo !== user.photo
+    s.id === 'profile' ? person.name !== user.name || person.phone !== user.phone
       : s.id === 'roles' ? accessChanged(roles, access)
       : s.id === 'password' ? pass.now !== '' || pass.next !== ''
       : !!s.keys?.some((k) => d[k] !== settings[k])
@@ -104,6 +104,12 @@ export function Settings() {
   const failed = (error: unknown) => {
     if (error instanceof ApiError && error.status === 401) { logOut(); return; }
     setSaveError(error instanceof Error ? error.message : 'Something went wrong. Try again.');
+  };
+  /** Saved right away, apart from the form's Save button. The team list shows it too. */
+  const photoSaved = (next: auth.Me, title: string) => {
+    gotMe(next);
+    replaceTeam(staff.map((s) => (s.id === user.id ? { ...s, photo: next.staff.photoUrl ?? undefined } : s)), allRoles);
+    toast({ title });
   };
   const save = async () => {
     if (current.id === 'profile') {
@@ -148,8 +154,10 @@ export function Settings() {
   const forms: Record<Exclude<SectionId, 'roles'>, ReactNode> = {
     profile: (
       <>
-        {/* Photo upload comes with file storage, in a later phase */}
-        <div className="adm-my-photo"><Avatar name={user.name} src={person.photo} size="xl" /></div>
+        <AvatarUpload
+          className="adm-my-photo" name={user.name} src={user.photo}
+          onUpload={async (photo) => photoSaved(await auth.savePhoto(photo), 'Photo saved')} onRemove={async () => photoSaved(await auth.removePhoto(), 'Photo removed')}
+        />
         <div className="mn-form-grid">
           <Field label="Full name" error={errors.name}><Input autoComplete="name" value={person.name} onChange={(e) => setMe({ ...me, name: e.target.value })} /></Field>
           <Field label="Mobile number" error={errors.phone}><InputGroup before="+91" inputMode="tel" autoComplete="tel-national" value={person.phone} onChange={(e) => setMe({ ...me, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} /></Field>

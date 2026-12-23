@@ -22,9 +22,8 @@ export class AuthService {
   /** Step 1: check the details, then email a code. */
   async requestCode(body: RequestCodeBody) {
     if (body.mode === 'login') {
-      // Logging in with the mobile number works too: the code still goes to that account's email.
-      const customer = await this.findForLogin(body);
-      return this.otp.send(this.emailOf(customer));
+      await this.findForLogin(body.email);
+      return this.otp.send(body.email);
     }
     // Sign up: the number and the email must both be new.
     if (await this.customers.findByPhone(body.phone)) throw new ConflictException(takenError('phone'));
@@ -35,8 +34,8 @@ export class AuthService {
   /** Step 2: check the code, then log in (or create the account first). */
   async verifyCode(body: VerifyCodeBody): Promise<Session> {
     if (body.mode === 'login') {
-      const customer = await this.findForLogin(body);
-      await this.otp.check(this.emailOf(customer), body.code);
+      const customer = await this.findForLogin(body.email);
+      await this.otp.check(body.email, body.code);
       return this.startSession(customer);
     }
     await this.otp.check(body.email, body.code);
@@ -67,25 +66,9 @@ export class AuthService {
     return { accessToken, refreshToken, customer: this.customers.toPublic(customer) };
   }
 
-  private async findForLogin(body: { phone?: string; email?: string }): Promise<Customer> {
-    const customer = body.phone ? await this.customers.findByPhone(body.phone) : await this.customers.findByEmail(body.email!);
-    if (!customer) {
-      throw new NotFoundException({
-        code: 'NO_ACCOUNT',
-        field: 'contact',
-        message: body.phone
-          ? 'There is no account with this mobile number. Sign up first.'
-          : 'There is no account with this email. Sign up first.',
-      });
-    }
+  private async findForLogin(email: string): Promise<Customer> {
+    const customer = await this.customers.findByEmail(email);
+    if (!customer) throw new NotFoundException({ code: 'NO_ACCOUNT', field: 'email', message: 'There is no account with this email. Sign up first.' });
     return customer;
-  }
-
-  /** Where the login code goes. Every account made by sign-up has an email. */
-  private emailOf(customer: Customer): string {
-    if (!customer.email) {
-      throw new NotFoundException({ code: 'NO_EMAIL', field: 'contact', message: 'This account has no email. Contact support.' });
-    }
-    return customer.email;
   }
 }

@@ -268,6 +268,8 @@ export interface CatalogProduct extends Omit<Product, 'packs'> {
 export interface Customer {
   id: string;
   name: string;
+  /** Own photo. Without one, the illustrated portrait shows. */
+  photo?: string;
   phone: string;
   email: string;
   address: string;

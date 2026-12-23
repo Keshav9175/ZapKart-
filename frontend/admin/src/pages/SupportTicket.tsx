@@ -21,7 +21,8 @@ const dayName = (at: number, now: number) => { const today = new Date(now).setHo
 
 /** Messages with the shopper, private notes in between, oldest first. */
 function Conversation({ ticket }: { ticket: Ticket }) {
-  const { stores } = useAdmin();
+  const { stores, customers } = useAdmin();
+  const photo = customers.find((c) => c.id === ticket.customerId)?.photo;
   const now = useNow();
   const box = useRef<HTMLDivElement>(null);
   const store = stores.find((s) => s.id === ticket.storeId)?.name;
@@ -35,7 +36,7 @@ function Conversation({ ticket }: { ticket: Ticket }) {
           return (
             <Fragment key={m.id}>
               {(i === 0 || dayName(ticket.messages[i - 1].at, now) !== day) && <ChatDay>{day}</ChatDay>}
-              <Message from={m.from === 'shopper' ? 'in' : m.from === 'team' ? 'out' : 'note'} author={m.by} photos={m.photos} noteLabel={m.toStore ? `Question for the ${store} store` : 'Private note'} meta={`${m.by}, ${timeOf(m.at)}`}>{m.text}</Message>
+              <Message from={m.from === 'shopper' ? 'in' : m.from === 'team' ? 'out' : 'note'} author={m.by} avatar={m.from === 'shopper' && photo ? <Avatar name={m.by} src={photo} size="sm" /> : undefined} photos={m.photos} noteLabel={m.toStore ? `Question for the ${store} store` : 'Private note'} meta={`${m.by}, ${timeOf(m.at)}`}>{m.text}</Message>
             </Fragment>
           );
         })}
@@ -179,7 +180,7 @@ function TicketPage({ id }: { id: string }) {
           </Card>
           {order && <OrderSummary order={order} ticket={ticket} onRefund={m.refund ? () => ask('refund', ticket) : undefined} onReplace={m.replace ? () => ask('replacement', ticket) : undefined} />}
           <Card as="section" title="Shopper" titleAs="h2" actions={can('customers.view') && <Link to={`/shoppers?open=${ticket.customerId}`}>See shopper</Link>}>
-            <div className="adm-person"><Avatar name={customer?.name ?? ''} size="md" /><div><strong>{customer?.name}</strong>{customer?.totals && <span>{plural(customer.totals.orders, 'order')} so far</span>}</div></div>
+            <div className="adm-person"><Avatar name={customer?.name ?? ''} src={customer?.photo} size="md" /><div><strong>{customer?.name}</strong>{customer?.totals && <span>{plural(customer.totals.orders, 'order')} so far</span>}</div></div>
             {contact ? <ul className="adm-facts"><li><Phone aria-hidden />{customer?.phone}</li>{goesTo && <li><MapPin aria-hidden />{goesTo}</li>}</ul> : <ul className="adm-facts"><li><Lock aria-hidden />Phone and address are hidden for your role.</li></ul>}
           </Card>
           {past.length > 0 && <Card as="section" title="Other tickets" titleAs="h2" flush><TicketRows tickets={past} showShopper={false} /></Card>}

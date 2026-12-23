@@ -1,18 +1,22 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectConnection } from '@nestjs/mongoose';
+import type { Connection } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { RequestHandler } from 'express';
 import type { Env } from '../config/env.js';
 import { onVercel } from '../common/jobs.js';
-import { DiskPhotoStore, NoPhotoStore, S3PhotoStore, type PhotoStore } from './photo-store.js';
+import { DiskPhotoStore, MongoPhotoStore, S3PhotoStore, type PhotoStore } from './photo-store.js';
 
 /** The folders photos can go in. Each is a sub-folder of the photo store and of the /uploads/ address. */
-export const uploadFolders = ['products', 'categories', 'tickets'] as const;
+export const uploadFolders = ['products', 'categories', 'tickets', 'avatars'] as const;
 export type UploadFolder = (typeof uploadFolders)[number];
 
 /** Largest photo we keep: 2 MB. */
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+/** Profile photos are tiny (256 x 256, about 15 KB), so many of them never fill the database: 100 KB at most. */
+export const MAX_AVATAR_BYTES = 100 * 1024;
 
 /**
  * What kind of picture the bytes really are, from their first bytes ("magic numbers").
@@ -28,11 +32,11 @@ function pictureType(bytes: Buffer): 'jpg' | 'png' | 'webp' | null {
 const contentTypes: Record<string, string> = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 
 /** Our own photo names only: "products/<random id>.webp". Nothing else is ever read or deleted. */
-const PHOTO_KEY = /^(products|categories|tickets)\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/;
+const PHOTO_KEY = /^(products|categories|tickets|avatars)\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/;
 
 /**
  * Checks and names uploaded photos, and serves them at /uploads/... (main.ts).
- * The bytes are kept in S3 when S3_BUCKET is set, and otherwise on this computer (UPLOADS_DIR).
+ * The bytes are kept in S3 when S3_BUCKET is set, in MongoDB on Vercel, and otherwise on this computer (UPLOADS_DIR).
  * The photo's address is the same either way, so moving from one to the other changes nothing in the databases.
  */
 @Injectable()
@@ -40,13 +44,13 @@ export class UploadsService {
   private readonly logger = new Logger('Uploads');
   private readonly store: PhotoStore;
 
-  constructor(private readonly config: ConfigService<Env, true>) {
+  constructor(private readonly config: ConfigService<Env, true>, @InjectConnection() mongo: Connection) {
     const bucket = config.get('S3_BUCKET', { infer: true });
     this.store = bucket
       ? new S3PhotoStore({ bucket, region: config.get('S3_REGION', { infer: true }), endpoint: config.get('S3_ENDPOINT', { infer: true }), accessKey: config.get('S3_ACCESS_KEY', { infer: true }), secretKey: config.get('S3_SECRET_KEY', { infer: true }) })
-      : onVercel ? new NoPhotoStore()
+      : onVercel ? new MongoPhotoStore(mongo)
       : new DiskPhotoStore(resolve(config.get('UPLOADS_DIR', { infer: true })));
-    this.logger.log(bucket ? `Photos are kept in the S3 bucket ${bucket}` : onVercel ? 'No S3_BUCKET: photos can’t be uploaded' : 'Photos are kept on this computer');
+    this.logger.log(bucket ? `Photos are kept in the S3 bucket ${bucket}` : onVercel ? 'Photos are kept in MongoDB' : 'Photos are kept on this computer');
   }
 
   /** Answers GET /uploads/<folder>/<name> with the photo. Read-only: every other address is a plain 404. */
@@ -79,6 +83,23 @@ export class UploadsService {
     const name = `${randomUUID()}.${type}`;
     await this.store.save(`${folder}/${name}`, bytes, contentTypes[`.${type}`]!);
     return { url: `${this.config.get('PUBLIC_API_URL', { infer: true })}/uploads/${folder}/${name}` };
+  }
+
+  /** Swaps a profile photo: keeps the new one, lets `save` write its address (null = taken off), then deletes the old one. */
+  async changeAvatar(old: string | null, bytes: Buffer | null, save: (url: string | null) => Promise<void>): Promise<void> {
+    const url = bytes ? (await this.savePhoto('avatars', bytes)).url : null;
+    try {
+      await save(url);
+    } catch (error) {
+      if (url) await this.removeQuietly(url);
+      throw error;
+    }
+    if (old) await this.removeQuietly(old);
+  }
+
+  /** An old profile photo that can't be deleted is only a little wasted space, never a reason to fail. */
+  async removeQuietly(url: string): Promise<void> {
+    await this.remove('avatars', [url]).catch((error: Error) => this.logger.warn(`Old profile photo stayed: ${error.message}`));
   }
 
   /** Deletes photos of ONE folder by their address. Anything else (another folder, not our file name) is skipped. */
