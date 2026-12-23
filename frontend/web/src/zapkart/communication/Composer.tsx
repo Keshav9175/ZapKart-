@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Send } from 'lucide-react';
+import { hotkeyText } from '../core/hotkey';
 import { cx, useControllable } from '../core/utils';
 import { Button } from '../primitives/Button';
 
@@ -17,7 +18,7 @@ export interface ComposerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onC
   /** Left side of the bar: attach, dictate, AI draft… */
   tools?: ReactNode;
   sendLabel?: string;
-  /** Show the Ctrl ↵ hint on the send button. */
+  /** Show the ⌘ ↵ / Ctrl ↵ hint on the send button. */
   showShortcut?: boolean;
   /** Empty the field after a send (uncontrolled only). Default true. */
   clearOnSend?: boolean;
@@ -88,7 +89,7 @@ export function Composer({
       <div className="mn-composer-bar">
         {tools}
         <span className="mn-spacer" />
-        <Button variant="primary" size="sm" icon={Send} onClick={send} disabled={!canSend} shortcut={showShortcut ? 'Ctrl ↵' : undefined}>
+        <Button variant="primary" size="sm" icon={Send} onClick={send} disabled={!canSend} shortcut={showShortcut ? hotkeyText('↵') : undefined}>
           {sendLabel}
         </Button>
       </div>

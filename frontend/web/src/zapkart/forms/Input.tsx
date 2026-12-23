@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Eye, EyeOff, Search } from 'lucide-react';
+import { hotkeyText } from '../core/hotkey';
 import { cx } from '../core/utils';
 import type { IconType } from '../core/types';
 import { useFieldControl } from './Field';
@@ -98,7 +99,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
       ref={inner}
       type="search"
       icon={Search}
-      end={end ?? (hotkey ? <span className="mn-kbd">Ctrl K</span> : undefined)}
+      end={end ?? (hotkey ? <span className="mn-kbd">{hotkeyText('K')}</span> : undefined)}
       {...rest}
     />
   );

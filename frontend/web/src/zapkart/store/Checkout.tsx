@@ -47,7 +47,7 @@ export interface ArrivalBannerProps {
   timeOf: (at: number) => string;
 }
 
-/** The promise people order for: how many minutes, big, and the clock time that makes. The clock time stays right while the page is open. */
+/** The delivery promise: a slim highlighted row with the minutes and the clock time that makes. The clock time stays right while the page is open. */
 export function ArrivalBanner({ minutes, from, timeOf }: ArrivalBannerProps) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -56,9 +56,8 @@ export function ArrivalBanner({ minutes, from, timeOf }: ArrivalBannerProps) {
   }, []);
   return (
     <div className="mn-arrival">
-      <span className="mn-arrival-bolt"><Zap aria-hidden /></span>
-      <p className="mn-arrival-time"><span>At your door in about</span> <strong><b>{minutes}</b> {minutes === 1 ? 'minute' : 'minutes'}</strong></p>
-      <p className="mn-arrival-by"><span>Order now, get it around</span> <strong>{timeOf(now + minutes * 60_000)}</strong> <span>From {from}</span></p>
+      <Zap aria-hidden />
+      <p><strong>About {minutes} {minutes === 1 ? 'minute' : 'minutes'}</strong><span>Around {timeOf(now + minutes * 60_000)}, from {from}</span></p>
     </div>
   );
 }
