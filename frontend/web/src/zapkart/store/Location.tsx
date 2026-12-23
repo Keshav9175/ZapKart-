@@ -297,11 +297,19 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
   const [wasOpen, setWasOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [locating, setLocating] = useState(false);
+  // Google's answers to a search, and whether we are waiting for one
+  const [results, setResults] = useState<{ query: string; places: { id: string; label: string; line: string }[] }>();
+  const [finding, setFinding] = useState(false);
   const [problem, setProblem] = useState('');
-  // Goes up on close, so a late answer from `detect` is ignored.
+  // Goes up on close, so a late answer from `tools` is ignored.
   const visit = useRef(0);
 
   const found = search(query);
+  const typed = query.trim();
+  // Google also knows streets and buildings. Without a map there is no pin to put on them, so only our areas are searched.
+  const canFind = hasMap && typed.length >= 3;
+  const mapPlaces = canFind && results?.query === typed ? results.places : undefined;
+  const count = found.length + (mapPlaces?.length ?? 0);
   const isSaved = (place: DeliveryLocation) => addresses.some((a) => a.id === place.id);
 
   // An address that is edited opens at its details, with the map one step back
@@ -321,6 +329,8 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
     setStep({ name: 'choose' });
     setQuery('');
     setLocating(false);
+    setResults(undefined);
+    setFinding(false);
     setProblem('');
   };
   const close = () => {
@@ -368,6 +378,21 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
     setLocating(false);
   };
 
+  const ask = async (job: (stillHere: () => boolean) => Promise<void>) => {
+    if (finding) return;
+    const started = visit.current;
+    const stillHere = () => visit.current === started;
+    setFinding(true);
+    setProblem('');
+    try { await job(stillHere); } catch (error) { if (stillHere()) setProblem(messageOf(error)); }
+    if (stillHere()) setFinding(false);
+  };
+  const find = () => ask(async (stillHere) => { const places = await tools.find(typed); if (stillHere()) setResults({ query: typed, places }); });
+  const openPlace = (p: { id: string; label: string; line: string }) => ask(async (stillHere) => {
+    const at = await tools.pointOf(p.id);
+    if (stillHere()) setStep({ name: 'map', location: { id: 'spot', label: p.label, line: p.line, pincode: '', at } });
+  });
+
   const list = (places: DeliveryLocation[], label: string) => (
     <ul className="mn-places" aria-label={label}>
       {places.map((p) => <li key={p.id}><PlaceOption place={p} store={storeFor(p.pincode)} current={p.id === current.id} onPick={() => pick(p)} /></li>)}
@@ -399,13 +424,29 @@ export function LocationPicker({ open, onClose, addresses, current, storeFor, se
     >
       {step.name === 'choose' && (
         <div className="mn-picker">
-          <form role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) pick(found[0]); }}>
-            <SearchInput aria-label="Search for a location" placeholder="Search area or pincode" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <form role="search" onSubmit={(e) => { e.preventDefault(); if (found[0]) pick(found[0]); else if (canFind && !mapPlaces) void find(); }}>
+            <SearchInput aria-label="Search for a location" placeholder={hasMap ? 'Search area, building or pincode' : 'Search area or pincode'} autoComplete="off" value={query} onChange={(e) => { setQuery(e.target.value); setProblem(''); }} />
           </form>
-          {query.trim() ? (
+          {typed ? (
             <>
               {found.length > 0 && list(found, 'Matching areas')}
-              <p className={found.length ? 'u-sr' : 'mn-picker-none'} role="status">{found.length ? `${plural(found.length, 'area')} found` : 'No area found. Check the spelling, or type your 6-digit pincode.'}</p>
+              {mapPlaces && mapPlaces.length > 0 && (
+                <ul className="mn-places" aria-label="Places on the map">
+                  {mapPlaces.map((p) => (
+                    <li key={p.id}>
+                      <button type="button" className="mn-place" disabled={finding} onClick={() => openPlace(p)}>
+                        <MapPin aria-hidden className="mn-place-icon" />
+                        <span className="mn-place-text"><span className="mn-place-name"><span className="u-truncate">{p.label}</span></span><span className="mn-place-line" title={p.line}>{p.line}</span></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canFind && !mapPlaces && <Button block icon={Search} loading={finding} onClick={find}><span className="u-truncate">Search the map for “{typed}”</span></Button>}
+              {problem && <Alert tone="warning" role="alert" text={problem} />}
+              <p className={count || (canFind && !mapPlaces) ? 'u-sr' : 'mn-picker-none'} role="status">
+                {count ? `${plural(count, 'place')} found` : canFind && !mapPlaces ? '' : hasMap && !canFind ? 'Type at least 3 letters.' : 'No place found. Check the spelling, or type your 6-digit pincode.'}
+              </p>
             </>
           ) : (
             <>
