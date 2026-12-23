@@ -49,9 +49,11 @@ From then on only the database password protects it, so it must be long and rand
 
 ```bash
 npm run online:migrate                                            # the tables
-npm run online:seed                                               # the sample products, stores and offers
+npm run online:seed                                               # the staff roles, categories and products
 npm run online:admin -- --name "Your Name" --email you@example.com   # prints a link to set your password (open it after part 5)
 ```
+
+Then add your own store and offers in the admin. The sample stores, offers and reviews are only for your own computer.
 
 After a later pull request with a new migration, run `npm run online:migrate` again.
 

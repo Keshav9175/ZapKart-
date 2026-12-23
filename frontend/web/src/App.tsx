@@ -27,7 +27,8 @@ import { RefundsPage } from './pages/help/RefundsPage';
 import { AccountProvider } from './state/AccountProvider';
 import { ShopProvider } from './state/ShopProvider';
 
-const PreviewPage = lazy(() => import('./pages/PreviewPage').then((m) => ({ default: m.PreviewPage })));
+// The design's parts with sample data: only while developing, never on the live site
+const PreviewPage = import.meta.env.DEV && lazy(() => import('./pages/PreviewPage').then((m) => ({ default: m.PreviewPage })));
 
 export default function App() {
   return (
@@ -63,7 +64,7 @@ export default function App() {
             <Route path="login" element={<LoginPage mode="login" />} />
             <Route path="signup" element={<LoginPage mode="signup" />} />
             <Route element={<CheckoutLayout />}><Route path="checkout" element={<CheckoutPage />} /></Route>
-            <Route path="/preview" element={<Suspense fallback={null}><PreviewPage /></Suspense>} />
+            {PreviewPage && <Route path="/preview" element={<Suspense fallback={null}><PreviewPage /></Suspense>} />}
           </Routes>
           </AccountProvider>
         </BrowserRouter>
