@@ -2,7 +2,7 @@
 // The NestJS app does not read this file: it uses src/database/mysql.provider.ts.
 import { mysqlTls } from './src/database/mysql-tls.ts'; // .ts: Node runs it directly
 
-process.loadEnvFile(); // read .env into process.env
+process.loadEnvFile(process.env.ENV_FILE || '.env'); // ENV_FILE=.env.vercel works on the online copy // read .env into process.env
 
 export default {
   client: 'mysql2',

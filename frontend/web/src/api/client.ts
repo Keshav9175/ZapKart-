@@ -1,11 +1,11 @@
 /**
  * One place that talks to the ZapKart API. Every other file calls `api(...)` instead of `fetch`.
- * - Adds the API address from .env.local (VITE_API_URL).
+ * - Adds the API address from .env.local (VITE_API_URL). None = the website's own address (Vercel passes /api on, see vercel.json).
  * - Sends cookies (the login refresh cookie) with credentials: 'include'.
  * - Adds "Authorization: Bearer <access token>" once the shopper is logged in.
  * - Turns error replies into an ApiError with a message that can be shown on screen.
  */
-const API_URL = `${import.meta.env.VITE_API_URL}/api/v1`;
+const API_URL = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`;
 
 // Kept in memory only (not localStorage), so a bad script on the page can't read it from storage.
 let accessToken: string | undefined;

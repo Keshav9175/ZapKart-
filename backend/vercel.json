@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nestjs",
+  "regions": [
+    "sin1"
+  ],
+  "crons": [
+    {
+      "path": "/api/v1/health",
+      "schedule": "0 2 * * *"
+    }
+  ]
+}

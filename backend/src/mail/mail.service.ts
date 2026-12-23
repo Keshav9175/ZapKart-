@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, type Transporter } from 'nodemailer';
+import { onVercel } from '../common/jobs.js';
 import type { Env } from '../config/env.js';
 
 /** An alert: a few lines of news and one button. */
@@ -30,6 +31,7 @@ export class MailService implements OnModuleInit {
   /** At start-up: log in to Gmail once, so a wrong password shows now and not when a shopper waits for a code. */
   async onModuleInit() {
     if (this.onlyLog) return this.logger.warn('MAIL_DELIVERY=log: emails are printed here, not sent');
+    if (onVercel) return; // the API starts again many times a day there: don't make visitors wait for this
     try {
       await this.gmail.verify();
       this.logger.log('Connected to Gmail');

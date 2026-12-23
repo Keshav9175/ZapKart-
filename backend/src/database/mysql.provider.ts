@@ -2,6 +2,7 @@ import { Logger, type Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { type Knex } from 'knex';
 import type { Env } from '../config/env.js';
+import { onVercel, VERCEL_DB_IDLE_MS } from '../common/jobs.js';
 import { mysqlTls } from './mysql-tls.js';
 
 // A name ("token") other classes use to ask NestJS for the MySQL connection.
@@ -21,7 +22,8 @@ export const mysqlProvider: Provider = {
       },
       pool: {
         min: 0,
-        max: 10,
+        max: onVercel ? 5 : 10, // Vercel may run several copies of the API at once
+        ...(onVercel && { idleTimeoutMillis: VERCEL_DB_IDLE_MS, reapIntervalMillis: 500 }),
         // Every connection talks in UTC, so DEFAULT CURRENT_TIMESTAMP is UTC too (same as on AWS).
         afterCreate: (conn: { query: (sql: string, cb: (err: Error | null) => void) => void }, done: (err: Error | null, conn: unknown) => void) =>
           conn.query("SET time_zone = '+00:00'", (err) => done(err, conn)),

@@ -1,4 +1,5 @@
 import { GetObjectCommand, DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
@@ -35,25 +36,40 @@ export class DiskPhotoStore implements PhotoStore {
   }
 }
 
+/** Vercel has no disk that lasts. Without a bucket, a photo is refused instead of lost. */
+export class NoPhotoStore implements PhotoStore {
+  save(): Promise<void> {
+    throw new ServiceUnavailableException({ code: 'NO_PHOTO_STORAGE', message: 'Photos can’t be uploaded on this copy of ZapKart yet.' });
+  }
+
+  async read() { return null; }
+
+  async remove() { /* nothing was ever kept */ }
+}
+
 interface S3Settings {
   bucket: string;
   region: string;
   /** Only for other services that speak the S3 language. Leave out for AWS. */
   endpoint?: string;
+  /** The other service's keys. Leave out for AWS. */
+  accessKey?: string;
+  secretKey?: string;
 }
 
 /**
  * Photos in a private S3 bucket. Only this API can read it; shoppers get the photos through /uploads/...
- * No keys here: on AWS the server's IAM role gives the SDK short-lived ones by itself.
+ * No keys needed on AWS: there the server's IAM role gives the SDK short-lived ones by itself.
  */
 export class S3PhotoStore implements PhotoStore {
   private readonly s3: S3Client;
   private readonly bucket: string;
 
-  constructor({ bucket, region, endpoint }: S3Settings) {
+  constructor({ bucket, region, endpoint, accessKey, secretKey }: S3Settings) {
     this.bucket = bucket;
     this.s3 = new S3Client({
       region,
+      ...(accessKey && secretKey ? { credentials: { accessKeyId: accessKey, secretAccessKey: secretKey } } : {}),
       // Other services often don't know AWS's newer addresses and checksums, so keep to the basics there.
       ...(endpoint ? { endpoint, forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' } : {}),
     });

@@ -31,3 +31,6 @@ Thumbs.db
 
 # Photos uploaded through the admin panel (local copies; S3 later)
 backend/uploads/
+
+# Vercel command line (local project link)
+.vercel/

@@ -25,7 +25,10 @@ export const envSchema = z.object({
   S3_REGION: z.string().default('ap-south-1'), // Mumbai
   // Only for another service that speaks the S3 language. Leave it out on AWS.
   S3_ENDPOINT: z.url().optional(),
-  // How many web servers stand in front of the API (Caddy on AWS = 1). With 0, everyone behind it would look like
+  // The keys of that other service. Not needed on AWS: the server's role is used there.
+  S3_ACCESS_KEY: z.string().optional(),
+  S3_SECRET_KEY: z.string().optional(),
+  // How many web servers stand in front of the API (Caddy on AWS = 1, Vercel = 1). With 0, everyone behind it would look like
   // one visitor to the rate limits. Never higher than the truth: visitors could then pretend to be someone else.
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   // The Swagger page at /api/docs. Leave it out: on while developing, off in production.
