@@ -4,6 +4,9 @@
   "regions": [
     "sin1"
   ],
+  "env": {
+    "NODE_OPTIONS": "--experimental-require-module"
+  },
   "crons": [
     {
       "path": "/api/v1/health",
