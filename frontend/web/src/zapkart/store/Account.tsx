@@ -40,7 +40,7 @@ export interface AccountButtonProps extends HTMLAttributes<HTMLDivElement> {
   onLogOut: () => void;
 }
 
-/** Person icon in the header. Opens log in, or the account menu once someone is logged in. */
+/** Person icon in the header: opens log in. Once someone is logged in it is their photo, or the drawn portrait, and opens the account menu. */
 export function AccountButton({ user, links = [], profileTo = '/account/profile', onOpen, onLogIn, onLogOut, className, ...rest }: AccountButtonProps) {
   const ref = useRef<HTMLDivElement>(null);
   const loggedIn = Boolean(user);
@@ -57,13 +57,11 @@ export function AccountButton({ user, links = [], profileTo = '/account/profile'
       {user ? (
         <Dropdown
           align="end"
-          trigger={user.photo
-            ? <Button size="lg" variant="ghost" iconOnly className="mn-header-icon" aria-label={`Account: ${fullName(user)}`}><Avatar name={fullName(user)} src={user.photo} /></Button>
-            : <Button size="lg" variant="ghost" iconOnly icon={User} className="mn-header-icon is-on" aria-label={`Account: ${fullName(user)}`} />}
+          trigger={<Button size="lg" variant="ghost" iconOnly className="mn-header-icon" aria-label={`Account: ${fullName(user)}`}><Avatar name={fullName(user)} src={user.photo} /></Button>}
         >
           <Menu aria-label="Account" className="mn-account-menu">
             <MenuItem className="mn-account-me" aria-label={`Profile of ${fullName(user)}`} onClick={() => onOpen?.(profileTo)}>
-              {user.photo && <Avatar name={fullName(user)} src={user.photo} />}
+              <Avatar name={fullName(user)} src={user.photo} />
               <span>{fullName(user)}</span>
               <small>{user.phone ? showPhone(user.phone) : user.email}</small>
             </MenuItem>
