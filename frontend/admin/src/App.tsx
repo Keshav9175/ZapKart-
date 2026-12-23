@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router';
 import { Art, Button, EmptyState, PageLoader, ZapKartProvider } from '@/zapkart';
 import { AppFrame } from '@admin/components/AppFrame';
@@ -69,7 +69,8 @@ function SettingsSync() {
 /**
  * After logging in: the stores this person may see, and (if their role allows) the businesses, the stock
  * and the whole catalogue (drafts and archived products too). Pages wait for them, so nothing shows an
- * empty list for a moment.
+ * empty list for a moment. Only the first load does that: if it loads again (a changed role), the pages
+ * stay on screen, so nobody loses what they are typing.
  */
 function StoresGate({ children }: { children: ReactNode }) {
   const { replaceStores, replacePartners, replaceInventory, replaceCatalog, replaceOrders, replaceOffers, replaceTickets, replacePayouts, replaceCustomers, replaceTeam, products: shown } = useAdmin();
@@ -85,8 +86,9 @@ function StoresGate({ children }: { children: ReactNode }) {
   const shoppers = can('customers.view');
   const team = can('staff.view');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const loaded = useRef(false);
   const load = useCallback(async () => {
-    setState('loading');
+    if (!loaded.current) setState('loading');
     try {
       const [stores, partners, rows, catalog, list, offerList, ticketList, payoutList, people, staff, roles] = await Promise.all([
         listStores(), owners ? listPartners() : [], stock ? listStock() : [], products ? getAdminCatalog() : null, orders ? listOrders() : [], offers ? listOffers() : [], tickets ? listTickets() : [], payouts ? listPayouts() : [],
@@ -102,9 +104,10 @@ function StoresGate({ children }: { children: ReactNode }) {
       replaceOffers(offerList);
       replaceTickets(ticketList.map((t) => toTicket(t, catalog?.products ?? shown)), ticketShoppers(ticketList));
       replacePayouts(payoutList);
+      loaded.current = true;
       setState('ready');
     } catch (error) {
-      if (failed(error)) setState('error'); // '' = the login ended, the login page takes over
+      if (failed(error) && !loaded.current) setState('error'); // '' = the login ended, the login page takes over
     }
     // shown: only read when this person can't see the whole catalogue, so it doesn't need to reload the page
     // eslint-disable-next-line react-hooks/exhaustive-deps
