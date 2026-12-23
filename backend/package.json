@@ -14,7 +14,11 @@
     "db:rollback": "knex migrate:rollback",
     "db:status": "knex migrate:status",
     "db:seed": "knex seed:run",
-    "admin:create": "node src/scripts/create-admin.ts"
+    "admin:create": "node src/scripts/create-admin.ts",
+    "online:env": "node ../deploy/vercel/make-env.mjs",
+    "online:migrate": "ENV_FILE=.env.vercel NODE_ENV=production knex migrate:latest",
+    "online:seed": "ENV_FILE=.env.vercel NODE_ENV=production ALLOW_SAMPLE_DATA=yes knex seed:run",
+    "online:admin": "ENV_FILE=.env.vercel NODE_ENV=production node src/scripts/create-admin.ts"
   },
   "engines": {
     "node": ">=22.12"
@@ -30,6 +34,7 @@
     "@nestjs/swagger": "^12.1.3",
     "@nestjs/throttler": "^6.8.0",
     "@node-rs/argon2": "^2.2.2",
+    "@vercel/functions": "^4.0.7",
     "cookie-parser": "^1.4.7",
     "helmet": "^9.0.0",
     "knex": "^3.3.0",

@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { repeat } from '../common/jobs.js';
 import { AlertsService } from './alerts.service.js';
 import { AutoPauseService } from './auto-pause.service.js';
 
@@ -8,7 +9,7 @@ const EVERY_MS = 60_000;
 @Injectable()
 export class AlertsTimer implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Alerts');
-  private timer?: NodeJS.Timeout;
+  private stop?: () => void;
   private busy = false;
 
   constructor(
@@ -17,12 +18,11 @@ export class AlertsTimer implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.timer = setInterval(() => void this.look(), EVERY_MS);
-    this.timer.unref();
+    this.stop = repeat(EVERY_MS, () => this.look());
   }
 
   onModuleDestroy() {
-    clearInterval(this.timer);
+    this.stop?.();
   }
 
   private async look() {

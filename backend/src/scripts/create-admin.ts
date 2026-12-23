@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import knex from 'knex';
 import { mysqlTls } from '../database/mysql-tls.ts'; // .ts: Node runs this file directly
 
-process.loadEnvFile();
+process.loadEnvFile(process.env.ENV_FILE || '.env'); // ENV_FILE=.env.vercel works on the online copy
 const { values } = parseArgs({ options: { name: { type: 'string' }, email: { type: 'string' } } });
 const name = values.name?.trim();
 const email = values.email?.trim().toLowerCase();

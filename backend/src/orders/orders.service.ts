@@ -14,6 +14,7 @@ import {
   showNumber, showTicket,
   type AdminFix, type AdminListQuery, type AdminOrderView, type MoveOrder, type OrderStatus, type OrderView, type PaymentMethod, type PaymentState, type PlaceOrder, type VerifyPayment,
 } from './orders.schemas.js';
+import { repeat } from '../common/jobs.js';
 import { RazorpayService, type RazorpayPayment } from './razorpay.service.js';
 
 type Db = Knex | Knex.Transaction;
@@ -59,7 +60,7 @@ interface PaymentRow { id: number; order_id: number; provider_order_id: string; 
 @Injectable()
 export class OrdersService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Orders');
-  private sweeper?: NodeJS.Timeout;
+  private stopSweeping?: () => void;
 
   constructor(
     @Inject(MYSQL) private readonly db: Knex,
@@ -74,12 +75,11 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     // Payments whose page was closed or lost: ask Razorpay what happened, then finish them
-    this.sweeper = setInterval(() => void this.sweepPayments().catch((e: Error) => this.logger.warn(`Payment check failed: ${e.message}`)), SWEEP_EVERY_MS);
-    this.sweeper.unref();
+    this.stopSweeping = repeat(SWEEP_EVERY_MS, () => this.sweepPayments().catch((e: Error) => this.logger.warn(`Payment check failed: ${e.message}`)));
   }
 
   onModuleDestroy() {
-    clearInterval(this.sweeper);
+    this.stopSweeping?.();
   }
 
   /* ================================================================ reading */

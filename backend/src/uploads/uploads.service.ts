@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { RequestHandler } from 'express';
 import type { Env } from '../config/env.js';
-import { DiskPhotoStore, S3PhotoStore, type PhotoStore } from './photo-store.js';
+import { onVercel } from '../common/jobs.js';
+import { DiskPhotoStore, NoPhotoStore, S3PhotoStore, type PhotoStore } from './photo-store.js';
 
 /** The folders photos can go in. Each is a sub-folder of the photo store and of the /uploads/ address. */
 export const uploadFolders = ['products', 'categories', 'tickets'] as const;
@@ -42,9 +43,10 @@ export class UploadsService {
   constructor(private readonly config: ConfigService<Env, true>) {
     const bucket = config.get('S3_BUCKET', { infer: true });
     this.store = bucket
-      ? new S3PhotoStore({ bucket, region: config.get('S3_REGION', { infer: true }), endpoint: config.get('S3_ENDPOINT', { infer: true }) })
+      ? new S3PhotoStore({ bucket, region: config.get('S3_REGION', { infer: true }), endpoint: config.get('S3_ENDPOINT', { infer: true }), accessKey: config.get('S3_ACCESS_KEY', { infer: true }), secretKey: config.get('S3_SECRET_KEY', { infer: true }) })
+      : onVercel ? new NoPhotoStore()
       : new DiskPhotoStore(resolve(config.get('UPLOADS_DIR', { infer: true })));
-    this.logger.log(bucket ? `Photos are kept in the S3 bucket ${bucket}` : 'Photos are kept on this computer');
+    this.logger.log(bucket ? `Photos are kept in the S3 bucket ${bucket}` : onVercel ? 'No S3_BUCKET: photos can’t be uploaded' : 'Photos are kept on this computer');
   }
 
   /** Answers GET /uploads/<folder>/<name> with the photo. Read-only: every other address is a plain 404. */
