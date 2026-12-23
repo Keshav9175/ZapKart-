@@ -186,9 +186,9 @@ svg.lucide, .mn-icon { width: 16px; height: 16px; flex: none; stroke-width: 1.85
 .mn-affix-addon:first-child { border-right: 1px solid var(--border); }
 .mn-affix-addon:last-child { border-left: 1px solid var(--border); }
 .mn-stepper-input { display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: var(--r-sm); height: var(--h-md); background: var(--bg-surface); overflow: hidden; }
-.mn-stepper-input button { width: 30px; height: 100%; border: 0; background: transparent; color: var(--fg-secondary); cursor: pointer; display: grid; place-items: center; }
+.mn-stepper-input button { flex: none; width: 30px; height: 100%; border: 0; background: transparent; color: var(--fg-secondary); cursor: pointer; display: grid; place-items: center; }
 .mn-stepper-input button:hover { background: var(--bg-hover); color: var(--fg); }
-.mn-stepper-input input { width: 48px; border: 0; text-align: center; background: transparent; font-variant-numeric: tabular-nums; height: 100%; border-inline: 1px solid var(--border); }
+.mn-stepper-input input { flex: 1 0 auto; width: 48px; border: 0; text-align: center; background: transparent; font-variant-numeric: tabular-nums; height: 100%; border-inline: 1px solid var(--border); }
 .mn-stepper-input input:focus { outline: none; }
 .mn-stepper-input:has(input:focus) { border-color: var(--field-focus); box-shadow: 0 0 0 3px var(--field-glow); }
 .mn-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
