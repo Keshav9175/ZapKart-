@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { LogOut, Search, ShieldCheck, UserRound } from 'lucide-react';
-import { Avatar, Button, CommandPalette, Dropdown, Kbd, Menu, MenuItem, MenuSeparator, Topbar, useCommandPalette, type CommandItem } from '@/zapkart';
+import { Avatar, Button, CommandPalette, Dropdown, hotkeyText, Kbd, Menu, MenuItem, MenuSeparator, Topbar, useCommandPalette, type CommandItem } from '@/zapkart';
 import { navLabel, visibleNavigation } from '@admin/access/navigation';
 import { statusInfo } from '@admin/data/rules';
 import { useAdmin } from '@admin/state/AdminData';
@@ -45,7 +45,7 @@ export function TopBar() {
       <Topbar
         title={
             <button type="button" className="adm-search" onClick={palette.show} aria-haspopup="dialog" aria-label="Search">
-              <Search aria-hidden /><span>Search</span><Kbd>Ctrl K</Kbd>
+              <Search aria-hidden /><span>Search</span><Kbd>{hotkeyText('K')}</Kbd>
             </button>
         }
         actions={
