@@ -35,6 +35,7 @@
 .mn-art-wind { stroke-dasharray: 18 14; animation: mn-wind 0.9s linear infinite; }
 /* Log in bag, one 8s loop. The bag lands and puffs up dust, six groceries fall in 0.56s apart and
    the bag dips as each lands, then a hand picks it up and carries it off. Without motion: the full bag. */
+.mn-art-bag-leave { animation: mn-bag-leave 8s infinite; }
 .mn-art-bag-carry { animation: mn-bag-carry 8s infinite; }
 .mn-art-bag-squash { transform-box: view-box; transform-origin: 237px 332px; animation: mn-bag-squash 8s infinite; }
 .mn-art-bag-hand { opacity: 0; animation: mn-bag-hand 8s infinite; }
@@ -48,9 +49,13 @@
 .mn-art-item-6 { animation: mn-bag-item-6 8s infinite; }
 @keyframes mn-bag-carry {
   0% { opacity: 0; transform: translateY(-60px); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
-  4% { opacity: 1; transform: none; }
-  66% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
-  78%, 100% { opacity: 0; transform: translate(70px, -240px); }
+  4%, 100% { opacity: 1; transform: none; }
+}
+/* Bag and hand together, up and out along the arm */
+@keyframes mn-bag-leave {
+  0%, 66% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1); }
+  74% { opacity: 1; }
+  78%, 100% { opacity: 0; transform: translate(120px, -330px); }
 }
 @keyframes mn-bag-squash {
   0%, 4% { transform: none; }
@@ -80,12 +85,11 @@
   70%, 100% { transform: none; }
 }
 @keyframes mn-bag-hand {
-  0%, 54% { opacity: 0; transform: translate(220px, -70px); }
-  55% { opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
-  61% { opacity: 1; transform: none; }
+  0%, 53% { opacity: 0; transform: translate(300px, -280px); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  54% { opacity: 1; }
+  61% { transform: none; }
   63% { transform: translateY(3px); }
-  66% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
-  78%, 100% { opacity: 0; transform: translate(70px, -240px); }
+  66%, 100% { opacity: 1; transform: none; }
 }
 @keyframes mn-bag-shadow {
   0% { opacity: 0; transform: scale(0.6); }
