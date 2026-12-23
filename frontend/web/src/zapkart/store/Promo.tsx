@@ -109,8 +109,8 @@ export interface CategoryTileProps {
   category: Category;
   linkAs: ElementType;
   to: string;
-  /** Lowest price in the category. */
-  fromPrice: number;
+  /** Lowest price in the category. Leave out when it has no products yet. */
+  fromPrice?: number;
   className?: string;
 }
 
@@ -120,7 +120,7 @@ export function CategoryTile({ category, linkAs: LinkTag, to, fromPrice, classNa
     <LinkTag to={to} className={cx('mn-cattile', `mn-tint--${category.tint}`, className)}>
       <span className="mn-cattile-text">
         <span className="mn-cattile-name">{category.name}</span>
-        <span className="mn-cattile-from">From {rupees(fromPrice)}</span>
+        <span className="mn-cattile-from">{fromPrice === undefined ? 'Coming soon' : `From ${rupees(fromPrice)}`}</span>
       </span>
       <img src={asset(category.image)} alt="" width={280} height={280} loading="lazy" decoding="async" />
     </LinkTag>

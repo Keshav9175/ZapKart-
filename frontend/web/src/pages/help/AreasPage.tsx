@@ -18,7 +18,7 @@ export function AreasPage() {
     <AccountPage title="Delivery areas" linkAs={Link} backTo="/help" backLabel="Back to Help" deep>
       <div className="mn-help">
         <form className="mn-pin-check" onSubmit={check} noValidate>
-          <Field label="Your pincode" error={error}><Input inputMode="numeric" maxLength={6} value={pin} placeholder="560038" onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setError(''); }} /></Field>
+          <Field label="Your pincode" error={error}><Input inputMode="numeric" maxLength={6} value={pin} placeholder={stores[0]?.pincodes[0] ?? '560038'} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setError(''); }} /></Field>
           <Button type="submit" variant="primary">Check</Button>
         </form>
         {checked && (
@@ -29,7 +29,7 @@ export function AreasPage() {
           </div>
         )}
         <section>
-          <h2>Our stores in Bengaluru</h2>
+          <h2>{stores.length === 1 ? 'Our store' : 'Our stores'}</h2>
           <div className="mn-rows">
             {stores.map((s) => <SettingRow key={s.id} label={`Pincodes ${s.pincodes.join(', ')}`} value={s.name} action={<Badge tone={s.open ? 'success' : 'neutral'}>{s.open ? `About ${s.etaMinutes} min` : whenOpen(s)}</Badge>} />)}
           </div>

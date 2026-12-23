@@ -1,5 +1,5 @@
-import type { ElementType, ReactNode } from 'react';
-import { ArrowLeft, Banknote, CreditCard, Landmark, ShieldCheck, Smartphone } from 'lucide-react';
+import { useEffect, useState, type ElementType, type ReactNode } from 'react';
+import { ArrowLeft, Banknote, CreditCard, Landmark, ShieldCheck, Smartphone, Zap } from 'lucide-react';
 import type { IconType } from '../core/types';
 import { ChoiceCard, RadioGroup } from '../forms/Choice';
 import { Button } from '../primitives/Button';
@@ -35,6 +35,32 @@ export function CheckoutHeader({ linkAs: LinkTag, onBack }: CheckoutHeaderProps)
 /** An icon, one strong line and quiet lines under it: an address, a time, a person. */
 export function CheckoutFact({ icon: Icon, title, children }: { icon: IconType; title: ReactNode; children?: ReactNode }) {
   return <div className="mn-checkout-fact"><Icon aria-hidden /><div><strong>{title}</strong>{children}</div></div>;
+}
+
+/* ---------------------------------------------------------- ArrivalBanner */
+
+export interface ArrivalBannerProps {
+  minutes: number;
+  /** The store the order comes from. */
+  from: string;
+  /** Writes a time the shop's way: "9:54 am". */
+  timeOf: (at: number) => string;
+}
+
+/** The promise people order for: how many minutes, big, and the clock time that makes. The clock time stays right while the page is open. */
+export function ArrivalBanner({ minutes, from, timeOf }: ArrivalBannerProps) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div className="mn-arrival">
+      <span className="mn-arrival-bolt"><Zap aria-hidden /></span>
+      <p className="mn-arrival-time"><span>At your door in about</span> <strong><b>{minutes}</b> {minutes === 1 ? 'minute' : 'minutes'}</strong></p>
+      <p className="mn-arrival-by"><span>Order now, get it around</span> <strong>{timeOf(now + minutes * 60_000)}</strong> <span>From {from}</span></p>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------- PaymentWays */

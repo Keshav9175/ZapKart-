@@ -15,8 +15,9 @@ import {
   SearchSuggestions, SectionHeader, Sheet, Skeleton, Slider, StickyBuyBar, StoreFooter, StoreHeader, StoryBanner, Testimonial, Text, TrustStrip, useToast, VegMark,
   type AccountMode, type ArtName, type CartLine, type FilterValue, type Pack, type Product, type SuggestionGroup, type Tint,
   FixRow, OrderRow, OrderSteps, RequestRow, RowsLoading,
-  CheckoutFact, CheckoutHeader, CheckoutItem, PaymentWays, PlacedMark, type PaymentWay,
+  ArrivalBanner, CheckoutFact, CheckoutHeader, CheckoutItem, PaymentWays, PlacedMark, type PaymentWay,
 } from '@/zapkart';
+import { timeOf } from '@/data/order-rules';
 
 const emptyStates: { art: ArtName; title: string; text: string; action: string }[] = [
   { art: 'empty-cart', title: 'Your cart is empty', text: 'Add ₹199 or more and delivery is free.', action: 'Start shopping' },
@@ -388,8 +389,9 @@ export function PreviewPage() {
             <State label="Default" width={400}><PayDemo /></State>
             <State label="Cash turned off" width={400}><PayDemo cashOff="Only for orders up to ₹2,000" /></State>
           </Demo>
-          <Demo name="CheckoutItem and CheckoutFact">
+          <Demo name="CheckoutItem, ArrivalBanner and CheckoutFact">
             <State label="Product" width={400}><ul className="mn-checkout-items"><CheckoutItem line={line('milk', 2)} tint="sky" fallbackIcon={House} /></ul></State>
+            <State label="Delivery promise" width={520}><ArrivalBanner minutes={9} from="ZapKart Indiranagar" timeOf={timeOf} /></State>
             <State label="Address" width={400}><CheckoutFact icon={House} title="Home"><span>{addresses[0].line}</span></CheckoutFact></State>
           </Demo>
           <Demo name="PlacedMark"><State label="Plays once"><PlacedMark /></State></Demo>
