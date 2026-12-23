@@ -29,9 +29,12 @@ const VIEW_KEY = 'zapkart-admin-stores-view';
 const savedView = () => { try { return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list'; } catch { return 'list'; } };
 const saveView = (v: string) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private window */ } };
 
+/** People with one store go straight to it. Whoever can add stores always gets the list, because Add store is there. */
+const skipsList = (myStores: StoreRecord[], mayAdd: boolean) => myStores.length === 1 && !mayAdd;
+
 export default function Stores() {
-  const { myStores } = useSession();
-  return myStores.length === 1 ? <StoreView store={myStores[0]} /> : <StoreList />;
+  const { myStores, can } = useSession();
+  return skipsList(myStores, can('stores.create')) ? <StoreView store={myStores[0]} /> : <StoreList />;
 }
 
 function StoreList() {
@@ -111,7 +114,7 @@ function StoreView({ store }: { store: StoreRecord }) {
   const steps = [{ id: 'address', label: 'Address and delivery area', description: 'Done when the store was created' }, { id: 'manager', label: 'Invite a manager' }, { id: 'packer', label: 'Invite at least one packer' }, { id: 'stock', label: 'Receive the first stock' }];
   return (
     <Screen
-      title={store.name} needs="stores.view" badge={<StoreStatusTag store={store} />} back={myStores.length > 1 ? { to: '/stores', label: 'Stores' } : undefined}
+      title={store.name} needs="stores.view" badge={<StoreStatusTag store={store} />} back={!skipsList(myStores, can('stores.create')) ? { to: '/stores', label: 'Stores' } : undefined}
       actions={<>{can('stores.create') && (archived ? <Button icon={RotateCcw} onClick={() => bringBack(store)}>Bring back</Button> : <Button variant="danger-ghost" icon={Archive} onClick={() => ask('archive', store)}>Archive</Button>)}{can('stores.edit') && <Button icon={Pencil} onClick={() => ask('edit', store)}>Edit store</Button>}<StoreSwitch store={store} /></>}
     >
       <div className="adm-stack">

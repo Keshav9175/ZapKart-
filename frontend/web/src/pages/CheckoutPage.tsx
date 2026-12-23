@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Clock } from 'lucide-react';
 import { confirmPayment, isSaved, paymentEnded, placeOrder } from '@/api/account';
 import { ApiError } from '@/api/client';
 import { isPlaced, type PlacedOrder } from '@/checkout/orders';
 import { payWithRazorpay } from '@/checkout/razorpay';
+import { timeOf } from '@/data/order-rules';
 import { billRules, categories, findCategory, minOrder, storeFor } from '@/data/shop';
 import { useAccount } from '@/state/account-context';
 import { useShop } from '@/state/shop-context';
-import { Alert, Art, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, closedText, closedTitle, EmptyState, Field, fullName, Input, PaymentWays, placeIcon, rupees, showPhone, Text, whenOpen, type PaymentWay } from '@/zapkart';
+import { Alert, ArrivalBanner, Art, BillSummary, Button, ButtonLink, Card, CheckoutFact, CheckoutItem, closedText, closedTitle, EmptyState, Field, fullName, Input, PaymentWays, placeIcon, rupees, showPhone, Text, whenOpen, type PaymentWay } from '@/zapkart';
 
 /** Cash is only taken up to this amount (the server checks the same). */
 const CASH_LIMIT = 2000;
@@ -189,7 +189,7 @@ export function CheckoutPage() {
 
           <Card as="section" title="Delivery time" titleAs="h2">
             {store.open
-              ? <CheckoutFact icon={Clock} title={`About ${store.etaMinutes} minutes`}><span>From {store.name}</span></CheckoutFact>
+              ? <ArrivalBanner minutes={store.etaMinutes} from={store.name} timeOf={timeOf} />
               : <Alert tone="warning" title={closedTitle(store)} text={closedText(store)} />}
             <Field label="Note for the rider (optional)"><Input value={note} maxLength={80} disabled={busy} placeholder="Leave at the door" onChange={(e) => setNote(e.target.value)} /></Field>
           </Card>

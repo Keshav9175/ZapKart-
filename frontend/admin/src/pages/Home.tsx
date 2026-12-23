@@ -7,7 +7,7 @@ import { ProductCell, StockDialog, StockLevel, StockTag, type StockTarget } from
 import { Screen } from '@admin/components/Screen';
 import { State } from '@admin/components/States';
 import { StoreStatusTag, StoreSwitch } from '@admin/components/Store';
-import { isActive, isLate, isSaleToday, itemCount, lineInfo, orderTotal, stockLevel } from '@admin/data/rules';
+import { isActive, isLate, isRunning, isSaleToday, itemCount, lineInfo, orderTotal, stockLevel } from '@admin/data/rules';
 import { isReplyLate, urgency, waitingFix } from '@admin/data/support';
 import { useMyTickets } from '@admin/state/tickets';
 import { TicketCard } from '@admin/components/Ticket';
@@ -211,12 +211,14 @@ function StockHome() {
 }
 
 function CatalogHome() {
-  const { products, inventory } = useAdmin();
+  const { products, inventory, stores } = useAdmin();
   const go = useNavigate();
   const list = products.filter((p) => p.status !== 'archived');
   const noPhoto = list.filter((p) => !p.image);
   const drafts = list.filter((p) => p.status === 'draft');
-  const gone = list.filter((p) => p.status === 'live' && Object.values(inventory).filter((shelf) => p.packs.every((k) => !shelf[`${p.id}/${k.id}`]?.stock)).length >= 2);
+  // Only stores that sell: one still being set up has empty shelves by design. With one store, sold out there is enough.
+  const shelves = stores.filter((s) => isRunning(s) && inventory[s.id]).map((s) => inventory[s.id]);
+  const gone = list.filter((p) => p.status === 'live' && shelves.length > 0 && shelves.filter((shelf) => p.packs.every((k) => !shelf[`${p.id}/${k.id}`]?.stock)).length >= Math.min(2, shelves.length));
   const block = (title: string, rows: typeof list, empty: string) => (
     <Card as="section" title={title} titleAs="h2" flush>
       {rows.length === 0 ? <State art="all-done" title={empty} /> : <List className="adm-links" value="" onChange={(id) => go(`/products/${id}`)}>{rows.slice(0, 6).map((p) => <ListItem key={p.id} value={p.id} title={<ProductCell product={p} meta={p.subcategory} />} meta={<span className="u-muted u-num">{rupees(p.packs[0].price)}</span>} />)}</List>}
@@ -225,7 +227,7 @@ function CatalogHome() {
   return (
     <>
       <StatRow><Stat label="On sale" icon={Boxes} value={list.length - drafts.length} /><Stat label="Without a photo" icon={CircleSlash} value={noPhoto.length} /><Stat label="Drafts" icon={ClipboardCheck} value={drafts.length} /></StatRow>
-      <div className="adm-two">{block('Add a photo', noPhoto, 'Every product has a photo')}<div className="adm-stack">{block('Finish these drafts', drafts, 'No drafts left')}{gone.length > 0 && block('Sold out in many stores', gone, '')}</div></div>
+      <div className="adm-two">{block('Add a photo', noPhoto, 'Every product has a photo')}<div className="adm-stack">{block('Finish these drafts', drafts, 'No drafts left')}{gone.length > 0 && block(shelves.length === 1 ? 'Sold out' : 'Sold out in many stores', gone, '')}</div></div>
     </>
   );
 }

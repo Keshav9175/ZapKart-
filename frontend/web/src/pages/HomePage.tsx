@@ -8,6 +8,7 @@ function Shelf({ shelf }: { shelf: ShelfData }) {
   const { inStore } = useShop();
   // Sold-out products go to the end of the row.
   const items = [...shelf.products].sort((a, b) => Number(isSoldOut(inStore(a))) - Number(isSoldOut(inStore(b))));
+  if (!items.length) return null;
   return (
     <ProductRow title={shelf.title} text={shelf.text} linkAs={Link} to={shelf.to}>
       {items.map((p) => <ShopProductCard key={p.id} product={p} />)}
@@ -59,12 +60,14 @@ export function HomePage() {
         onQuantityChange={({ product, pack }, n) => setQuantity(product, pack, n)}
       />
 
-      <section aria-labelledby="home-offers">
-        <SectionHeader title="This week’s offers" headingId="home-offers" />
-        <OfferGrid>
-          {offers.map(({ id, ...offer }) => <OfferCard key={id} {...offer} linkAs={Link} />)}
-        </OfferGrid>
-      </section>
+      {offers.length > 0 && (
+        <section aria-labelledby="home-offers">
+          <SectionHeader title="This week’s offers" headingId="home-offers" />
+          <OfferGrid>
+            {offers.map(({ id, ...offer }) => <OfferCard key={id} {...offer} linkAs={Link} />)}
+          </OfferGrid>
+        </section>
+      )}
 
       <Shelf shelf={fresh} />
 

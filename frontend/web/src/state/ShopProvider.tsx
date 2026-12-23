@@ -4,7 +4,7 @@ import { ApiError } from '@/api/client';
 import { getMyCoupons, type MyCoupons } from '@/api/account';
 import { getCoupon, getCoupons } from '@/api/offers';
 import { catalog, refreshStores } from '@/data/catalog';
-import { billRules, findCategory, findProduct, maxPerItem, noStore, places, storeFor, stores } from '@/data/shop';
+import { billRules, findCategory, findProduct, firstPlace, maxPerItem, noStore, storeFor, stores } from '@/data/shop';
 import { computeBill } from '@/zapkart/store/format';
 import { couponProblem, shownCoupons } from '@/zapkart/store/offers';
 import type { CartLine, Coupon, DeliveryLocation, Pack, Product, StoreBranch } from '@/zapkart/store/types';
@@ -17,7 +17,7 @@ import { useSavedCart } from './useSavedCart';
 function startPlace(): DeliveryLocation {
   const account = loadAccount();
   const place = account?.addresses.find((a) => a.id === account.deliverTo);
-  return place && storeFor(place.pincode) ? place : places[0];
+  return place && storeFor(place.pincode) ? place : firstPlace;
 }
 
 /** Cart, coupons, store and delivery location for the whole website. useSavedCart keeps the cart. */

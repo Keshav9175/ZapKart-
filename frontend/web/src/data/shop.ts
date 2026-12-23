@@ -34,8 +34,9 @@ export const findCategory = (id: string) => categories.find((c) => c.id === id);
 export const productsIn = (categoryId: string) => products.filter((p) => p.categoryId === categoryId);
 const pick = (...ids: string[]) => ids.map((id) => byId.get(id)).filter((p): p is Product => p !== undefined);
 
-export const lowestPrice = (categoryId: string) => Math.min(...productsIn(categoryId).flatMap((p) => p.packs.map((k) => k.price)));
-const topDiscount = (list: Product[]) => Math.max(...list.flatMap((p) => p.packs.map((k) => discountPercent(k.price, k.mrp))));
+/** undefined for a category without products yet. */
+export const lowestPrice = (categoryId: string) => { const prices = productsIn(categoryId).flatMap((p) => p.packs.map((k) => k.price)); return prices.length ? Math.min(...prices) : undefined; };
+const topDiscount = (list: Product[]) => Math.max(0, ...list.flatMap((p) => p.packs.map((k) => discountPercent(k.price, k.mrp))));
 /** The first pack of a product. undefined when the shop doesn't sell that product right now. */
 const firstPack = (id: string) => pick(id)[0]?.packs[0];
 
@@ -71,11 +72,17 @@ export interface OfferData {
   size: 'large' | 'wide' | 'small';
 }
 
+/** An offer only shows while the shop sells every product in it, so it never links to a missing page. */
+const offerOn = (ids: string[], make: (sold: Product[]) => OfferData): OfferData[] => {
+  const sold = pick(...ids);
+  return sold.length === ids.length ? [make(sold)] : [];
+};
+
 export const offers: OfferData[] = [
-  { id: 'sabzi', title: `Up to ${topDiscount(pick('tomato', 'onion', 'potato', 'coriander'))}% off this week’s sabzi`, text: 'Tomatoes, onions, potatoes and a bunch of dhaniya.', cta: 'Shop vegetables', to: '/category/produce', tint: 'mint', images: [cutout('coriander'), cutout('onion'), cutout('tomato'), cutout('potato')], size: 'large' },
-  { id: 'chai', title: 'Chai and biscuits', text: `Assam tea and choco chip cookies, up to ${topDiscount(pick('tea', 'cookies'))}% off.`, cta: 'Shop tea', to: '/category/drinks', tint: 'lilac', images: [cutout('tea'), cutout('cookies')], size: 'wide' },
-  { id: 'noodles', title: 'Masala noodles', text: 'Four packs inside', price: firstPack('noodles'), to: '/product/noodles', tint: 'butter', images: [cutout('noodles')], size: 'small' },
-  { id: 'chocolate', title: 'Dark chocolate 70%', text: '80 g bar', price: firstPack('chocolate'), to: '/product/chocolate', tint: 'rose', images: [cutout('chocolate')], size: 'small' },
+  ...offerOn(['tomato', 'onion', 'potato', 'coriander'], (sold) => ({ id: 'sabzi', title: topDiscount(sold) ? `Up to ${topDiscount(sold)}% off this week’s sabzi` : 'This week’s sabzi', text: 'Tomatoes, onions, potatoes and a bunch of dhaniya.', cta: 'Shop vegetables', to: '/category/produce', tint: 'mint', images: [cutout('coriander'), cutout('onion'), cutout('tomato'), cutout('potato')], size: 'large' })),
+  ...offerOn(['tea', 'cookies'], (sold) => ({ id: 'chai', title: 'Chai and biscuits', text: `Assam tea and choco chip cookies${topDiscount(sold) ? `, up to ${topDiscount(sold)}% off` : ''}.`, cta: 'Shop tea', to: '/category/drinks', tint: 'lilac', images: [cutout('tea'), cutout('cookies')], size: 'wide' })),
+  ...offerOn(['noodles'], () => ({ id: 'noodles', title: 'Masala noodles', text: 'Four packs inside', price: firstPack('noodles'), to: '/product/noodles', tint: 'butter', images: [cutout('noodles')], size: 'small' })),
+  ...offerOn(['chocolate'], () => ({ id: 'chocolate', title: 'Dark chocolate 70%', text: '80 g bar', price: firstPack('chocolate'), to: '/product/chocolate', tint: 'rose', images: [cutout('chocolate')], size: 'small' })),
 ];
 
 export interface ShelfData {
@@ -132,8 +139,8 @@ export const addresses: DeliveryLocation[] = [
   { id: 'parents', label: 'Parents', line: '17, Rose Garden Layout, 2nd Cross, Whitefield', pincode: '560066', receiver: 'Vandana Patil', phone: '9845012345', details: { kind: 'Other', house: '17', floor: '', building: 'Rose Garden Layout', landmark: '', street: '2nd Cross' } },
 ];
 
-/** Areas people can search for. The first is where a new visitor starts. */
-export const places: DeliveryLocation[] = ([
+/** Areas we know the name and map position of. */
+const knownPlaces: DeliveryLocation[] = ([
   ['Indiranagar', 'Bengaluru', '560038', 12.9784, 77.6408],
   ['HAL 2nd Stage', 'Bengaluru', '560008', 12.9688, 77.645],
   ['Koramangala', 'Bengaluru', '560034', 12.9352, 77.6245],
@@ -142,6 +149,15 @@ export const places: DeliveryLocation[] = ([
   ['Whitefield', 'Bengaluru', '560066', 12.9698, 77.75],
   ['Fort', 'Mumbai', '400001', 18.935, 72.836],
 ] as [string, string, string, number, number][]).map(([label, city, pincode, lat, lng]) => ({ id: `area-${pincode}`, label, line: `${city} ${pincode}`, pincode, at: { lat, lng } }));
+
+/** Areas people can search for: the known ones, plus every other pincode a store delivers to, under the store's name. */
+export const places: DeliveryLocation[] = [
+  ...knownPlaces,
+  ...stores.flatMap((s) => s.pincodes.filter((pin) => !knownPlaces.some((p) => p.pincode === pin)).map((pin) => ({ id: `area-${pin}`, label: s.name.replace(/^ZapKart /, ''), line: `Pincode ${pin}`, pincode: pin }))),
+];
+
+/** Where a new visitor starts: the first area a store delivers to. */
+export const firstPlace = places.find((p) => storeFor(p.pincode)) ?? places[0];
 
 /** Areas that match a name, city or pincode. A full pincode we don't know comes back as itself. */
 export function searchPlaces(query: string): DeliveryLocation[] {
@@ -153,7 +169,8 @@ export function searchPlaces(query: string): DeliveryLocation[] {
 
 /* ------------------------------------------------------------------ Search */
 
-export const popularSearches = ['Milk', 'Atta', 'Noodles', 'Eggs', 'Chai'];
+/** Only words that find something. */
+export const popularSearches = ['Milk', 'Atta', 'Noodles', 'Eggs', 'Chai'].filter((word) => searchProducts(word).length > 0);
 
 /** Ranks name matches first, then brand, category and keywords. Every typed word has to match. */
 export function searchProducts(query: string): Product[] {
