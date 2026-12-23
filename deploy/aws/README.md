@@ -138,7 +138,7 @@ The first time, fill the empty shop with the sample products, and make yourself 
 
 ```bash
 cd /opt/zapkart/app/backend
-ALLOW_SAMPLE_DATA=yes npm run db:seed
+npm run db:seed:live
 npm run admin:create -- --name "Your Name" --email you@example.com
 ```
 
