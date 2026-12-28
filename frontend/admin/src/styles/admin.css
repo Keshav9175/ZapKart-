@@ -124,6 +124,19 @@
 .adm-list-tools { margin-left: auto; display: flex; gap: 8px; }
 .adm-list-bulk { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; }
 .adm-list-bulk > * { flex: 1; min-height: 40px; padding-block: 4px !important; }
+@media (max-width: 640px) {
+  .adm-list-bulk { container: bulk / size; }
+  .adm-list-bulk .mn-bulkbar { gap: 4px; padding-inline: 12px 6px; white-space: nowrap; }
+  .adm-list-bulk .mn-divider, .adm-list-bulk .mn-btn:not(.mn-btn--icon) > svg { display: none; }
+  .adm-list-bulk .mn-btn--icon { margin-left: auto; }
+  /* The search and filters took two lines: the bar fills that space, the count above and the actions below */
+  @container bulk (min-height: 88px) {
+    .adm-list-bulk .mn-bulkbar { height: calc(100% - 24px); flex-wrap: wrap; align-content: space-between; gap: 0 6px; padding: 5px 6px 6px !important; }
+    .adm-list-bulk .mn-bulkbar > span:first-child { flex: 1 0 calc(100% - 48px); padding-left: 6px; }
+    .adm-list-bulk .mn-btn:not(.mn-btn--icon) { order: 1; flex: 1 1 0; justify-content: center; background: var(--bg-surface); }
+    .adm-list-bulk .mn-btn:not(.mn-btn--icon) > svg { display: block; }
+  }
+}
 .adm-list-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border-top: 1px solid var(--border-subtle); color: var(--fg-secondary); font-size: var(--fs-sm); }
 .adm-list .mn-table tbody tr:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
 .mn-card { overflow: clip; }
@@ -562,6 +575,22 @@
 .adm-line-hit { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .adm-line-hit:disabled { cursor: default; }
 .adm-line-picker .mn-stepper-input { flex: none; }
+.adm-bulk-top { display: flex; flex-wrap: wrap; gap: 16px 40px; }
+/* Many items: only the list scrolls, so the choices above it and Save below it stay in view */
+.mn-modal:has(.adm-bulk-stock) { align-self: center; margin-top: 0; }
+@media (min-height: 600px) {
+  .mn-modal-body:has(> .adm-bulk-stock) { overflow: hidden; }
+  .adm-bulk-stock { min-height: 0; margin-inline: -20px; padding-inline: 20px; overflow: auto; }
+}
+.adm-bulk-stock .mn-stepper-input { flex: none; }
+.adm-bulk-stock li:last-child { border: 0; }
+.adm-bulk-next { flex: none; min-width: 72px; text-align: right; color: var(--fg-secondary); font-size: var(--fs-sm); }
+.adm-bulk-next strong { color: var(--fg); }
+@media (max-width: 640px) {
+  .adm-bulk-stock li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .adm-bulk-stock .adm-product { grid-row: span 2; }
+  .adm-bulk-next { text-align: center; }
+}
 .adm-choices { display: grid; gap: 8px; width: 100%; }
 .adm-choices--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .adm-ticket { grid-template-columns: minmax(0, 1fr); } .adm-chat { max-height: 60vh; } }

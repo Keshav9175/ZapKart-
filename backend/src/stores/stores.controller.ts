@@ -9,9 +9,9 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { StockService } from './stock.service.js';
 import { StoresService } from './stores.service.js';
 import {
-  partnerInputSchema, partnerUpdateSchema, partnerViewSchema, publicStockSchema, publicStoreSchema, stockChangeSchema, stockHideSchema, stockListQuery, stockRowSchema,
+  partnerInputSchema, partnerUpdateSchema, partnerViewSchema, publicStockSchema, publicStoreSchema, stockBulkSchema, stockChangeSchema, stockHideSchema, stockListQuery, stockRowSchema,
   storeInputSchema, storeStatusSchema, storeUpdateSchema, storeViewSchema,
-  type PartnerInput, type PartnerUpdate, type StockChange, type StockHide, type StoreInput, type StoreStatusBody, type StoreUpdate,
+  type PartnerInput, type PartnerUpdate, type StockBulk, type StockChange, type StockHide, type StoreInput, type StoreStatusBody, type StoreUpdate,
 } from './stores.schemas.js';
 
 const inviteResult = z.object({ inviteSent: z.boolean().meta({ description: 'false when the email could not be sent (the login itself is made).' }) });
@@ -142,6 +142,17 @@ export class StockController {
   @ApiErrors([400, 'INVALID_INPUT'], [404, 'NO_STORE; NO_PACK'], [409, 'NOT_ENOUGH: removing more than is on the shelf'])
   change(@IdParam('storeId') storeId: number, @IdParam('packId') packId: number, @Body(new ZodPipe(stockChangeSchema)) body: StockChange, @CurrentStaff() viewer: StaffPrincipal) {
     return this.stock.change(storeId, packId, body, viewer);
+  }
+
+  @Post('bulk')
+  @HttpCode(200)
+  @Can('inventory.adjust')
+  @ApiOperation({ summary: 'Receive, remove or count stock of many items at once', description: 'All of them are saved, or none: if one item can’t be changed, nothing is. The activity log gets one line per store.' })
+  @ApiBodyFrom(stockBulkSchema)
+  @ApiOk(z.array(stockRowSchema))
+  @ApiErrors([400, 'INVALID_INPUT'], [404, 'NO_STORE; NO_PACK'], [409, 'NOT_ENOUGH: removing more than is on the shelf'])
+  changeMany(@Body(new ZodPipe(stockBulkSchema)) body: StockBulk, @CurrentStaff() viewer: StaffPrincipal) {
+    return this.stock.changeMany(body, viewer);
   }
 
   @Post('hide')

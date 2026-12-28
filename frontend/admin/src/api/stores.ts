@@ -187,5 +187,8 @@ export const listStock = () => api<ApiStockRow[]>('/admin/stock');
 export type StockChangeKind = 'receive' | 'remove' | 'count';
 export const changeStock = (storeDbId: number, packId: number, body: { change?: { kind: StockChangeKind; amount: number; reason?: string }; reorderAt?: number; undo?: boolean }) =>
   api<ApiStockRow>(`/admin/stock/${storeDbId}/${packId}`, { method: 'PATCH', body });
+/** The same kind of change for many items. All of them are saved, or none. */
+export const changeStockOfMany = (body: { kind: StockChangeKind; reason?: string; items: { storeId: number; packId: number; amount: number }[]; undo?: boolean }) =>
+  api<ApiStockRow[]>('/admin/stock/bulk', { method: 'POST', body });
 export const hideStock = (storeDbId: number, packIds: number[], hidden: boolean) =>
   api<{ changed: number }>('/admin/stock/hide', { method: 'POST', body: { storeId: storeDbId, packIds, hidden } });
