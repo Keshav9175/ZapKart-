@@ -118,6 +118,16 @@ export const stockChangeSchema = z
   .partial()
   .refine((b) => b.change || b.reorderAt !== undefined, { message: 'Send a change or reorderAt' });
 
+export const stockBulkSchema = z
+  .object({
+    kind: z.enum(['receive', 'remove', 'count']).meta({ description: 'The same three as for one item, used for every item in the list.' }),
+    reason: z.enum(['Damaged', 'Expired', 'Missing']).optional().meta({ description: 'Why units were removed.' }),
+    items: z.array(z.object({ storeId: id, packId: id, amount: z.number().int().min(0).max(100_000) })).min(1).max(500),
+    undo: z.boolean().optional().meta({ description: 'This change takes back the one before (only changes the log text).' }),
+  })
+  .refine((b) => b.kind === 'count' || b.items.every((i) => i.amount > 0), { message: 'Use at least 1', path: ['items'] })
+  .refine((b) => new Set(b.items.map((i) => `${i.storeId}/${i.packId}`)).size === b.items.length, { message: 'The same item is in the list twice', path: ['items'] });
+
 export const stockHideSchema = z.object({
   storeId: id,
   packIds: z.array(id).min(1).max(500),
@@ -205,6 +215,7 @@ export type StoreUpdate = z.infer<typeof storeUpdateSchema>;
 export type StoreStatusBody = z.infer<typeof storeStatusSchema>;
 export type StoreView = z.infer<typeof storeViewSchema>;
 export type StockChange = z.infer<typeof stockChangeSchema>;
+export type StockBulk = z.infer<typeof stockBulkSchema>;
 export type StockHide = z.infer<typeof stockHideSchema>;
 export type StockRow = z.infer<typeof stockRowSchema>;
 export type PublicStore = z.infer<typeof publicStoreSchema>;

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Eye, EyeOff, PackagePlus } from 'lucide-react';
+import { Eye, EyeOff, PackagePlus, Pencil } from 'lucide-react';
 import { ConfirmDialog } from '@admin/components/Dialogs';
 import { Button, MenuItem, plural, SegmentedControl, Tabs, useToast } from '@/zapkart';
 import { ResourceTable, type ResourceColumn } from '@admin/components/ResourceTable';
 import { RowMenu } from '@admin/components/RowMenu';
 import { Screen } from '@admin/components/Screen';
-import { ProductCell, StockDialog, StockLevel, StockTag, type StockTarget } from '@admin/components/Stock';
+import { BulkStockDialog, ProductCell, StockDialog, StockLevel, StockTag, type StockTarget } from '@admin/components/Stock';
 import { isRunning, stockLevel } from '@admin/data/rules';
 import type { StockRecord } from '@admin/data/types';
 import { hideStock } from '@admin/api/stores';
@@ -33,6 +33,7 @@ export default function Inventory() {
   const [params, setParams] = useSearchParams();
   const level = params.get('level') ?? 'all';
   const [target, setTarget] = useState<StockTarget | null>(null);
+  const [updating, setUpdating] = useState<{ list: Row[]; clear: () => void } | null>(null);
   const [view, setView] = useState('list');
   const [hiding, setHiding] = useState<{ list: Row[]; clear?: () => void } | null>(null);
   const live = shownStores.filter((s) => isRunning(s) || shownStores.length === 1);
@@ -73,7 +74,7 @@ export default function Inventory() {
     {
       key: 'act', header: '', srHeader: 'Actions', width: 136, className: 'adm-col-act', render: (r) => (
         <span className="u-row">
-          {can('inventory.adjust') && <Button size="sm" onClick={() => setTarget(r)}>Update</Button>}
+          {can('inventory.adjust') && <Button size="sm" aria-label={`Update ${r.product.name}`} onClick={() => setTarget(r)}><Pencil className="adm-only-phone" aria-hidden /><span className="adm-hide-phone">Update</span></Button>}
           {can('inventory.hide') && (
             <RowMenu label={`More for ${r.product.name}`}>
               {r.record.hidden ? <MenuItem icon={Eye} onClick={() => void hide([r], false)}>Show to shoppers</MenuItem> : <MenuItem icon={EyeOff} onClick={() => setHiding({ list: [r] })}>Hide from shoppers</MenuItem>}
@@ -84,9 +85,14 @@ export default function Inventory() {
     },
   ];
 
-  const bulk = (pick: (keys: string[]) => Row[]) => (can('inventory.hide') ? (keys: string[], clear: () => void) => {
+  const bulk = (pick: (keys: string[]) => Row[]) => (can('inventory.hide') || can('inventory.adjust') ? (keys: string[], clear: () => void) => {
     const list = pick(keys);
-    return <><Button size="sm" variant="ghost" icon={EyeOff} onClick={() => setHiding({ list, clear })}>Hide</Button><Button size="sm" variant="ghost" icon={Eye} onClick={() => { void hide(list, false); clear(); }}>Show</Button></>;
+    return (
+      <>
+        {can('inventory.adjust') && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setUpdating({ list, clear })}>Update</Button>}
+        {can('inventory.hide') && <><Button size="sm" variant="ghost" icon={EyeOff} onClick={() => setHiding({ list, clear })}>Hide</Button><Button size="sm" variant="ghost" icon={Eye} onClick={() => { void hide(list, false); clear(); }}>Show</Button></>}
+      </>
+    );
   } : undefined);
   const search = { placeholder: 'Search products', text: (r: { product: Row['product'] }) => `${r.product.name} ${r.product.brand ?? ''} ${r.product.keywords?.join(' ') ?? ''}` };
   const categoryFilter = { id: 'category', label: 'Category', options: categories.map((c) => ({ value: c.id, label: c.name })), test: (r: { product: Row['product'] }, v: string) => r.product.categoryId === v };
@@ -125,6 +131,7 @@ export default function Inventory() {
         onConfirm={() => { if (hiding) { void hide(hiding.list, true); hiding.clear?.(); } }}
       />
       <StockDialog target={target} onClose={() => setTarget(null)} />
+      <BulkStockDialog targets={updating?.list ?? null} onClose={() => setUpdating(null)} onSaved={() => { updating?.clear(); setUpdating(null); }} />
     </Screen>
   );
 }

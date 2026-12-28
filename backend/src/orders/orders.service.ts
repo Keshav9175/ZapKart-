@@ -234,7 +234,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         // Holds the shopper's row: their account can't be deleted while the order is being made
         const still = await trx('customers').where({ id: customerId }).whereNull('deleted_at').forUpdate().first('id');
         if (!still) throw new NotFoundException({ code: 'NO_ACCOUNT', message: 'We can’t find your account.' });
-        for (const l of lines) {
+        // Always in pack order, like a bulk stock change: two people changing the same shelf wait for each other instead of clashing
+        for (const l of [...lines].sort((a, b) => a.id - b.id)) {
           const took = await trx('inventory').where({ store_id: store.id, pack_id: l.id, hidden: false }).where('stock', '>=', l.quantity).decrement('stock', l.quantity);
           if (!took) {
             const shelf = await trx('inventory').where({ store_id: store.id, pack_id: l.id }).first<{ stock: number; hidden: number } | undefined>('stock', 'hidden');
