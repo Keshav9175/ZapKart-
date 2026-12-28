@@ -74,7 +74,7 @@ export default function Inventory() {
     {
       key: 'act', header: '', srHeader: 'Actions', width: 136, className: 'adm-col-act', render: (r) => (
         <span className="u-row">
-          {can('inventory.adjust') && <Button size="sm" onClick={() => setTarget(r)}>Update</Button>}
+          {can('inventory.adjust') && <Button size="sm" aria-label={`Update ${r.product.name}`} onClick={() => setTarget(r)}><Pencil className="adm-only-phone" aria-hidden /><span className="adm-hide-phone">Update</span></Button>}
           {can('inventory.hide') && (
             <RowMenu label={`More for ${r.product.name}`}>
               {r.record.hidden ? <MenuItem icon={Eye} onClick={() => void hide([r], false)}>Show to shoppers</MenuItem> : <MenuItem icon={EyeOff} onClick={() => setHiding({ list: [r] })}>Hide from shoppers</MenuItem>}

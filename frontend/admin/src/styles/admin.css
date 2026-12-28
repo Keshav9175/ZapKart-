@@ -207,7 +207,8 @@
 .adm-cell.is-hidden { color: var(--fg-tertiary); }
 /* View switches: share the full width in pop-ups, only as wide as their words in forms */
 .adm-seg-full, .mn-modal .mn-seg { display: flex; }
-.adm-seg-full > *, .mn-modal .mn-seg > * { flex: 1; justify-content: center; }
+.adm-seg-full > *, .mn-modal .mn-seg > * { flex: 1; justify-content: center; white-space: nowrap; }
+@media (max-width: 374px) { .adm-seg-full svg, .mn-modal .mn-seg svg { display: none; } }
 .adm-form .mn-field > .mn-seg { align-self: flex-start; }
 /* A one-line pop-up title sits level with its icon */
 .mn-modal-header:has(> .mn-icon-box):not(:has(.mn-modal-desc)) { align-items: center; }
@@ -467,18 +468,24 @@
   .adm-list--rows .mn-table { table-layout: fixed; }
   .adm-list--rows.is-wide .mn-table { min-width: 760px; }
   .adm-list--rows .mn-table th { width: auto !important; overflow: hidden; text-overflow: ellipsis; }
-  .adm-list--rows .mn-table th.adm-col-act { width: 112px !important; }
+  .adm-list--rows .mn-table th.adm-col-act { width: 78px !important; }
+  .adm-col-act .mn-btn:not(.mn-btn--icon):has(> .adm-hide-phone) { width: var(--_h); padding: 0; justify-content: center; }
   .adm-list--rows .mn-table th.adm-col-first { width: 172px !important; }
   .adm-list--rows .mn-table th.adm-col-num { width: 92px !important; }
   .adm-list--rows .mn-table td { overflow: hidden; text-overflow: ellipsis; }
   .adm-list--rows .mn-table td:has(.mn-dropdown) { overflow: visible; }
-  .adm-list--rows .mn-table :is(th, td):has(> .mn-checkbox) { display: none; }
+  .adm-list--rows .mn-table :is(th, td):has(> .mn-checkbox) { width: 34px !important; padding-inline: 12px 6px; overflow: visible; }
+  .adm-list--rows .mn-table :is(th, td):has(> .mn-checkbox) + :is(th, td) { padding-left: 4px; }
+  /* The whole corner of the row ticks it, not only the small box */
+  .adm-list--rows .mn-table .mn-checkbox { position: relative; }
+  .adm-list--rows .mn-table .mn-checkbox::after { content: ""; position: absolute; inset: -15px -6px -15px -12px; }
   .adm-list--rows .adm-product-text span { font-size: var(--fs-xs); line-height: 1rem; }
   /* Names, emails and discounts take a second line instead of being cut off */
   .adm-list--rows .mn-table tr:not(.is-message) > td:not(.adm-wrap) { white-space: normal; }
   .adm-list--rows .mn-table :is(.adm-key, .adm-col-num) > * { white-space: nowrap; }
   .adm-list--rows :is(.adm-product-text strong, .adm-product-text span, .mn-person-name, .mn-person-meta) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
-  .adm-list--rows:not(.is-wide) .mn-table :is(th:first-child, th:has(> .mn-checkbox) + th):not(.adm-col-first, .adm-col-num, .adm-col-store) { width: 54% !important; }
+  .adm-list--rows:not(.is-wide) .mn-table th:first-child:not(:has(> .mn-checkbox), .adm-col-first, .adm-col-num, .adm-col-store) { width: 54% !important; }
+  .adm-list--rows:not(.is-wide) .mn-table:not(:has(th.adm-col-act)) th:has(> .mn-checkbox) + th:not(.adm-col-first, .adm-col-num, .adm-col-store) { width: 48% !important; }
   .adm-list--rows:not(.is-wide) .mn-table :is(th:first-child, th:has(> .mn-checkbox) + th).adm-col-code { width: 38% !important; }
   .adm-list--rows .mn-table th.adm-col-store { width: 28% !important; }
   .adm-list--rows .mn-table th.adm-col-tag { width: 96px !important; }
