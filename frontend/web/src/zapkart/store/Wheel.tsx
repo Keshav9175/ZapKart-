@@ -46,7 +46,9 @@ export function BestSellerWheel({ title, text, pattern, items, linkAs: LinkTag, 
   const count = items.length;
   const wrap = (v: number) => ((v % count) + count) % count;
   const index = wrap(Math.round(at)) % count;
-  const item = items[index];
+  const item: WheelItem | undefined = items[index];
+  // Nothing in stock yet (a brand-new shop, or everything sold out): no wheel.
+  if (!item) return null;
   const { product, pack, category } = item;
 
   const start = (e: PointerEvent) => {

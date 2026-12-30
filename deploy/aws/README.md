@@ -19,8 +19,9 @@ both ──────────────┘   Caddy (HTTPS) ───┴�
 | **EC2** | A computer you rent. The API and both websites run on it. |
 | **RDS** | MySQL that AWS looks after: backups, updates. |
 | **S3** | Keeps the uploaded photos. |
-| **Route 53** | DNS: turns names like `zapkart.dpdns.org` into addresses. |
 | **IAM** | Who may do what. The server gets a "role", so no keys are stored on it. |
+
+The names (`zapkart.dpdns.org`) stay on DigitalPlat's own free DNS, so we don't need Route 53.
 
 **Why no CloudFront?** Our account is the new, simple kind of AWS account, which only works in Mumbai. CloudFront
 needs its HTTPS certificate made in the US (`us-east-1`), and that needs the paid plan. Caddy gets free certificates by itself.
@@ -32,7 +33,7 @@ needs its HTTPS certificate made in the US (`us-east-1`), and that needs the pai
 - At the end the account is closed. The data is kept for 90 days, and only comes back if you move to the paid plan. **Move to the free options before that** (last part of this guide).
 - It is only for people who **never had an AWS account**.
 - Don't press "Upgrade plan", and don't turn on AWS Organizations or Control Tower: they switch the account to the paid plan.
-- Our own rough guess is about $28 a month, so $100 would last about 3.5 months. This was **not checked** against Mumbai prices: put the parts in <https://calculator.aws> first, and look at your credits every week.
+- It costs about **$32 a month** (Mumbai prices, checked 2026-12-30): server $8, its fixed address $4, database $18, disk and small things $2 to $3. So $100 lasts about **3 months**. Look at your credits every week.
 
 The 6 months start on the day you sign up. Open the account on a day you have time to do the parts below.
 
@@ -98,14 +99,13 @@ When it says *Available*, copy the **Endpoint** (it ends in `.rds.amazonaws.com`
 
 ## 6. Let the server into MongoDB Atlas
 
-Atlas → **Network Access → Add IP address** → the server's Elastic IP.
+Atlas → **Network Access**. If the list already has `0.0.0.0/0` (needed for the Vercel copy), there is nothing to do.
+Otherwise: **Add IP address** → the server's Elastic IP.
 
-## 7. Names (Route 53)
+## 7. Names (DigitalPlat DNS)
 
-1. **Route 53 → Hosted zones → Create hosted zone**: `zapkart.dpdns.org`, public. (About $0.50 a month, from the credits.)
-2. Open it and copy the four names in the **NS** record (`ns-….awsdns-….`).
-3. On DigitalPlat, open the domain and replace its name servers with those four. This can take a few hours to work everywhere.
-4. Back in the hosted zone → **Create record**, three times. Type **A**, value = the Elastic IP, and the name: empty (the shop), `admin`, `api`.
+On <https://dashboard.digitalplat.org>, open the domain → **DNS**, and add three records.
+Type **A**, value = the Elastic IP, TTL 300, and the name: `@` or empty (the shop), `admin`, `api`.
 
 Check it on your Mac: `dig +short api.zapkart.dpdns.org` must print the Elastic IP. The same for the other two.
 Wait for this before part 8, because Caddy can only get certificates for names that point at the server.
@@ -118,10 +118,18 @@ Wait for this before part 8, because Caddy can only get certificates for names t
 sudo mkdir -p /opt/zapkart && sudo chown ubuntu:ubuntu /opt/zapkart
 git clone https://github.com/Keshav9175/ZapKart-.git /opt/zapkart/app
 cp /opt/zapkart/app/deploy/aws/deploy.conf.example /opt/zapkart/deploy.conf
-nano /opt/zapkart/deploy.conf        # your bucket name, and the "ZapKart website" map key
+nano /opt/zapkart/deploy.conf        # your bucket name
 bash /opt/zapkart/app/deploy/aws/setup-server.sh
-nano /opt/zapkart/app/backend/.env   # the TODO lines
 ```
+
+Now the secret settings (database, email, Razorpay, maps). Two helpers move them without showing them on the screen:
+
+1. On your **Mac**, in the project folder: `bash deploy/aws/copy-settings.sh`. It copies them from the Vercel settings.
+2. On the **server**: `bash /opt/zapkart/app/deploy/aws/set-secrets.sh THE-RDS-ENDPOINT`.
+   It asks for the database password first, then for the settings you copied (paste, then Enter twice).
+   Nothing appears while you paste. That is normal. It ends with "Saved: …".
+
+To change a line by hand: `nano /opt/zapkart/app/backend/.env`.
 
 In `nano`: Ctrl+O and Enter saves, Ctrl+X closes.
 
@@ -147,7 +155,7 @@ npm run admin:create -- --name "Your Name" --email you@example.com
 ## 10. Check it
 
 - `https://api.zapkart.dpdns.org/api/v1/health` says `"status":"ok"`
-- the shop opens, and `https://zapkart.dpdns.org/cart` opens directly too
+- the shop opens, and `https://zapkart.dpdns.org/category/dairy` opens directly too
 - sign up with your email: the code arrives, and you stay logged in after a reload
 - place a cash order, and see it in the admin
 - in the admin, upload a product photo, and see it in the shop

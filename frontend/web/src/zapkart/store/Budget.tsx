@@ -22,6 +22,8 @@ export function BudgetShelf({ products, start, min, max, step, renderCard, linkA
   const [limit, setLimit] = useState(start);
   const price = (p: Product) => defaultPack(p).price;
   const fits = products.filter((p) => !isSoldOut(p) && price(p) <= limit).sort((a, b) => price(b) - price(a));
+  // Everything is sold out: no budget would show a product.
+  if (products.every(isSoldOut)) return null;
   return (
     <ProductRow
       {...rest}
