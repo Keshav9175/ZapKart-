@@ -115,7 +115,7 @@ export const testimonials = [
 
 /** Questions on Home. Answers use the same fees and times as the cart. */
 export const faqs = ({ etaMinutes }: Pick<StoreBranch, 'etaMinutes'>) => [
-  { id: 'time', question: 'How long does delivery take?', answer: `About ${etaMinutes} minutes to your address. The time at the top of the page is always the current one.` },
+  { id: 'time', question: 'How long does delivery take?', answer: `${etaMinutes ? `About ${etaMinutes} minutes to your address.` : 'It depends on your nearest store.'} The time at the top of the page is always the current one.` },
   { id: 'cost', question: 'What does delivery cost?', answer: `${rupees(billRules.deliveryFee)}, or nothing on orders of ${rupees(billRules.freeDeliveryFrom)} or more. Every order also has a ${rupees(billRules.handlingFee)} handling fee.` },
   { id: 'price', question: 'Are prices higher than in a shop?', answer: 'No. Every price is at or below the MRP printed on the packet.' },
   { id: 'return', question: 'What if something is wrong or not fresh?', answer: 'Hand it back to the rider at the door, or report it from your order later. We refund it.' },
